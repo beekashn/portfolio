@@ -6,7 +6,6 @@ import Link from "next/link";
 import { ArrowUpRight, Download, MapPin } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-const basePath = process.env.NODE_ENV === "production" ? "/portfolio" : "";
 import { brandIcons } from "@/components/brand-icons";
 import { stats } from "@/lib/site-data";
 import { NetworkCanvas } from "@/components/network-canvas";
@@ -121,7 +120,7 @@ export function HeroSection() {
                 Get in Touch
               </Link>
               <a
-                href={`${basePath}/resume.pdf`}
+                href="/resume.pdf"
                 download="Bikash_Basaula_Resume.pdf"
                 className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-background/70 px-6 text-sm font-display font-semibold ring-1 ring-border/55 transition-all duration-300 hover:-translate-y-0.5 hover:text-primary hover:ring-primary/25"
               >
