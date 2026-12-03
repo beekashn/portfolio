@@ -207,7 +207,7 @@ export function HeroSection() {
             <div data-hero-parallax="slow" className="relative grid gap-4 sm:grid-cols-[0.86fr_1.14fr]">
               <div className="relative min-h-92 overflow-hidden rounded-[1.8rem] bg-background/72 ring-1 ring-border/35">
                 <Image
-                  src="photo-1.png"
+                  src="/photo-1.webp"
                   alt="Portrait of Er. Bikash Basaula"
                   fill
                   priority

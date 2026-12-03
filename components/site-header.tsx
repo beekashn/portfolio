@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { navItems } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
@@ -10,6 +11,37 @@ export function SiteHeader() {
   const [activeSection, setActiveSection] = useState("home");
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  // Mobile menu: close on Escape, on a tap outside the header, or when the
+  // viewport grows past the mobile breakpoint.
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!headerRef.current?.contains(event.target as Node)) setMobileOpen(false);
+    };
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const onBreakpoint = () => {
+      if (desktop.matches) setMobileOpen(false);
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    desktop.addEventListener("change", onBreakpoint);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+      desktop.removeEventListener("change", onBreakpoint);
+    };
+  }, [mobileOpen]);
 
   const handleHomeClick = () => {
     setActiveSection("home");
@@ -60,7 +92,7 @@ export function SiteHeader() {
   }, []);
 
   return (
-    <header className="fixed inset-x-0 top-4 z-50 px-4 sm:px-6 lg:px-8">
+    <header ref={headerRef} className="fixed inset-x-0 top-4 z-50 px-4 sm:px-6 lg:px-8">
       <div
         className={`mx-auto flex max-w-6xl items-center justify-between rounded-full px-4 py-3 backdrop-blur-2xl transition-[background-color,box-shadow] duration-500 ${
           scrolled
@@ -72,15 +104,19 @@ export function SiteHeader() {
         <button
           type="button"
           onClick={handleHomeClick}
+          aria-label="Bikash Basaula — back to top"
           className="flex cursor-pointer items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/12 ring-1 ring-primary/20">
-            <span className="text-xs font-bold font-display text-primary">
-              BB
-            </span>
-          </div>
+          <Image
+            src="/favicon.ico"
+            alt=""
+            width={32}
+            height={32}
+            priority
+            className="h-8 w-8 rounded-full"
+          />
           <span className="hidden text-sm font-bold tracking-[0.18em] font-display sm:block">
-            ER. BIKASH
+            BIKASH
           </span>
         </button>
 
@@ -119,36 +155,56 @@ export function SiteHeader() {
           </button>
           <ThemeToggle />
           <button
+            ref={menuButtonRef}
             type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-card/70 text-foreground ring-1 ring-border/60 md:hidden"
-            aria-label="Toggle menu"
+            onClick={() => setMobileOpen((open) => !open)}
+            className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-card/70 text-foreground ring-1 ring-border/60 md:hidden"
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-menu"
           >
-            {mobileOpen ? (
-              <X className="h-4 w-4" />
-            ) : (
-              <Menu className="h-4 w-4" />
-            )}
+            {/* Icons cross-fade and rotate instead of popping */}
+            <Menu
+              className={`absolute h-4 w-4 transition-[opacity,rotate,scale] duration-300 ${
+                mobileOpen ? "rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"
+              }`}
+            />
+            <X
+              className={`absolute h-4 w-4 transition-[opacity,rotate,scale] duration-300 ${
+                mobileOpen ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-75 opacity-0"
+              }`}
+            />
           </button>
         </div>
       </div>
 
-      {/* Mobile menu */}
-      {mobileOpen && (
-        <div className="mx-auto mt-2 max-w-6xl rounded-[1.75rem] bg-background/95 p-4 shadow-xl ring-1 ring-border/60 backdrop-blur-2xl">
-          <nav className="flex flex-col gap-1">
-            {navItems.map((item) => {
+      {/* Mobile menu: always rendered so it can animate; inert while closed */}
+      <div
+        id="mobile-menu"
+        inert={!mobileOpen}
+        className={`mx-auto mt-2 max-w-6xl origin-top transition-[opacity,translate,scale] duration-300 ease-out md:hidden ${
+          mobileOpen
+            ? "translate-y-0 scale-100 opacity-100"
+            : "pointer-events-none -translate-y-2 scale-[0.98] opacity-0"
+        }`}
+      >
+        <div className="rounded-[1.75rem] bg-background/95 p-4 shadow-xl ring-1 ring-border/60 backdrop-blur-2xl">
+          <nav aria-label="Mobile" className="flex flex-col gap-1">
+            {navItems.map((item, index) => {
               const active = activeSection === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  style={{ transitionDelay: mobileOpen ? `${60 + index * 35}ms` : "0ms" }}
                   onClick={() => {
                     setActiveSection(item.id);
                     setMobileOpen(false);
                     scrollToSection(item.id);
                   }}
-                  className={`cursor-pointer rounded-2xl px-4 py-3 text-sm font-display font-medium transition-colors ${
+                  className={`cursor-pointer rounded-2xl px-4 py-3 text-left text-sm font-display font-medium transition-[background-color,color,opacity,translate] duration-300 ${
+                    mobileOpen ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
+                  } ${
                     active
                       ? "bg-primary/12 text-primary"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -160,7 +216,7 @@ export function SiteHeader() {
             })}
           </nav>
         </div>
-      )}
+      </div>
     </header>
   );
 }

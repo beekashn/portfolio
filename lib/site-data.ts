@@ -104,21 +104,21 @@ export const skillGroups: SkillGroup[] = [
 
 export const serviceCards = [
   {
-    title: "Steady Backend Foundations",
+    title: "Clean, Maintainable APIs",
     description:
-      "I build backend services and internal tooling that stay understandable, maintainable, and dependable as complexity grows.",
+      "Layered services with clear boundaries, consistent error handling, and code that still makes sense months later.",
     icon: Layers3,
   },
   {
-    title: "Security From The Start",
+    title: "Security Built In",
     description:
-      "Authentication, authorization, rate limiting, and access control are treated as part of the design, not cleanup work later.",
+      "Authentication, authorization, rate limiting, and input validation are part of the first design, not a patch after launch.",
     icon: LockKeyhole,
   },
   {
-    title: "Delivery That Feels Calm",
+    title: "Calm, Predictable Releases",
     description:
-      "I care about how changes are released, how deployment stays predictable, and how systems behave after they go live.",
+      "Containerized builds, automated CI/CD, and logs and metrics in place, so shipping is routine and issues are quick to find.",
     icon: TerminalSquare,
   },
 ];

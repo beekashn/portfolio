@@ -10,12 +10,13 @@ export function AboutSection() {
           <div className="space-y-6">
             <SectionHeading
               eyebrow="About Me"
-              title="Engineering with clarity and care."
-              description="I like turning messy product requirements into systems that are easier to maintain, safer to release, and clearer to understand."
+              title="Backends that are easy to trust."
+              description="I'm a backend engineer at DataInsight, working mainly with Node.js, TypeScript, PostgreSQL, and Redis. I turn loose product requirements into APIs and services that are clear to read, safe to change, and simple to run."
             />
-            <p data-reveal className="max-w-lg text-sm leading-8 text-muted-foreground font-serif">
-              I want the next engineer to understand what the system is doing and why. That means readable middleware,
-              traceable failures, and decisions that still make sense long after the feature goes live.
+            <p data-reveal className="max-w-xl text-sm leading-7 text-muted-foreground sm:text-base font-serif">
+              Good backend work is mostly invisible: requests stay fast, failures are easy to trace, and the next engineer
+              can follow the code without a walkthrough. That&apos;s the standard I hold my work to, from the first schema
+              to the last deploy.
             </p>
           </div>
 
