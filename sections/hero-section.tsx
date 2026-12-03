@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 
 import { brandIcons } from "@/components/brand-icons";
 import { stats } from "@/lib/site-data";
+import { scrollToSection } from "@/lib/scroll-to-section";
 import { NetworkCanvas } from "@/components/network-canvas";
 
 const GitHubIcon = brandIcons.github;
@@ -106,21 +107,23 @@ export function HeroSection() {
               data-hero="fade"
               className="relative z-20 flex flex-col gap-3 sm:flex-row"
             >
-              <Link
-                href="#projects"
-                className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-display font-semibold text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30"
+              <button
+                type="button"
+                onClick={() => scrollToSection("projects")}
+                className="group inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-display font-semibold text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30"
               >
                 View Projects
                 <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </Link>
-              <Link
-                href="#contact"
-                className="inline-flex h-12 items-center justify-center rounded-full bg-background/70 px-6 text-sm font-display font-semibold ring-1 ring-border/55 transition-all duration-300 hover:-translate-y-0.5 hover:text-primary hover:ring-primary/25"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("contact")}
+                className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-background/70 px-6 text-sm font-display font-semibold ring-1 ring-border/55 transition-all duration-300 hover:-translate-y-0.5 hover:text-primary hover:ring-primary/25"
               >
                 Get in Touch
-              </Link>
+              </button>
               <a
-                href="/resume.pdf"
+                href="/resume-Bikash-Basaula.pdf"
                 download="Bikash_Basaula_Resume.pdf"
                 className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-background/70 px-6 text-sm font-display font-semibold ring-1 ring-border/55 transition-all duration-300 hover:-translate-y-0.5 hover:text-primary hover:ring-primary/25"
               >

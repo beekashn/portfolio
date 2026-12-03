@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { navItems } from "@/lib/site-data";
+import { scrollToSection } from "@/lib/scroll-to-section";
 import { Menu, X } from "lucide-react";
 
 export function SiteHeader() {
@@ -101,11 +101,11 @@ export function SiteHeader() {
           {navItems.map((item) => {
             const active = activeSection === item.id;
             return (
-              <Link
+              <button
                 key={item.id}
-                href={`#${item.id}`}
-                onClick={() => setActiveSection(item.id)}
-                className={`relative rounded-full px-3.5 py-2 text-sm font-display font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                type="button"
+                onClick={() => { setActiveSection(item.id); scrollToSection(item.id); }}
+                className={`relative cursor-pointer rounded-full px-3.5 py-2 text-sm font-display font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   active
                     ? "bg-primary/10 text-primary ring-1 ring-primary/18"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/35"
@@ -115,19 +115,20 @@ export function SiteHeader() {
                 {active && (
                   <span className="absolute bottom-1 left-1/2 h-0.5 w-3 -translate-x-1/2 rounded-full bg-primary" />
                 )}
-              </Link>
+              </button>
             );
           })}
         </nav>
 
         {/* Right side */}
         <div className="flex items-center gap-2">
-          <Link
-            href="#contact"
-            className="hidden rounded-full bg-primary px-4 py-2 text-sm font-display font-semibold text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/25 sm:inline-flex"
+          <button
+            type="button"
+            onClick={() => scrollToSection("contact")}
+            className="hidden cursor-pointer rounded-full bg-primary px-4 py-2 text-sm font-display font-semibold text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/25 sm:inline-flex"
           >
             Let&apos;s talk
-          </Link>
+          </button>
           <ThemeToggle />
           <button
             type="button"
@@ -151,21 +152,22 @@ export function SiteHeader() {
             {navItems.map((item) => {
               const active = activeSection === item.id;
               return (
-                <Link
+                <button
                   key={item.id}
-                  href={`#${item.id}`}
+                  type="button"
                   onClick={() => {
                     setActiveSection(item.id);
                     setMobileOpen(false);
+                    scrollToSection(item.id);
                   }}
-                  className={`rounded-2xl px-4 py-3 text-sm font-display font-medium transition-colors ${
+                  className={`cursor-pointer rounded-2xl px-4 py-3 text-sm font-display font-medium transition-colors ${
                     active
                       ? "bg-primary/12 text-primary"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   }`}
                 >
                   {item.label}
-                </Link>
+                </button>
               );
             })}
           </nav>
