@@ -1,4 +1,5 @@
 import { ScrollProgress } from "@/components/scroll-progress";
+import { SmoothScroll } from "@/components/smooth-scroll";
 import { BackToTopButton } from "@/components/back-to-top-button";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -13,18 +14,20 @@ import { SkillsSection } from "@/sections/skills-section";
 export default function Home() {
   return (
     <div className="relative min-h-screen overflow-x-clip">
+      <SmoothScroll />
       <ScrollProgress />
       <BackToTopButton />
       {/* <InteractiveBackground /> */}
 
-      {/* Ambient background blobs */}
+      {/* Ambient background blobs: radial gradients instead of filter: blur(),
+          so the GPU just moves a texture instead of re-blurring every frame. */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       >
-        <div className="animate-float-a absolute -left-40 -top-20 h-125 w-125 rounded-full bg-primary/10 blur-[120px]" />
-        <div className="animate-float-b absolute -right-32 top-60 h-100 w-100 rounded-full bg-secondary/10 blur-[100px]" />
-        <div className="animate-float-c absolute bottom-40 left-1/3 h-87.5 w-87.5 rounded-full bg-chart-3/8 blur-[90px]" />
+        <div className="animate-float-a absolute -left-72 -top-52 h-[47rem] w-[47rem] rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_14%,transparent)_0%,transparent_65%)]" />
+        <div className="animate-float-b absolute -right-60 top-32 h-[38rem] w-[38rem] rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--secondary)_14%,transparent)_0%,transparent_65%)]" />
+        <div className="animate-float-c absolute bottom-16 left-1/4 h-[33rem] w-[33rem] rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--chart-3)_11%,transparent)_0%,transparent_65%)]" />
       </div>
 
       <SiteHeader />

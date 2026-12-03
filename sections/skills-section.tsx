@@ -11,8 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { brandIcons } from "@/components/brand-icons";
 import { NetworkCanvas } from "@/components/network-canvas";
 import { SectionHeading } from "@/components/section-heading";
@@ -163,8 +162,6 @@ export function SkillsSection() {
   const [orbitR, setOrbitR] = useState(165);
 
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-
     const ring = orbitRingRef.current;
     if (!ring) return;
 
@@ -184,13 +181,19 @@ export function SkillsSection() {
 
     timelineRef.current = tl;
 
-    ScrollTrigger.create({
-      trigger: ring,
-      start: "top 88%",
-      onEnter: () => tl.play(),
-    });
+    // Only spin while the orbit is on screen; skip it for reduced motion.
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const trigger = reduce
+      ? null
+      : ScrollTrigger.create({
+          trigger: ring,
+          start: "top bottom",
+          end: "bottom top",
+          onToggle: (self) => (self.isActive ? tl.play() : tl.pause()),
+        });
 
     return () => {
+      trigger?.kill();
       tl.kill();
     };
   }, []);
@@ -235,7 +238,7 @@ export function SkillsSection() {
 
   return (
     <SectionReveal>
-      <section id="skills" className="relative scroll-mt-24 py-8 sm:py-12">
+      <section id="skills" className="relative scroll-mt-20 py-8 sm:py-12">
         <div className="mx-auto">
           <SectionHeading
             eyebrow="Skills"
@@ -246,7 +249,7 @@ export function SkillsSection() {
           <article className="relative">
             <div className="mt-10 grid gap-8 xl:grid-cols-[1.02fr_0.98fr] xl:items-stretch">
               {/* ── LEFT column ── */}
-              <div className="flex h-full flex-col">
+              <div data-reveal className="flex h-full flex-col">
                 <div
                   ref={cardRef}
                   className="relative flex min-h-104 w-full flex-1 items-center justify-center overflow-hidden rounded-4xl border border-border/45 bg-background/48 sm:min-h-124 xl:min-h-0"
@@ -355,7 +358,7 @@ export function SkillsSection() {
 
               {/* ── RIGHT: tech cards ── */}
               <div className="flex h-full flex-col gap-5">
-                <div className="rounded-[1.8rem] border border-border/50 bg-background/66 p-5">
+                <div data-reveal className="rounded-[1.8rem] border border-border/50 bg-background/66 p-5">
                   <p className="font-display text-xl font-semibold tracking-tight">
                     Frameworks and platform tools
                   </p>
@@ -366,7 +369,7 @@ export function SkillsSection() {
                   </div>
                 </div>
 
-                <div className="rounded-[1.8rem] border border-border/50 bg-background/66 p-5">
+                <div data-reveal className="rounded-[1.8rem] border border-border/50 bg-background/66 p-5">
                   <p className="font-display text-xl font-semibold tracking-tight">
                     Shipping, visibility, and safeguards
                   </p>
@@ -377,7 +380,7 @@ export function SkillsSection() {
                   </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div data-reveal className="grid gap-3 sm:grid-cols-3">
                   <div className="rounded-[1.4rem] border border-border/45 bg-background/58 p-4">
                     <p className="text-sm leading-6 text-muted-foreground">
                       Node.js, TypeScript, PostgreSQL, and Redis lead my work.

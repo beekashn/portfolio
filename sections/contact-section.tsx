@@ -8,7 +8,7 @@ import { contactLinks } from "@/lib/site-data";
 export function ContactSection() {
   return (
     <SectionReveal>
-      <section id="contact" className="relative scroll-mt-24 py-8 sm:py-12">
+      <section id="contact" className="relative scroll-mt-20 py-8 sm:py-12">
         <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-48 w-1/2 -translate-x-1/2 rounded-full bg-primary/6 blur-3xl" />
 
         <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
@@ -25,10 +25,11 @@ export function ContactSection() {
                 return (
                   <Link
                     key={item.label}
+                    data-reveal
                     href={item.href}
                     target={item.href.startsWith("http") ? "_blank" : undefined}
                     rel={item.href.startsWith("http") ? "noreferrer" : undefined}
-                    className="group flex items-center justify-between rounded-3xl bg-card/60 px-5 py-4 ring-1 ring-border/45 transition-all duration-300 hover:-translate-y-1 hover:ring-primary/25"
+                    className="group flex items-center justify-between rounded-3xl bg-card/60 px-5 py-4 ring-1 ring-border/45 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:ring-primary/25"
                   >
                     <div className="flex items-center gap-4">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/18 transition-colors group-hover:bg-primary/15">
@@ -46,7 +47,7 @@ export function ContactSection() {
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-4xl bg-card/60 p-6 ring-1 ring-border/45 sm:p-8">
+          <div data-reveal className="relative overflow-hidden rounded-4xl bg-card/60 p-6 ring-1 ring-border/45 sm:p-8">
             <div className="relative">
               <p className="section-label">Send a message</p>
               <h3 className="mt-2 text-2xl font-display font-bold tracking-tight">Tell me what you are building.</h3>

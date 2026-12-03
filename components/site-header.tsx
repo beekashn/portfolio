@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { navItems } from "@/lib/site-data";
-import { scrollToSection } from "@/lib/scroll-to-section";
+import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import { Menu, X } from "lucide-react";
 
 export function SiteHeader() {
@@ -14,67 +14,55 @@ export function SiteHeader() {
   const handleHomeClick = () => {
     setActiveSection("home");
     setMobileOpen(false);
-
-    if (typeof window !== "undefined") {
-      window.history.replaceState(
-        null,
-        "",
-        `${window.location.pathname}${window.location.search}`,
-      );
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    scrollToTop();
   };
 
+  // Header background: only re-render when the threshold is crossed.
   useEffect(() => {
-    const handleScroll = () => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
       setScrolled(window.scrollY > 16);
-
-      const sections = navItems
-        .map((item) => document.getElementById(item.id))
-        .filter((node): node is HTMLElement => Boolean(node));
-
-      if (sections.length === 0) {
-        setActiveSection("home");
-        return;
-      }
-
-      const viewportAnchor = window.innerHeight * 0.35;
-      let current = sections[0].id;
-      let bestDistance = Number.POSITIVE_INFINITY;
-
-      for (const section of sections) {
-        const rect = section.getBoundingClientRect();
-        const distance = Math.abs(rect.top - viewportAnchor);
-
-        if (rect.top <= viewportAnchor && rect.bottom >= viewportAnchor) {
-          current = section.id;
-          bestDistance = -1;
-          break;
-        }
-
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          current = section.id;
-        }
-      }
-
-      setActiveSection((prev) => (prev === current ? prev : current));
+    };
+    const handleScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
     };
 
-    handleScroll();
+    update();
     window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", handleScroll);
-
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", handleScroll);
+      cancelAnimationFrame(frame);
     };
+  }, []);
+
+  // Active nav item: let the browser report which section crosses a line ~35%
+  // down the viewport instead of measuring every section on every scroll.
+  useEffect(() => {
+    // "home" isn't a nav link, but tracking it clears the highlight at the top.
+    const sections = ["home", ...navItems.map((item) => item.id)]
+      .map((id) => document.getElementById(id))
+      .filter((node): node is HTMLElement => Boolean(node));
+
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveSection(entry.target.id);
+        }
+      },
+      { rootMargin: "-35% 0px -64% 0px", threshold: 0 },
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
   }, []);
 
   return (
     <header className="fixed inset-x-0 top-4 z-50 px-4 sm:px-6 lg:px-8">
       <div
-        className={`mx-auto flex max-w-6xl items-center justify-between rounded-full px-4 py-3 backdrop-blur-2xl transition-all duration-500 ${
+        className={`mx-auto flex max-w-6xl items-center justify-between rounded-full px-4 py-3 backdrop-blur-2xl transition-[background-color,box-shadow] duration-500 ${
           scrolled
             ? "bg-background/82 shadow-[0_18px_40px_-24px_hsl(0_0%_0%/0.28)] ring-1 ring-border/45"
             : "bg-background/50 ring-1 ring-border/25"
@@ -105,7 +93,7 @@ export function SiteHeader() {
                 key={item.id}
                 type="button"
                 onClick={() => { setActiveSection(item.id); scrollToSection(item.id); }}
-                className={`relative cursor-pointer rounded-full px-3.5 py-2 text-sm font-display font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`relative cursor-pointer rounded-full px-3.5 py-2 text-sm font-display font-medium transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   active
                     ? "bg-primary/10 text-primary ring-1 ring-primary/18"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/35"
@@ -125,7 +113,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => scrollToSection("contact")}
-            className="hidden cursor-pointer rounded-full bg-primary px-4 py-2 text-sm font-display font-semibold text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/25 sm:inline-flex"
+            className="hidden cursor-pointer rounded-full bg-primary px-4 py-2 text-sm font-display font-semibold text-primary-foreground transition-[translate,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/25 sm:inline-flex"
           >
             Let&apos;s talk
           </button>

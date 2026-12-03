@@ -7,7 +7,7 @@ type SectionHeadingProps = {
 
 export function SectionHeading({ eyebrow, title, description, centered }: SectionHeadingProps) {
   return (
-    <div className={`max-w-2xl ${centered ? "mx-auto text-center" : ""}`}>
+    <div data-reveal className={`max-w-2xl ${centered ? "mx-auto text-center" : ""}`}>
       <div className={`inline-flex items-center gap-3 ${centered ? "mx-auto" : ""}`}>
         <span className="h-px w-10 bg-primary/55" />
         <p className="section-label text-[11px] tracking-[0.32em] text-foreground/70">{eyebrow}</p>

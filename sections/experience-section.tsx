@@ -75,9 +75,9 @@ function TimelineBlock({
 export function ExperienceSection() {
   return (
     <SectionReveal>
-      <section id="journey" className="relative scroll-mt-24 py-8 sm:py-12">
+      <section id="journey" className="relative scroll-mt-20 py-8 sm:py-12">
         <div className="relative z-10">
-          <div>
+          <div data-reveal>
             <div className="inline-flex items-center gap-3">
               <span className="h-px w-10 bg-primary/55" />
               <p className="section-label text-[11px] tracking-[0.32em] text-foreground/70">Experience & Education</p>
@@ -91,8 +91,12 @@ export function ExperienceSection() {
           </div>
         </div>
         <div className="relative z-10 mt-10 grid gap-5 xl:grid-cols-2">
-          <TimelineBlock title="Experience" items={experience} icon={Briefcase} />
-          <TimelineBlock title="Education" items={education} icon={GraduationCap} />
+          <div data-reveal>
+            <TimelineBlock title="Experience" items={experience} icon={Briefcase} />
+          </div>
+          <div data-reveal>
+            <TimelineBlock title="Education" items={education} icon={GraduationCap} />
+          </div>
         </div>
       </section>
     </SectionReveal>

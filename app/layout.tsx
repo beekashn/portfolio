@@ -44,12 +44,15 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`h-full scroll-smooth antialiased ${syne.variable} ${dmMono.variable} ${lora.variable} ${greatVibes.variable}`}
+      className={`h-full antialiased ${syne.variable} ${dmMono.variable} ${lora.variable} ${greatVibes.variable}`}
     >
       <body suppressHydrationWarning className="min-h-full bg-background font-sans text-foreground transition-colors duration-300">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="beekashn-theme">
           {children}
         </ThemeProvider>
+        <noscript>
+          <style>{`[data-reveal],[data-hero="fade"],[data-project-module]{visibility:visible!important}`}</style>
+        </noscript>
       </body>
     </html>
   );

@@ -68,7 +68,7 @@ export function ContactForm() {
   };
 
   const inputClass =
-    "h-12 w-full rounded-2xl bg-background/68 px-4 text-sm font-serif outline-none ring-1 ring-border/55 transition-all focus:ring-2 focus:ring-primary/18 focus:ring-offset-0 placeholder:text-muted-foreground/60";
+    "h-12 w-full rounded-2xl bg-background/68 px-4 text-sm font-serif outline-none ring-1 ring-border/55 transition-shadow focus:ring-2 focus:ring-primary/18 focus:ring-offset-0 placeholder:text-muted-foreground/60";
 
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
@@ -89,7 +89,7 @@ export function ContactForm() {
           required
           name="message"
           rows={5}
-          className="w-full rounded-2xl bg-background/68 px-4 py-3 text-sm font-serif outline-none ring-1 ring-border/55 transition-all focus:ring-2 focus:ring-primary/18 focus:ring-offset-0 placeholder:text-muted-foreground/60 resize-none"
+          className="w-full rounded-2xl bg-background/68 px-4 py-3 text-sm font-serif outline-none ring-1 ring-border/55 transition-shadow focus:ring-2 focus:ring-primary/18 focus:ring-offset-0 placeholder:text-muted-foreground/60 resize-none"
           placeholder="Tell me about your project, systems challenge, or collaboration idea."
         />
       </label>
@@ -98,7 +98,7 @@ export function ContactForm() {
         <button
           type="submit"
           disabled={status === "submitting"}
-          className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-display font-semibold text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30 disabled:pointer-events-none disabled:opacity-70"
+          className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-display font-semibold text-primary-foreground transition-[translate,box-shadow,opacity] duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30 disabled:pointer-events-none disabled:opacity-70"
         >
           {status === "submitting" ? "Sending..." : "Send message"}
           <Send className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />

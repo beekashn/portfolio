@@ -120,7 +120,6 @@
     @apply border-border outline-ring/50;
     box-sizing: border-box;
   }
-  html { @apply scroll-smooth; }
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-lora), serif;
@@ -137,9 +136,8 @@
   .glass-card {
     border-radius: 1.5rem;
     border: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
-    background: color-mix(in oklab, var(--card) 70%, transparent);
+    background: color-mix(in oklab, var(--card) 85%, transparent);
     box-shadow: 0 4px 24px -4px hsl(0 0% 0% / 0.08);
-    backdrop-filter: blur(16px);
     transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s;
   }
   .glass-card-hover:hover {
@@ -152,10 +150,9 @@
     overflow: hidden;
     border-radius: 1.75rem;
     border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
-    background: color-mix(in oklab, var(--card) 65%, transparent);
+    background: color-mix(in oklab, var(--card) 85%, transparent);
     padding: 2.5rem 1.5rem;
     box-shadow: 0 4px 24px -4px hsl(0 0% 0% / 0.07);
-    backdrop-filter: blur(20px);
   }
   @media (min-width: 640px) {
     .section-shell { padding: 3.5rem 2.5rem; }
@@ -217,6 +214,31 @@
   .font-signature { font-family: var(--font-signature), cursive; }
 }
 
+/* ── Lenis smooth scroll ── */
+html.lenis, html.lenis body { height: auto; }
+.lenis:not(.lenis-autoToggle).lenis-stopped { overflow: clip; }
+.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+
+/* ── Scroll reveal: start hidden so there is no flash before GSAP runs ── */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal],
+  [data-hero="fade"],
+  [data-project-module] {
+    visibility: hidden;
+  }
+}
+
+/* ── Respect reduced motion everywhere ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @keyframes float-a {
   0%, 100% { transform: translate(0, 0) scale(1); }
   40% { transform: translate(14px, -16px) scale(1.04); }
@@ -245,9 +267,9 @@
   18%  { opacity: 0.55; }
   100% { transform: scale(1.65); opacity: 0; }
 }
-.animate-float-a { animation: float-a 9s ease-in-out infinite; }
-.animate-float-b { animation: float-b 11s ease-in-out infinite; }
-.animate-float-c { animation: float-a 13s ease-in-out infinite reverse; }
+.animate-float-a { animation: float-a 9s ease-in-out infinite; will-change: transform; }
+.animate-float-b { animation: float-b 11s ease-in-out infinite; will-change: transform; }
+.animate-float-c { animation: float-a 13s ease-in-out infinite reverse; will-change: transform; }
 .animate-fade-in-up { animation: fade-in-up 0.8s cubic-bezier(0.22,1,0.36,1) both; }
 .animate-spin-slow { animation: spin-slow 18s linear infinite; }
 .animate-orbit-dashed { animation: orbit-dashed-spin 55s linear infinite; }

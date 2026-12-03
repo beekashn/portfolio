@@ -95,11 +95,17 @@ export function NetworkCanvas({
     let height = 0;
     let raf = 0;
     let time = 0;
+    let running = false;
+    let inView = true;
     let nodes: NetworkNode[] = [];
     let pulses: NetworkPulse[] = [];
     let mouse = { x: -9999, y: -9999 };
 
     const palette = colors.length > 0 ? colors : DEFAULT_COLORS;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const connectDistanceSq = connectDistance * connectDistance;
 
     function spawn() {
       nodes = Array.from({ length: nodeCount }, (_, index) => ({
@@ -117,69 +123,67 @@ export function NetworkCanvas({
     }
 
     function resize() {
-      width = canvas.width = canvas.offsetWidth;
-      height = canvas.height = canvas.offsetHeight;
+      const nextWidth = canvas.offsetWidth;
+      const nextHeight = canvas.offsetHeight;
+      if (nextWidth === width && nextHeight === height) return;
+
+      // Render at device pixel ratio (capped) so lines stay crisp on HiDPI.
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = nextWidth;
+      height = nextHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       spawn();
+      if (!running) render();
     }
 
-    function drawPulse(pulse: NetworkPulse) {
-      const px = pulse.x + (pulse.tx - pulse.x) * pulse.t;
-      const py = pulse.y + (pulse.ty - pulse.y) * pulse.t;
-
-      ctx.save();
-      ctx.globalAlpha = (1 - pulse.t) * pulseOpacity;
-      ctx.fillStyle = pulse.color;
-      ctx.shadowColor = pulse.color;
-      ctx.shadowBlur = pulseBlur;
+    // Soft glow without shadowBlur (which is very expensive on canvas).
+    function glowDot(x: number, y: number, r: number, color: string, alpha: number, spread: number) {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha * 0.18;
       ctx.beginPath();
-      ctx.arc(px, py, pulseRadius, 0, Math.PI * 2);
+      ctx.arc(x, y, r * spread, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    function draw() {
+    function step() {
       time += timeStep;
-      ctx.clearRect(0, 0, width, height);
-
-      nodes.forEach((node) => {
+      for (const node of nodes) {
         node.x += node.vx;
         node.y += node.vy;
-
         if (node.x < 0 || node.x > width) node.vx *= -1;
         if (node.y < 0 || node.y > height) node.vy *= -1;
-      });
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+      ctx.lineWidth = lineWidth;
 
       for (let i = 0; i < nodes.length; i += 1) {
+        const a = nodes[i];
         for (let j = i + 1; j < nodes.length; j += 1) {
-          const a = nodes[i];
           const b = nodes[j];
-          const distance = Math.hypot(b.x - a.x, b.y - a.y);
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq >= connectDistanceSq) continue;
 
-          if (distance >= connectDistance) continue;
-
-          const gradient = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
-          gradient.addColorStop(0, a.color);
-          gradient.addColorStop(1, b.color);
-
-          ctx.save();
+          const distance = Math.sqrt(distSq);
           ctx.globalAlpha = (1 - distance / connectDistance) * lineOpacity;
-          ctx.strokeStyle = gradient;
-          ctx.lineWidth = lineWidth;
+          ctx.strokeStyle = a.color;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
           ctx.stroke();
-          ctx.restore();
 
-          if (Math.random() < pulseChance && pulses.length < maxPulses) {
-            pulses.push({
-              x: a.x,
-              y: a.y,
-              tx: b.x,
-              ty: b.y,
-              t: 0,
-              color: a.color,
-            });
+          if (running && Math.random() < pulseChance && pulses.length < maxPulses) {
+            pulses.push({ x: a.x, y: a.y, tx: b.x, ty: b.y, t: 0, color: a.color });
           }
         }
       }
@@ -187,39 +191,52 @@ export function NetworkCanvas({
       pulses = pulses.filter((pulse) => {
         pulse.t += pulseSpeed;
         if (pulse.t > 1) return false;
-        drawPulse(pulse);
+        const px = pulse.x + (pulse.tx - pulse.x) * pulse.t;
+        const py = pulse.y + (pulse.ty - pulse.y) * pulse.t;
+        glowDot(px, py, pulseRadius, pulse.color, (1 - pulse.t) * pulseOpacity, 1 + pulseBlur / 3);
         return true;
       });
 
-      nodes.forEach((node) => {
+      for (const node of nodes) {
         const pulseValue = Math.sin(time * 2 + node.phase) * glowStrength + 0.7;
-        const mouseDistance = Math.hypot(mouse.x - node.x, mouse.y - node.y);
 
-        if (enableMouseInteraction && mouseDistance < mouseRadius) {
-          ctx.save();
-          ctx.globalAlpha =
-            (1 - mouseDistance / mouseRadius) * mouseGlowOpacity;
-          ctx.fillStyle = node.color;
-          ctx.shadowColor = node.color;
-          ctx.shadowBlur = mouseGlowBlur;
-          ctx.beginPath();
-          ctx.arc(node.x, node.y, node.r * mouseGlowScale, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+        if (enableMouseInteraction) {
+          const mouseDistance = Math.hypot(mouse.x - node.x, mouse.y - node.y);
+          if (mouseDistance < mouseRadius) {
+            ctx.fillStyle = node.color;
+            ctx.globalAlpha = (1 - mouseDistance / mouseRadius) * mouseGlowOpacity * 0.5;
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, node.r * mouseGlowScale + mouseGlowBlur / 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
-        ctx.save();
-        ctx.globalAlpha = node.opacity * pulseValue;
-        ctx.fillStyle = node.color;
-        ctx.shadowColor = node.color;
-        ctx.shadowBlur = node.r * glowBlurFactor;
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      });
+        glowDot(node.x, node.y, node.r, node.color, node.opacity * pulseValue, 1 + glowBlurFactor / 2);
+      }
 
-      raf = requestAnimationFrame(draw);
+      ctx.globalAlpha = 1;
+    }
+
+    function frame() {
+      step();
+      render();
+      raf = requestAnimationFrame(frame);
+    }
+
+    function start() {
+      if (running || reducedMotion) return;
+      running = true;
+      raf = requestAnimationFrame(frame);
+    }
+
+    function stop() {
+      running = false;
+      cancelAnimationFrame(raf);
+    }
+
+    function syncPlayback() {
+      if (inView && !document.hidden) start();
+      else stop();
     }
 
     function handleMouseMove(event: MouseEvent) {
@@ -234,17 +251,28 @@ export function NetworkCanvas({
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
 
+    // Stop animating when the canvas is scrolled offscreen.
+    const intersectionObserver = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncPlayback();
+    });
+    intersectionObserver.observe(canvas);
+    document.addEventListener("visibilitychange", syncPlayback);
+
     if (enableMouseInteraction) {
       canvas.addEventListener("mousemove", handleMouseMove);
       canvas.addEventListener("mouseleave", handleMouseLeave);
     }
 
     resize();
-    draw();
+    render();
+    syncPlayback();
 
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
       resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      document.removeEventListener("visibilitychange", syncPlayback);
       canvas.removeEventListener("mousemove", handleMouseMove);
       canvas.removeEventListener("mouseleave", handleMouseLeave);
     };

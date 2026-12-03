@@ -1,15 +1,15 @@
 "use client";
 
-import gsap from "gsap";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Download, MapPin } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import { brandIcons } from "@/components/brand-icons";
 import { stats } from "@/lib/site-data";
 import { scrollToSection } from "@/lib/scroll-to-section";
 import { NetworkCanvas } from "@/components/network-canvas";
+import { gsap, useGSAP, EASE_OUT, FULL_MOTION, REDUCED_MOTION } from "@/lib/gsap";
 
 const GitHubIcon = brandIcons.github;
 const LinkedInIcon = brandIcons.linkedin;
@@ -20,30 +20,74 @@ const heroSignals = [
   { label: "Stability", value: "Observability, caching, and safer rollouts" },
 ];
 
+/** "10+" → data-count="10" data-suffix="+" so the hero can count it up. */
+function countProps(value: string) {
+  const match = /^(\d+)(.*)$/.exec(value);
+  return match ? { "data-count": match[1], "data-suffix": match[2] } : {};
+}
+
 export function HeroSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    const element = sectionRef.current;
-    if (!element) return;
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
 
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        "[data-hero='fade']",
-        { autoAlpha: 0, y: 28 },
-        {
-          autoAlpha: 1,
-          y: 0,
-          duration: 0.85,
-          stagger: 0.1,
-          ease: "power3.out",
-          delay: 0.08,
-        },
-      );
-    }, element);
+      mm.add(FULL_MOTION, () => {
+        const intro = gsap.timeline({ defaults: { ease: EASE_OUT } });
 
-    return () => ctx.revert();
-  }, []);
+        intro.fromTo(
+          "[data-hero='fade']",
+          { autoAlpha: 0, y: 28 },
+          { autoAlpha: 1, y: 0, duration: 0.85, stagger: 0.09, delay: 0.08 },
+        );
+
+        // Count the stats up from zero once the intro is mostly in.
+        const restoreText: (() => void)[] = [];
+        gsap.utils.toArray<HTMLElement>("[data-count]", sectionRef.current).forEach((el) => {
+          const target = Number(el.dataset.count);
+          const suffix = el.dataset.suffix ?? "";
+          const original = el.textContent;
+          const counter = { value: 0 };
+          el.textContent = `0${suffix}`;
+          intro.to(
+            counter,
+            {
+              value: target,
+              duration: 1.4,
+              ease: "power2.out",
+              onUpdate: () => {
+                el.textContent = `${Math.round(counter.value)}${suffix}`;
+              },
+            },
+            0.6,
+          );
+          restoreText.push(() => {
+            el.textContent = original;
+          });
+        });
+
+        // Gentle depth while scrolling past the hero.
+        gsap.to("[data-hero-parallax='slow']", {
+          yPercent: -6,
+          ease: "none",
+          scrollTrigger: { trigger: sectionRef.current, start: "top top", end: "bottom top", scrub: 0.6 },
+        });
+        gsap.to("[data-hero-parallax='glow']", {
+          yPercent: 40,
+          ease: "none",
+          scrollTrigger: { trigger: sectionRef.current, start: "top top", end: "bottom top", scrub: 0.6 },
+        });
+
+        return () => restoreText.forEach((restore) => restore());
+      });
+
+      mm.add(REDUCED_MOTION, () => {
+        gsap.set("[data-hero='fade']", { autoAlpha: 1 });
+      });
+    },
+    { scope: sectionRef },
+  );
 
   return (
     <section
@@ -58,11 +102,13 @@ export function HeroSection() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-[6%] top-[8%] h-56 w-56 rounded-full bg-primary/8 blur-[110px]"
+        data-hero-parallax="glow"
+        className="pointer-events-none absolute left-[2%] top-[2%] h-96 w-96 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_10%,transparent)_0%,transparent_65%)]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute right-[8%] top-[14%] h-56 w-56 rounded-full bg-secondary/8 blur-[110px]"
+        data-hero-parallax="glow"
+        className="pointer-events-none absolute right-[4%] top-[8%] h-96 w-96 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--secondary)_10%,transparent)_0%,transparent_65%)]"
       />
 
       <div className="relative">
@@ -110,7 +156,7 @@ export function HeroSection() {
               <button
                 type="button"
                 onClick={() => scrollToSection("projects")}
-                className="group inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-display font-semibold text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30"
+                className="group inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-display font-semibold text-primary-foreground transition-[translate,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30"
               >
                 View Projects
                 <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -118,14 +164,14 @@ export function HeroSection() {
               <button
                 type="button"
                 onClick={() => scrollToSection("contact")}
-                className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-background/70 px-6 text-sm font-display font-semibold ring-1 ring-border/55 transition-all duration-300 hover:-translate-y-0.5 hover:text-primary hover:ring-primary/25"
+                className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-background/70 px-6 text-sm font-display font-semibold ring-1 ring-border/55 transition-[translate,color,box-shadow] duration-300 hover:-translate-y-0.5 hover:text-primary hover:ring-primary/25"
               >
                 Get in Touch
               </button>
               <a
                 href="/resume-Bikash-Basaula.pdf"
                 download="Bikash_Basaula_Resume.pdf"
-                className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-background/70 px-6 text-sm font-display font-semibold ring-1 ring-border/55 transition-all duration-300 hover:-translate-y-0.5 hover:text-primary hover:ring-primary/25"
+                className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-background/70 px-6 text-sm font-display font-semibold ring-1 ring-border/55 transition-[translate,color,box-shadow] duration-300 hover:-translate-y-0.5 hover:text-primary hover:ring-primary/25"
               >
                 <Download className="h-4 w-4 transition-transform group-hover:-translate-y-0.5" />
                 Download CV
@@ -158,7 +204,7 @@ export function HeroSection() {
           </div>
 
           <div data-hero="fade" className="relative">
-            <div className="relative grid gap-4 sm:grid-cols-[0.86fr_1.14fr]">
+            <div data-hero-parallax="slow" className="relative grid gap-4 sm:grid-cols-[0.86fr_1.14fr]">
               <div className="relative min-h-92 overflow-hidden rounded-[1.8rem] bg-background/72 ring-1 ring-border/35">
                 <Image
                   src="photo-1.png"
@@ -227,7 +273,10 @@ export function HeroSection() {
                       key={stat.label}
                       className="rounded-[1.3rem] bg-background/68 p-3 text-center ring-1 ring-border/35"
                     >
-                      <p className="text-xl font-display font-bold tracking-tight gradient-text">
+                      <p
+                        className="text-xl font-display font-bold tracking-tight tabular-nums gradient-text"
+                        {...countProps(stat.value)}
+                      >
                         {stat.value}
                       </p>
                       <p className="mt-1 text-[10px] leading-4 text-muted-foreground font-mono-custom">

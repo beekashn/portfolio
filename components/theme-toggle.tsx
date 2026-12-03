@@ -62,7 +62,7 @@ export function ThemeToggle() {
       ref={buttonRef}
       type="button"
       onClick={handleToggle}
-      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border/70 bg-card/80 text-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border/70 bg-card/80 text-foreground transition-[translate,scale,border-color,color] duration-300 hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={mounted ? (isDark ? "Switch to light theme" : "Switch to dark theme") : "Toggle theme"}
     >
       {mounted ? (
