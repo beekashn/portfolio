@@ -127,16 +127,9 @@ export function ContactForm() {
     }
   };
 
-  const fieldClass = (field: Field) =>
-    `w-full rounded-2xl bg-background/68 px-4 text-sm font-serif outline-none ring-1 transition-shadow focus:ring-offset-0 placeholder:text-muted-foreground/60 ${
-      fieldErrors[field]
-        ? "ring-red-500/70 focus:ring-2 focus:ring-red-500/40"
-        : "ring-border/55 focus:ring-2 focus:ring-primary/18"
-    }`;
-
   const errorText = (field: Field) =>
     fieldErrors[field] ? (
-      <span id={`${field}-error`} className="mt-1.5 block text-xs text-red-600 font-serif animate-fade-in-up dark:text-red-400">
+      <span id={`${field}-error`} className="field__error appear">
         {fieldErrors[field]}
       </span>
     ) : null;
@@ -144,73 +137,63 @@ export function ContactForm() {
   const fieldProps = (field: Field) => ({
     name: field,
     onChange: handleChange,
+    className: "field__input",
     "aria-invalid": Boolean(fieldErrors[field]),
     "aria-describedby": fieldErrors[field] ? `${field}-error` : undefined,
   });
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+    <form className="form" onSubmit={handleSubmit} noValidate>
       {/* Honeypot field for Formspree spam filtering; hidden from people and screen readers */}
-      <div aria-hidden="true" className="hidden">
+      <div aria-hidden="true" className="honeypot">
         <label>
           Leave this field empty
           <input type="text" name="_gotcha" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="mb-2 block font-mono-custom text-xs text-muted-foreground">Name</span>
-          <input
-            {...fieldProps("name")}
-            autoComplete="name"
-            className={`h-12 ${fieldClass("name")}`}
-            placeholder="Your name"
-          />
+      <div className="form__pair">
+        <label className="field">
+          <span className="field__label">Name</span>
+          <input {...fieldProps("name")} autoComplete="name" placeholder="Your name" />
           {errorText("name")}
         </label>
-        <label className="block">
-          <span className="mb-2 block font-mono-custom text-xs text-muted-foreground">Email</span>
-          <input
-            {...fieldProps("email")}
-            type="email"
-            autoComplete="email"
-            className={`h-12 ${fieldClass("email")}`}
-            placeholder="you@example.com"
-          />
+        <label className="field">
+          <span className="field__label">Email</span>
+          <input {...fieldProps("email")} type="email" autoComplete="email" placeholder="you@example.com" />
           {errorText("email")}
         </label>
       </div>
 
-      <label className="block">
-        <span className="mb-2 block font-mono-custom text-xs text-muted-foreground">Message</span>
+      <label className="field">
+        <span className="field__label">Message</span>
         <textarea
           {...fieldProps("message")}
           rows={5}
-          className={`resize-none py-3 ${fieldClass("message")}`}
           placeholder="Tell me about your project, systems challenge, or collaboration idea."
         />
         {errorText("message")}
       </label>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="form__foot">
         <button
           type="submit"
           disabled={status === "submitting"}
-          className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-display font-semibold text-primary-foreground transition-[translate,box-shadow,opacity] duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/30 disabled:pointer-events-none disabled:opacity-70"
+          aria-busy={status === "submitting"}
+          className="key key--primary"
         >
           {status === "submitting" ? "Sending..." : "Send message"}
-          <Send className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          <Send aria-hidden="true" />
         </button>
         <div aria-live="polite">
           {status === "success" && (
-            <p className="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm shadow-emerald-500/10 animate-fade-in-up dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4" />
+            <p className="form__status form__status--ok appear">
+              <CheckCircle2 aria-hidden="true" />
               Message sent successfully.
             </p>
           )}
           {status === "error" && (
-            <p role="alert" className="text-xs text-red-600 font-serif animate-fade-in-up dark:text-red-400">
+            <p role="alert" className="form__status form__status--error appear">
               {errorMessage}
             </p>
           )}

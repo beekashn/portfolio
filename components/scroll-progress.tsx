@@ -23,15 +23,8 @@ export function ScrollProgress() {
   });
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] bg-transparent">
-      <div
-        ref={barRef}
-        className="h-full origin-left will-change-transform"
-        style={{
-          transform: "scaleX(0)",
-          background: "linear-gradient(90deg, var(--color-primary), var(--color-chart-3), var(--color-secondary))",
-        }}
-      />
+    <div aria-hidden="true" className="progress">
+      <div ref={barRef} className="progress__bar" />
     </div>
   );
 }

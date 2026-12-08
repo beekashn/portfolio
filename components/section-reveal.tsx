@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, ScrollTrigger, useGSAP, EASE_OUT, FULL_MOTION, REDUCED_MOTION } from "@/lib/gsap";
+import { gsap, ScrollTrigger, useGSAP, EASE_OUT, FULL_MOTION } from "@/lib/gsap";
 
 type SectionRevealProps = {
   children: React.ReactNode;
@@ -9,9 +9,10 @@ type SectionRevealProps = {
 };
 
 /**
- * Reveals every `[data-reveal]` element inside it with a stagger as it scrolls
- * into view. Those elements start hidden via CSS (see globals.css) so there is
- * no flash of content before hydration.
+ * Settles every `[data-reveal]` element inside it as it scrolls into view.
+ * Content is visible by default: only elements still below the fold are
+ * hidden, and only once this script runs, so nothing on screen blinks and
+ * the page reads fine without JavaScript or with reduced motion.
  */
 export function SectionReveal({ children, className }: SectionRevealProps) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -25,20 +26,24 @@ export function SectionReveal({ children, className }: SectionRevealProps) {
       const mm = gsap.matchMedia();
 
       mm.add(FULL_MOTION, () => {
-        ScrollTrigger.batch(items, {
-          start: "top 88%",
+        const pending = items.filter((el) => el.getBoundingClientRect().top > window.innerHeight * 0.92);
+        if (pending.length === 0) return;
+
+        gsap.set(pending, { autoAlpha: 0, y: 12 });
+        ScrollTrigger.batch(pending, {
+          start: "top 90%",
           once: true,
           onEnter: (batch) =>
-            gsap.fromTo(
-              batch,
-              { autoAlpha: 0, y: 28 },
-              { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.09, ease: EASE_OUT, overwrite: true, clearProps: "transform" },
-            ),
+            gsap.to(batch, {
+              autoAlpha: 1,
+              y: 0,
+              duration: 0.5,
+              stagger: 0.06,
+              ease: EASE_OUT,
+              overwrite: true,
+              clearProps: "transform,opacity,visibility",
+            }),
         });
-      });
-
-      mm.add(REDUCED_MOTION, () => {
-        gsap.set(items, { autoAlpha: 1 });
       });
     },
     { scope: ref },
