@@ -45,11 +45,13 @@ export const metadata: Metadata = {
     title: siteTitle,
     description: siteDescription,
     locale: "en_US",
+    images: [{ url: "/bikash.png?v=2", width: 822, height: 822, alt: "Bikash Basaula" }],
   },
   twitter: {
     card: "summary_large_image",
     title: siteTitle,
     description: siteDescription,
+    images: ["/bikash.png?v=2"],
   },
 };
 
