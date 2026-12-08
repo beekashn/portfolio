@@ -1,32 +1,44 @@
 import Link from "next/link";
+import { Download } from "lucide-react";
 import { contactLinks } from "@/lib/site-data";
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mx-auto w-full max-w-360 px-4 pb-8 pt-6 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-4 border-t border-border/60 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <p>&copy; {year} Er. Bikash Basaula</p>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
+    <footer className="site-footer on-panel">
+      <div className="container">
+        <p className="footer__mark">Bikash Basaula</p>
+        <p className="footer__role">Backend Software Engineer</p>
+
+        <div className="footer__row">
+          <p>&copy; {year} Er. Bikash Basaula</p>
+          <ul className="footer__links">
             {contactLinks.map((item) => {
               const Icon = item.icon;
+              const external = item.href.startsWith("http");
 
               return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  target={item.href.startsWith("http") ? "_blank" : undefined}
-                  rel={item.href.startsWith("http") ? "noreferrer" : undefined}
-                  aria-label={item.label}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-border/60 text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                >
-                  <Icon className="h-4 w-4" />
-                </Link>
+                <li key={item.label}>
+                  <Link
+                    href={item.href}
+                    target={external ? "_blank" : undefined}
+                    rel={external ? "noreferrer" : undefined}
+                    aria-label={item.label}
+                  >
+                    <Icon />
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
               );
             })}
-          </div>
+            <li>
+              <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf">
+                <Download aria-hidden="true" />
+                <span>Download CV</span>
+              </a>
+            </li>
+          </ul>
         </div>
       </div>
     </footer>

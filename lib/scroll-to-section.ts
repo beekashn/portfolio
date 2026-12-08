@@ -12,16 +12,18 @@ export function scrollToSection(id: string) {
 
   clearHash();
 
-  // Spacing below the fixed header comes from each section's `scroll-mt-*`
-  // class, which both Lenis and native scrollIntoView respect.
+  const header = document.querySelector<HTMLElement>(".site-header");
+  const headerHeight = header?.getBoundingClientRect().height ?? 0;
+  const paddingTop = Number.parseFloat(window.getComputedStyle(section).paddingTop) || 0;
+  const target = Math.max(0, section.getBoundingClientRect().top + window.scrollY + paddingTop - headerHeight - 24);
   const lenis = getLenis();
   if (lenis) {
-    lenis.scrollTo(section);
+    lenis.scrollTo(target);
     return;
   }
 
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  section.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+  window.scrollTo({ top: target, behavior: reduce ? "auto" : "smooth" });
 }
 
 export function scrollToTop() {

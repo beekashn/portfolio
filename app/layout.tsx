@@ -1,34 +1,31 @@
 import type { Metadata } from "next";
-import { DM_Mono, Lora, Syne, Great_Vibes } from "next/font/google";
+import { Familjen_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PersonJsonLd } from "@/components/person-json-ld";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
-const syne = Syne({
+const familjen = Familjen_Grotesk({
   subsets: ["latin"],
-  variable: "--font-syne",
-  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-familjen",
+  weight: ["500", "600"],
+  display: "swap",
 });
 
-const dmMono = DM_Mono({
+const plex = IBM_Plex_Sans({
   subsets: ["latin"],
-  variable: "--font-dm-mono",
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
-});
-
-const lora = Lora({
-  subsets: ["latin"],
-  variable: "--font-lora",
+  variable: "--font-plex",
   weight: ["400", "500"],
-  style: ["normal", "italic"],
+  display: "swap",
 });
 
-const greatVibes = Great_Vibes({
+const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-signature",
-  weight: ["400"],
+  variable: "--font-jetbrains",
+  weight: ["400", "500"],
+  display: "swap",
 });
 
 const siteTitle = "Er. Bikash Basaula | Backend Software Engineer";
@@ -65,16 +62,15 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`h-full antialiased ${syne.variable} ${dmMono.variable} ${lora.variable} ${greatVibes.variable}`}
+      className={`${familjen.variable} ${plex.variable} ${jetbrains.variable}`}
     >
-      <body suppressHydrationWarning className="min-h-full bg-background font-sans text-foreground transition-colors duration-300">
+      <body suppressHydrationWarning>
         <PersonJsonLd />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="beekashn-theme">
           {children}
         </ThemeProvider>
-        <noscript>
-          <style>{`[data-reveal],[data-hero="fade"],[data-project-module]{visibility:visible!important}`}</style>
-        </noscript>
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

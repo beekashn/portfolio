@@ -62,17 +62,13 @@ export function ThemeToggle() {
       ref={buttonRef}
       type="button"
       onClick={handleToggle}
-      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border/70 bg-card/80 text-foreground transition-[translate,scale,border-color,color] duration-300 hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="key key--icon"
       aria-label={mounted ? (isDark ? "Switch to light theme" : "Switch to dark theme") : "Toggle theme"}
     >
       {mounted ? (
-        isDark ? (
-          <Sun className="h-4 w-4 rotate-0 transition-all duration-500 ease-out" />
-        ) : (
-          <Moon className="h-4 w-4 rotate-12 transition-all duration-500 ease-out" />
-        )
+        isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />
       ) : (
-        <span className="h-4 w-4" aria-hidden="true" />
+        <span style={{ width: 16, height: 16 }} aria-hidden="true" />
       )}
     </button>
   );

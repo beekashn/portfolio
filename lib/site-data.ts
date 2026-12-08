@@ -115,12 +115,6 @@ export const serviceCards = [
       "Authentication, authorization, rate limiting, and input validation are part of the first design, not a patch after launch.",
     icon: LockKeyhole,
   },
-  {
-    title: "Calm, Predictable Releases",
-    description:
-      "Containerized builds, automated CI/CD, and logs and metrics in place, so shipping is routine and issues are quick to find.",
-    icon: TerminalSquare,
-  },
 ];
 
 export const projects: Project[] = [

@@ -7,7 +7,6 @@ import { setLenis } from "@/lib/lenis";
 
 export function SmoothScroll() {
   useEffect(() => {
-    // Recalculate trigger positions once fonts and images have settled.
     const refresh = () => ScrollTrigger.refresh();
     document.fonts?.ready.then(refresh);
     window.addEventListener("load", refresh);

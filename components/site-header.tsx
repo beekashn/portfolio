@@ -14,8 +14,6 @@ export function SiteHeader() {
   const headerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Mobile menu: close on Escape, on a tap outside the header, or when the
-  // viewport grows past the mobile breakpoint.
   useEffect(() => {
     if (!mobileOpen) return;
 
@@ -49,7 +47,6 @@ export function SiteHeader() {
     scrollToTop();
   };
 
-  // Header background: only re-render when the threshold is crossed.
   useEffect(() => {
     let frame = 0;
     const update = () => {
@@ -68,10 +65,7 @@ export function SiteHeader() {
     };
   }, []);
 
-  // Active nav item: let the browser report which section crosses a line ~35%
-  // down the viewport instead of measuring every section on every scroll.
   useEffect(() => {
-    // "home" isn't a nav link, but tracking it clears the highlight at the top.
     const sections = ["home", ...navItems.map((item) => item.id)]
       .map((id) => document.getElementById(id))
       .filter((node): node is HTMLElement => Boolean(node));
@@ -91,65 +85,52 @@ export function SiteHeader() {
     return () => observer.disconnect();
   }, []);
 
+  const activeLabel = navItems.find((item) => item.id === activeSection)?.label;
+
   return (
-    <header ref={headerRef} className="fixed inset-x-0 top-4 z-50 px-4 sm:px-6 lg:px-8">
-      <div
-        className={`mx-auto flex max-w-6xl items-center justify-between rounded-full px-4 py-3 backdrop-blur-2xl transition-[background-color,box-shadow] duration-500 ${
-          scrolled
-            ? "bg-background/82 shadow-[0_18px_40px_-24px_hsl(0_0%_0%/0.28)] ring-1 ring-border/45"
-            : "bg-background/50 ring-1 ring-border/25"
-        }`}
-      >
-        {/* Logo */}
+    <header ref={headerRef} className="site-header" data-scrolled={scrolled || mobileOpen}>
+      <div className="container header__bar">
         <button
           type="button"
           onClick={handleHomeClick}
-          aria-label="Bikash Basaula — back to top"
-          className="flex cursor-pointer items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Bikash Basaula, back to top"
+          className="brand"
         >
-          <Image
-            src="/favicon.ico"
-            alt=""
-            width={32}
-            height={32}
-            priority
-            className="h-8 w-8 rounded-full"
-          />
-          <span className="hidden text-sm font-bold tracking-[0.18em] font-display sm:block">
-            BIKASH
-          </span>
+          <Image src="/favicon.ico" alt="" width={28} height={28} priority />
+          <span className="brand__name">Bikash Basaula</span>
         </button>
 
-        {/* Desktop nav */}
-        <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+        {activeLabel && (
+          <span className="header__path" aria-hidden="true">
+            / {activeLabel}
+          </span>
+        )}
+
+        <nav aria-label="Primary" className="header__nav">
           {navItems.map((item) => {
             const active = activeSection === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => { setActiveSection(item.id); scrollToSection(item.id); }}
-                className={`relative cursor-pointer rounded-full px-3.5 py-2 text-sm font-display font-medium transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  active
-                    ? "bg-primary/10 text-primary ring-1 ring-primary/18"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/35"
-                }`}
+                aria-current={active ? "true" : undefined}
+                onClick={() => {
+                  setActiveSection(item.id);
+                  scrollToSection(item.id);
+                }}
+                className="nav-link"
               >
                 {item.label}
-                {active && (
-                  <span className="absolute bottom-1 left-1/2 h-0.5 w-3 -translate-x-1/2 rounded-full bg-primary" />
-                )}
               </button>
             );
           })}
         </nav>
 
-        {/* Right side */}
-        <div className="flex items-center gap-2">
+        <div className="header__actions">
           <button
             type="button"
             onClick={() => scrollToSection("contact")}
-            className="hidden cursor-pointer rounded-full bg-primary px-4 py-2 text-sm font-display font-semibold text-primary-foreground transition-[translate,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/25 sm:inline-flex"
+            className="key key--primary key--compact header__talk"
           >
             Let&apos;s talk
           </button>
@@ -158,64 +139,38 @@ export function SiteHeader() {
             ref={menuButtonRef}
             type="button"
             onClick={() => setMobileOpen((open) => !open)}
-            className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-card/70 text-foreground ring-1 ring-border/60 md:hidden"
+            className="key key--icon menu-button"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
           >
-            {/* Icons cross-fade and rotate instead of popping */}
-            <Menu
-              className={`absolute h-4 w-4 transition-[opacity,rotate,scale] duration-300 ${
-                mobileOpen ? "rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"
-              }`}
-            />
-            <X
-              className={`absolute h-4 w-4 transition-[opacity,rotate,scale] duration-300 ${
-                mobileOpen ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-75 opacity-0"
-              }`}
-            />
+            <Menu className="menu-button__open" width={18} height={18} aria-hidden="true" />
+            <X className="menu-button__close" width={18} height={18} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Mobile menu: always rendered so it can animate; inert while closed */}
-      <div
-        id="mobile-menu"
-        inert={!mobileOpen}
-        className={`mx-auto mt-2 max-w-6xl origin-top transition-[opacity,translate,scale] duration-300 ease-out md:hidden ${
-          mobileOpen
-            ? "translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none -translate-y-2 scale-[0.98] opacity-0"
-        }`}
-      >
-        <div className="rounded-[1.75rem] bg-background/95 p-4 shadow-xl ring-1 ring-border/60 backdrop-blur-2xl">
-          <nav aria-label="Mobile" className="flex flex-col gap-1">
-            {navItems.map((item, index) => {
-              const active = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  style={{ transitionDelay: mobileOpen ? `${60 + index * 35}ms` : "0ms" }}
-                  onClick={() => {
-                    setActiveSection(item.id);
-                    setMobileOpen(false);
-                    scrollToSection(item.id);
-                  }}
-                  className={`cursor-pointer rounded-2xl px-4 py-3 text-left text-sm font-display font-medium transition-[background-color,color,opacity,translate] duration-300 ${
-                    mobileOpen ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
-                  } ${
-                    active
-                      ? "bg-primary/12 text-primary"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+      <div id="mobile-menu" inert={!mobileOpen} data-open={mobileOpen} className="mobile-menu">
+        <nav aria-label="Mobile" className="container">
+          {navItems.map((item) => {
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? "true" : undefined}
+                onClick={() => {
+                  setActiveSection(item.id);
+                  setMobileOpen(false);
+                  scrollToSection(item.id);
+                }}
+                className="mobile-link"
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </header>
   );
