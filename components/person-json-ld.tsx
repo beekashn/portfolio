@@ -7,7 +7,7 @@ const personSchema = {
   alternateName: "Er. Bikash Basaula",
   jobTitle: "Backend Software Engineer",
   url: siteUrl,
-  image: `${siteUrl}/photo-1.webp`,
+  image: `${siteUrl}/bikash.png`,
   description:
     "Backend engineer building secure, scalable systems with Node.js, TypeScript, PostgreSQL, Redis, AWS, and Stripe.",
   address: {

@@ -13,9 +13,8 @@ const TEXT = "#ececec";
 const MUTED = "#8b8d94";
 
 export default async function OpengraphImage() {
-  // Satori (the renderer) supports PNG/JPEG, not WebP, so use a JPEG copy of the portrait.
-  const photo = await readFile(join(process.cwd(), "public", "og-photo.jpg"));
-  const photoSrc = `data:image/jpeg;base64,${photo.toString("base64")}`;
+  const photo = await readFile(join(process.cwd(), "public", "bikash.png"));
+  const photoSrc = `data:image/png;base64,${photo.toString("base64")}`;
 
   return new ImageResponse(
     (
