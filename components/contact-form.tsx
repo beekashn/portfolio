@@ -46,15 +46,12 @@ export function ContactForm() {
     return () => window.clearTimeout(timeoutId);
   }, [status]);
 
-  // Field errors clear themselves 5 seconds after they appear.
   useEffect(() => {
     if (!Object.values(fieldErrors).some(Boolean)) return;
     const timeoutId = window.setTimeout(() => setFieldErrors({}), 5000);
     return () => window.clearTimeout(timeoutId);
   }, [fieldErrors]);
 
-  // Errors only appear after pressing "Send message". As soon as the user
-  // starts typing in a field again, that field's error goes away.
   const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const field = event.currentTarget.name as Field;
     if (fieldErrors[field]) setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -65,7 +62,6 @@ export function ContactForm() {
     const form = event.currentTarget;
     const formData = new FormData(form);
 
-    // Client-side validation with inline messages.
     const errors: FieldErrors = {};
     for (const field of FIELDS) {
       const error = validateField(field, String(formData.get(field) ?? ""));
@@ -79,7 +75,6 @@ export function ContactForm() {
       return;
     }
 
-    // Honeypot: real people never see or fill this field, bots usually do.
     if (String(formData.get("_gotcha") ?? "").trim()) {
       setStatus("success");
       form.reset();
@@ -144,7 +139,6 @@ export function ContactForm() {
 
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
-      {/* Honeypot field for Formspree spam filtering; hidden from people and screen readers */}
       <div aria-hidden="true" className="honeypot">
         <label>
           Leave this field empty

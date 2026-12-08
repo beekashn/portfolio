@@ -10,7 +10,6 @@ export function ScrollProgress() {
     const bar = barRef.current;
     if (!bar) return;
 
-    // Writes the transform directly; no React re-render on scroll.
     const setScale = gsap.quickSetter(bar, "scaleX");
     setScale(0);
 

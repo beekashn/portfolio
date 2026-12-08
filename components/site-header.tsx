@@ -14,8 +14,6 @@ export function SiteHeader() {
   const headerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Mobile menu: close on Escape, on a tap outside the header, or when the
-  // viewport grows past the mobile breakpoint.
   useEffect(() => {
     if (!mobileOpen) return;
 
@@ -49,7 +47,6 @@ export function SiteHeader() {
     scrollToTop();
   };
 
-  // Header rule: only re-render when the threshold is crossed.
   useEffect(() => {
     let frame = 0;
     const update = () => {
@@ -68,10 +65,7 @@ export function SiteHeader() {
     };
   }, []);
 
-  // Active nav item: let the browser report which section crosses a line ~35%
-  // down the viewport instead of measuring every section on every scroll.
   useEffect(() => {
-    // "home" isn't a nav link, but tracking it clears the highlight at the top.
     const sections = ["home", ...navItems.map((item) => item.id)]
       .map((id) => document.getElementById(id))
       .filter((node): node is HTMLElement => Boolean(node));
@@ -106,8 +100,6 @@ export function SiteHeader() {
           <span className="brand__name">Bikash Basaula</span>
         </button>
 
-        {/* Where you are on the page, read like a path. The nav below carries
-            the same state for assistive tech, so this stays decorative. */}
         {activeLabel && (
           <span className="header__path" aria-hidden="true">
             / {activeLabel}
@@ -158,7 +150,6 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* Mobile menu: always rendered so it can animate; inert while closed */}
       <div id="mobile-menu" inert={!mobileOpen} data-open={mobileOpen} className="mobile-menu">
         <nav aria-label="Mobile" className="container">
           {navItems.map((item) => {

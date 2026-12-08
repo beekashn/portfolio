@@ -2,24 +2,11 @@
 
 import { useEffect, useRef } from "react";
 
-/**
- * The ground behind the hero: a field of characters on an 8 by 16 cell,
- * spread across the whole hero and flowing left to right like request
- * traffic. Streams of characters travel along lanes over a slowly drifting
- * noise field.
- *
- * It moves slowly (a few cells a second) at about 12 fps, only while the
- * hero is on screen, the tab is visible and the page is not being scrolled
- * (so scrolling never competes with it), and under reduced motion it is
- * drawn once and held still. Colours
- * come from the --color-glyph-* tokens, so it follows light and dark.
- */
 
 const RAMP = " .,:;-=+*#";
 const CELL_W = 8;
 const CELL_H = 16;
 const FRAME_MS = 1000 / 12;
-/** How long after the last scroll event the field waits before moving again. */
 const SCROLL_REST_MS = 180;
 
 function hash(x: number, y: number, seed = 7) {
@@ -78,7 +65,6 @@ export function SignalField({ className }: { className?: string }) {
     function measure() {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
-      // A faint ground: 1.5x at most keeps it crisp enough at a fraction of the pixels.
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -98,11 +84,9 @@ export function SignalField({ className }: { className?: string }) {
       ctx.font = `12px ${face}`;
       ctx.textBaseline = "top";
 
-      // Group glyphs by tint so the fill colour changes four times, not thousands.
       const buckets: number[][] = [[], [], [], []];
       const cols = Math.ceil(width / CELL_W);
       const rows = Math.ceil(height / CELL_H);
-      // The noise drifts right slowly; lane streams travel right faster.
       const drift = time * 0.3;
 
       for (let r = 0; r < rows; r += 1) {
@@ -110,14 +94,12 @@ export function SignalField({ className }: { className?: string }) {
         const isLane = hash(r, 3) > 0.66;
         const laneSpeed = 1.5 + hash(r, 5) * 2.5;
         const laneShift = Math.floor(time * laneSpeed);
-        // Soft edges top and bottom only; the field spans the full width.
         const vertical = ramp(0.02, 0.12, y) * ramp(0.0, 0.1, 1 - y);
 
         for (let c = 0; c < cols; c += 1) {
           const field = noise((c - drift) / 14, r / 6 + time * 0.015) * 0.65 + noise((c - drift * 1.6) / 5, r / 2.5) * 0.35;
           let density = field * vertical;
           if (isLane) {
-            // A stream: runs of packets moving right along the row.
             const packet = hash(Math.floor((c - laneShift) / 3), r, 19);
             if (packet > 0.55) density += 0.32 * vertical;
           }
@@ -168,7 +150,6 @@ export function SignalField({ className }: { className?: string }) {
       else stop();
     }
 
-    // Hold still while the page scrolls; resume once it comes to rest.
     function onScroll() {
       if (!scrolling) {
         scrolling = true;
@@ -189,7 +170,6 @@ export function SignalField({ className }: { className?: string }) {
 
     const resizeObserver = new ResizeObserver(refresh);
     resizeObserver.observe(canvas);
-    // next-themes swaps a class on <html>; repaint in the new tints.
     const themeObserver = new MutationObserver(() => {
       readTheme();
       draw();

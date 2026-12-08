@@ -127,7 +127,6 @@ export function NetworkCanvas({
       const nextHeight = canvas.offsetHeight;
       if (nextWidth === width && nextHeight === height) return;
 
-      // Render at device pixel ratio (capped) so lines stay crisp on HiDPI.
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = nextWidth;
       height = nextHeight;
@@ -251,7 +250,6 @@ export function NetworkCanvas({
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
 
-    // Stop animating when the canvas is scrolled offscreen.
     const intersectionObserver = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       syncPlayback();

@@ -31,12 +31,6 @@ import { DiRedis } from "react-icons/di";
 type IconProps = SVGProps<SVGSVGElement>;
 type SharedIcon = ComponentType<IconProps & { style?: CSSProperties }>;
 
-/**
- * Tool and platform marks in their brand colours, read from the --brand-*
- * tokens in globals.css. Marks without a colour of their own (GitHub,
- * Express, Next.js and the generic ones) draw in `currentColor`, so they
- * follow the text around them in light and dark mode.
- */
 function mark(Icon: SharedIcon, token?: string, fallback?: string) {
   return function BrandIcon({ style, ...props }: IconProps & { style?: CSSProperties }) {
     return (

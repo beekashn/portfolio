@@ -5,10 +5,6 @@ import { projects } from "@/lib/site-data";
 
 const GitHubIcon = brandIcons.github;
 
-/**
- * How each project fits together, read left to right. Every step is taken
- * from that project's own stack and highlights in lib/site-data.ts.
- */
 const projectModes = [
   {
     label: "API Platform",

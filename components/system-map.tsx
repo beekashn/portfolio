@@ -5,17 +5,6 @@ import { Globe, Pause, Play } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { brandIcons } from "@/components/brand-icons";
 
-/**
- * The system map: the backend this work covers, drawn as a blueprint.
- * Requests (orange) run client → Nginx → API → Redis / PostgreSQL and come
- * back as responses (teal); the release path (teal) runs CI → AWS → API;
- * metrics rise to Prometheus. Every node comes from the projects and skills
- * on this page.
- *
- * Coordinates live in one 680 × 520 viewBox. The SVG draws the grid, wires
- * and packets; the nodes are HTML laid over it at the same coordinates, so
- * their text stays real, selectable and readable by screen readers.
- */
 
 const VB_W = 680;
 const VB_H = 520;
@@ -62,7 +51,6 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
   const pausedRef = useRef(false);
   const inViewRef = useRef(true);
 
-  // Packets only exist when motion is welcome.
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => setMotion(!query.matches);
@@ -71,7 +59,6 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
     return () => query.removeEventListener("change", sync);
   }, []);
 
-  // Pause off screen and in hidden tabs; resume only if not paused by hand.
   useEffect(() => {
     if (!motion) return;
     const svg = svgRef.current;
@@ -126,7 +113,6 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
 
           <rect x="0" y="0" width={VB_W} height={VB_H} fill={`url(#${uid}-grid)`} />
 
-          {/* Registration marks at the corners: a blueprint, not a card. */}
           <path className="map__mark" d="M2,22 V2 H22 M658,2 H678 V22 M678,498 V518 H658 M22,518 H2 V498" />
 
           {routes.map((route) => (
@@ -155,7 +141,6 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
                   <g key={`${route.id}-packet-${n}`} className={`map__packet map__packet--${route.kind}`} opacity="0">
                     <circle r="7" className="map__packet-halo" />
                     <circle r="3.5" className="map__packet-core" />
-                    {/* Hidden until its first run starts, so it never waits at the origin. */}
                     <set attributeName="opacity" to="1" begin={`${begin}s`} fill="freeze" />
                     <animateMotion dur={`${route.dur}s`} begin={`${begin}s`} repeatCount="indefinite" fill="freeze">
                       <mpath href={`#${routeId(route.id)}`} />

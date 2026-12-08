@@ -8,12 +8,6 @@ type SectionRevealProps = {
   className?: string;
 };
 
-/**
- * Settles every `[data-reveal]` element inside it as it scrolls into view.
- * Content is visible by default: only elements still below the fold are
- * hidden, and only once this script runs, so nothing on screen blinks and
- * the page reads fine without JavaScript or with reduced motion.
- */
 export function SectionReveal({ children, className }: SectionRevealProps) {
   const ref = useRef<HTMLDivElement | null>(null);
 

@@ -14,7 +14,6 @@ import { SystemSection } from "@/sections/system-section";
 export default function Home() {
   return (
     <>
-      {/* Keyboard users: first Tab reveals this link to jump past the header */}
       <a href="#main" className="key key--primary skip-link">
         Skip to content
       </a>

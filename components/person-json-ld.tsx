@@ -1,6 +1,5 @@
 import { siteUrl } from "@/lib/site-url";
 
-/** Structured data so Google understands who this site is about. */
 const personSchema = {
   "@context": "https://schema.org",
   "@type": "Person",

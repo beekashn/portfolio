@@ -1,9 +1,5 @@
 import { SystemMap } from "@/components/system-map";
 
-/**
- * A full screen right under the hero: the system map at size, with the
- * three paths it draws spelled out beside it in words.
- */
 
 const paths = [
   {

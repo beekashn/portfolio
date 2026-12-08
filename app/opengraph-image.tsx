@@ -30,7 +30,6 @@ export default async function OpengraphImage() {
           fontFamily: "sans-serif",
         }}
       >
-        {/* Left: text */}
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, paddingRight: 48 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <div
@@ -99,7 +98,6 @@ export default async function OpengraphImage() {
           </div>
         </div>
 
-        {/* Right: portrait */}
         <div
           style={{
             display: "flex",

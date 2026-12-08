@@ -5,19 +5,6 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { brandIcons } from "@/components/brand-icons";
 
-/**
- * The hero's right side: a still instrument, not a card. A precision bezel,
- * four arcs for the stages of backend work with their tools set along the
- * curve, the core tools in sockets on an inner ring, and one needle resting
- * on the stage that leads: building with Node.js and TypeScript.
- * Every tool named comes from the skills on this page.
- *
- * Motion, all transform and opacity: the dial powers on in stages, a radar
- * sweep turns once every SWEEP seconds and pings each tool as it passes, the
- * bezel and the inner ring turn slowly against each other, and the needle
- * settles like a live gauge. It stops off screen, in hidden tabs and on the
- * pause button; under reduced motion it is drawn still.
- */
 
 const SWEEP = 6;
 
@@ -30,7 +17,6 @@ type Stage = {
   id: string;
   name: string;
   tools: string;
-  /** Centre of the arc in degrees; 0 is east, angles run clockwise. */
   at: number;
   icons: { name: string; icon: Icon }[];
 };
@@ -87,21 +73,18 @@ const rad = (deg: number) => (deg * Math.PI) / 180;
 const pt = (r: number, deg: number) => [C + r * Math.cos(rad(deg)), C + r * Math.sin(rad(deg))] as const;
 const f = (n: number) => n.toFixed(2);
 
-/** An arc from a to b. Clockwise for the top half; the bottom half runs back so its text stays upright. */
 function arc(r: number, a: number, b: number, upright = false) {
   const [x1, y1] = pt(r, upright ? b : a);
   const [x2, y2] = pt(r, upright ? a : b);
   return `M${f(x1)},${f(y1)} A${r},${r} 0 0 ${upright ? 0 : 1} ${f(x2)},${f(y2)}`;
 }
 
-/** Letter positions along a stage's arc; mono letters, so every step is exact. */
 const GLYPH = 14;
 const ADVANCE = GLYPH * 0.6;
 function glyphs(stage: Stage) {
   const label = `${stage.name}  ${stage.tools}`;
   const step = (ADVANCE / TEXT_R) * (180 / Math.PI);
   const bottom = stage.at > 0;
-  // Top arcs read clockwise; bottom arcs read the other way so letters stay upright.
   const start = bottom ? stage.at + ((label.length - 1) * step) / 2 : stage.at - ((label.length - 1) * step) / 2;
   return Array.from(label).flatMap((char, i) => {
     if (char === " ") return [];
@@ -119,8 +102,6 @@ const ticks = Array.from({ length: 120 }, (_, i) => {
   return { major, d: `M${f(x1)},${f(y1)} L${f(x2)},${f(y2)}` };
 });
 
-// Layout for the turning layers, set on the elements themselves so the dial
-// holds its shape even before the stylesheet catches up.
 const LAYER: CSSProperties = { position: "absolute", inset: 0, pointerEvents: "none", transformOrigin: "50% 50%" };
 const LAYER_SVG: CSSProperties = { display: "block", width: "100%", height: "100%", overflow: "visible" };
 
@@ -141,7 +122,6 @@ export function HeroDial() {
     return () => query.removeEventListener("change", sync);
   }, []);
 
-  // Off screen or in a hidden tab, every loop holds still.
   useEffect(() => {
     const figure = figureRef.current;
     if (!figure) return;
@@ -168,11 +148,8 @@ export function HeroDial() {
       style={{ "--sweep": `${SWEEP}s` } as CSSProperties}
     >
       <div className="dial__face">
-        {/* Every moving part is its own layer that only turns, so the browser
-            rotates it on the GPU and never redraws the letters and ticks. */}
         <div className="dial__layer dial__bezel" style={LAYER} aria-hidden="true">
           <svg viewBox={`0 0 ${SIZE} ${SIZE}`} style={LAYER_SVG} aria-hidden="true" focusable="false">
-            {/* Bezel: 120 ticks, a long one every 30 degrees, turning slowly with its marker. */}
             {ticks.map((tick, i) => (
               <path key={i} d={tick.d} className={tick.major ? "dial__tick dial__tick--major" : "dial__tick"} />
             ))}
@@ -180,11 +157,9 @@ export function HeroDial() {
           </svg>
         </div>
 
-        {/* The radar sweep: a fading wedge with a bright leading edge. */}
         <div className="dial__sweep" aria-hidden="true" />
 
         <svg className="dial__svg" viewBox={`0 0 ${SIZE} ${SIZE}`} style={{ position: "absolute", inset: 0, ...LAYER_SVG }} aria-hidden="true" focusable="false">
-          {/* The stages. */}
           {stages.map((stage, n) => (
             <path
               key={stage.id}
@@ -193,8 +168,6 @@ export function HeroDial() {
               style={{ "--boot": n } as CSSProperties}
             />
           ))}
-          {/* Labels, set one letter at a time so the curve never garbles them:
-              every outline is painted first, then every letter on top. */}
           {(["halo", "ink"] as const).map((layer) => (
             <g key={layer} className={`dial__labels dial__labels--${layer}`}>
               {stages.map((stage, n) => (
@@ -218,10 +191,8 @@ export function HeroDial() {
             </g>
           ))}
 
-          {/* Inner rings. */}
           <circle cx={C} cy={C} r={SOCKET_R} className="dial__ring" />
 
-          {/* Sockets for the core tools. */}
           {stages.flatMap((stage) =>
             stage.icons.map((_, i) => {
               const [x, y] = pt(SOCKET_R, stage.at + (i === 0 ? -15 : 15));
@@ -247,7 +218,6 @@ export function HeroDial() {
 
         <div className="dial__layer dial__needle-group" style={LAYER} aria-hidden="true">
           <svg viewBox={`0 0 ${SIZE} ${SIZE}`} style={LAYER_SVG} aria-hidden="true" focusable="false">
-            {/* The needle rests on the stage that leads. */}
             <path d={`M${f(needleX1)},${f(needleY1)} L${f(needleX2)},${f(needleY2)}`} className="dial__needle" />
             <circle cx={needleX2} cy={needleY2} r={5} className="dial__needle-tip" />
           </svg>
@@ -258,7 +228,6 @@ export function HeroDial() {
             stage.icons.map((tool, i) => {
               const angle = stage.at + (i === 0 ? -15 : 15);
               const [x, y] = pt(SOCKET_R, angle);
-              // The sweep starts pointing up (-90 degrees): ping when its edge arrives.
               const ping = ((((angle + 90) % 360) + 360) % 360 / 360) * SWEEP;
               const Icon = tool.icon;
               return (
@@ -281,7 +250,6 @@ export function HeroDial() {
           )}
         </ul>
 
-        {/* The same reading for screen readers. */}
         <ul className="visually-hidden">
           {stages.map((stage) => (
             <li key={stage.id}>

@@ -5,7 +5,6 @@ import { PersonJsonLd } from "@/components/person-json-ld";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
-// Display: Familjen Grotesk. Body: IBM Plex Sans. Code and the hero field: JetBrains Mono.
 const familjen = Familjen_Grotesk({
   subsets: ["latin"],
   variable: "--font-familjen",

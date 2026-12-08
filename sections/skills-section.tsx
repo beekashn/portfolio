@@ -7,14 +7,12 @@ import { SectionReveal } from "@/components/section-reveal";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-/** What I care about most (formerly beside the hero portrait). */
 const focusAreas = [
   { label: "System Design", value: "Services, queues, scaling, resilience" },
   { label: "Release Flow", value: "Containers, cloud, routing, delivery" },
   { label: "Stability", value: "Observability, caching, and safer rollouts" },
 ];
 
-/** The backend foundation: six practice areas. */
 const coreAreas: { label: string; sub: string; icon: LucideIcon }[] = [
   { label: "API Design", sub: "REST, contracts & middleware", icon: Globe },
   { label: "Auth & RBAC", sub: "JWT, roles & access control", icon: ShieldCheck },
