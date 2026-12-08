@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Familjen_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PersonJsonLd } from "@/components/person-json-ld";
 import { siteUrl } from "@/lib/site-url";
@@ -67,6 +68,7 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="beekashn-theme">
           {children}
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );

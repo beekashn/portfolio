@@ -11,7 +11,7 @@ export function AboutSection() {
             <figure data-reveal className="about__portrait">
               <div className="about__photo">
                 <Image
-                  src="/photo-1.webp"
+                  src="/bikash.png"
                   alt="Portrait of Er. Bikash Basaula"
                   fill
                   sizes="(min-width: 60rem) 40vw, (min-width: 40rem) 50vw, 100vw"
