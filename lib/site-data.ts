@@ -7,7 +7,6 @@ import {
   Layers3,
   LockKeyhole,
   Server,
-  TerminalSquare,
 } from "lucide-react";
 import { brandIcons } from "@/components/brand-icons";
 

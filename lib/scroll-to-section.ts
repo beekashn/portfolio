@@ -12,7 +12,7 @@ export function scrollToSection(id: string) {
 
   clearHash();
 
-  const header = document.querySelector<HTMLElement>(".site-header");
+  const header = document.querySelector<HTMLElement>("[data-site-header]");
   const headerHeight = header?.getBoundingClientRect().height ?? 0;
   const paddingTop = Number.parseFloat(window.getComputedStyle(section).paddingTop) || 0;
   const target = Math.max(0, section.getBoundingClientRect().top + window.scrollY + paddingTop - headerHeight - 24);

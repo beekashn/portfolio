@@ -22,8 +22,8 @@ export function ScrollProgress() {
   });
 
   return (
-    <div aria-hidden="true" className="progress">
-      <div ref={barRef} className="progress__bar" />
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-(--z-modal) h-0.5">
+      <div ref={barRef} className="h-full origin-left scale-x-0 bg-signal" />
     </div>
   );
 }

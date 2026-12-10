@@ -95,11 +95,11 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
   const routeId = (id: string) => `${uid}-route-${id}`;
 
   return (
-    <figure ref={figureRef} className="map" aria-labelledby={labelledBy}>
-      <div className="map__canvas">
+    <figure ref={figureRef} className="@container relative m-0 w-full min-[60.001rem]:w-[min(100%,calc((100svh-var(--header-h)-2*var(--space-xl))*680/520))] min-[60.001rem]:justify-self-end" aria-labelledby={labelledBy}>
+      <div className="relative aspect-680/520">
         <svg
           ref={svgRef}
-          className="map__svg"
+          className="absolute inset-0 size-full overflow-visible"
           viewBox={`0 0 ${VB_W} ${VB_H}`}
           preserveAspectRatio="xMidYMid meet"
           aria-hidden="true"
@@ -107,16 +107,16 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
         >
           <defs>
             <pattern id={`${uid}-grid`} width="20" height="20" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r="1" className="map__grid-dot" />
+              <circle cx="1" cy="1" r="1" className="fill-border-strong opacity-70" />
             </pattern>
           </defs>
 
           <rect x="0" y="0" width={VB_W} height={VB_H} fill={`url(#${uid}-grid)`} />
 
-          <path className="map__mark" d="M2,22 V2 H22 M658,2 H678 V22 M678,498 V518 H658 M22,518 H2 V498" />
+          <path className="fill-none stroke-subtle stroke-1.5" d="M2,22 V2 H22 M658,2 H678 V22 M678,498 V518 H658 M22,518 H2 V498" />
 
           {routes.map((route) => (
-            <path key={route.id} id={routeId(route.id)} d={route.d} className={`map__wire map__wire--${route.kind}`} />
+            <path key={route.id} id={routeId(route.id)} d={route.d} className={`fill-none [stroke-linejoin:round] stroke-1.5 ${route.kind === "request" ? "stroke-signal/70" : route.kind === "response" ? "stroke-system/70" : route.kind === "release" ? "stroke-system [stroke-dasharray:6_5]" : "stroke-muted-foreground [stroke-dasharray:2_4]"}`} />
           ))}
 
           {routes.map((route) =>
@@ -126,7 +126,7 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
                 x={route.label.x}
                 y={route.label.y}
                 textAnchor={route.label.anchor ?? "middle"}
-                className="map__wire-label"
+                className="fill-muted-foreground stroke-secondary font-(family-name:--font-display) text-[12px] font-medium [paint-order:stroke] [stroke-linejoin:round] stroke-4 @max-[480px]:hidden"
               >
                 {route.label.text}
               </text>
@@ -138,9 +138,9 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
               Array.from({ length: route.packets }, (_, n) => {
                 const begin = route.delay + (n * route.dur) / route.packets;
                 return (
-                  <g key={`${route.id}-packet-${n}`} className={`map__packet map__packet--${route.kind}`} opacity="0">
-                    <circle r="7" className="map__packet-halo" />
-                    <circle r="3.5" className="map__packet-core" />
+                  <g key={`${route.id}-packet-${n}`} className={route.kind === "metrics" ? "fill-muted-foreground" : route.kind === "request" ? "fill-signal" : "fill-system"} opacity="0">
+                    <circle r="7" className={route.kind === "metrics" ? "opacity-0" : "opacity-[.18]"} />
+                    <circle r="3.5" />
                     <set attributeName="opacity" to="1" begin={`${begin}s`} fill="freeze" />
                     <animateMotion dur={`${route.dur}s`} begin={`${begin}s`} repeatCount="indefinite" fill="freeze">
                       <mpath href={`#${routeId(route.id)}`} />
@@ -151,23 +151,23 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
             )}
         </svg>
 
-        <ol className="map__nodes">
+        <ol className="list-none">
           {nodes.map((node) => (
             <li
               key={node.id}
-              className="map__node cut"
+              className="supports-[corner-shape:bevel]:rounded-[16px_4px] supports-[corner-shape:bevel]:[corner-shape:bevel_round_bevel_round] absolute top-(--y) left-(--x) z-2 grid w-[22%] -translate-x-1/2 -translate-y-1/2 gap-0.5 rounded-md border border-border-strong bg-background px-[.75em] py-[.55em] text-[clamp(11px,2cqi,14px)] shadow-sm data-[node=api]:border-signal @max-[480px]:w-[24%] @max-[480px]:px-[.5em] @max-[480px]:py-[.45em]"
               data-node={node.id}
               style={{ "--x": `${(node.x / VB_W) * 100}%`, "--y": `${(node.y / VB_H) * 100}%` } as CSSProperties}
             >
-              <span className="map__node-head">
-                <span className="map__node-icons">
+              <span className="flex min-w-0 items-center gap-[.45em]">
+                <span className="inline-flex shrink-0 gap-[3px] [&_svg]:size-[1.05em] @max-[480px]:[&_svg+svg]:hidden">
                   {node.icons.map((Icon, i) => (
                     <Icon key={i} aria-hidden="true" />
                   ))}
                 </span>
-                <span className="map__node-name">{node.name}</span>
+                <span className="font-(family-name:--font-display) text-[1em] leading-[1.2] font-semibold tracking-[-.01em] text-foreground wrap-anywhere">{node.name}</span>
               </span>
-              <span className="map__node-sub">{node.sub}</span>
+              <span className="text-[.86em] leading-[1.3] text-muted-foreground @max-[480px]:hidden">{node.sub}</span>
             </li>
           ))}
         </ol>
@@ -175,7 +175,7 @@ export function SystemMap({ labelledBy }: { labelledBy: string }) {
         {motion && (
           <button
             type="button"
-            className="key key--icon map__pause"
+            className="inline-flex cursor-pointer touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border-strong bg-background font-(family-name:--font-display) text-base leading-none font-medium tracking-[-.005em] text-foreground no-underline shadow-sm transition-transform hover:-translate-y-px active:translate-y-0.5 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-y-0 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0 w-11 min-h-11 px-0 absolute right-0 bottom-0 z-3"
             onClick={togglePause}
             aria-pressed={paused}
             aria-label={paused ? "Play the system map" : "Pause the system map"}

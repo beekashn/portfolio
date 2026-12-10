@@ -64,7 +64,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${familjen.variable} ${plex.variable} ${jetbrains.variable}`}
+      className={`${familjen.variable} ${plex.variable} ${jetbrains.variable} [&.lenis]:h-auto [&.lenis_body]:h-auto [&.lenis-stopped:not(.lenis-autoToggle)]:overflow-clip [&.lenis_[data-lenis-prevent]]:overscroll-contain [&.lenis-smooth_iframe]:pointer-events-none`}
     >
       <body suppressHydrationWarning>
         <PersonJsonLd />
