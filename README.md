@@ -8,6 +8,9 @@
 I build secure, scalable, and reliable backend systems for real-world products â€” with a focus on clean API design, observability, and production-grade infrastructure.
 
 <p>
+  <a href="https://bikashbasaula.com.np/">
+    <img alt="Portfolio" src="https://img.shields.io/badge/Portfolio-bikashbasaula.com.np-0e75b6?style=for-the-badge&logo=googlechrome&logoColor=white"/>
+  </a>
   <a href="https://linkedin.com/in/bikash-basaula-283854210">
     <img alt="LinkedIn" src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white"/>
   </a>
@@ -71,7 +74,7 @@ I build secure, scalable, and reliable backend systems for real-world products â
 ## GitHub Stats
 <div align="center">
 
-<img src="https://nirzak-streak-stats.vercel.app/?user=beekashn&theme=dark&hide_border=true" />
+<img src="https://streak-stats.demolab.com/?user=beekashn&amp;theme=dark&amp;hide_border=true" alt="Bikash Basaula's GitHub contribution streak" />
 
 </div>
 
