@@ -3,6 +3,7 @@ import { Familjen_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from "next/font/googl
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ThemeProvider } from "@/components/theme-provider";
+import ClickSpark from "@/components/click-spark";
 import { PersonJsonLd } from "@/components/person-json-ld";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
@@ -69,7 +70,7 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <PersonJsonLd />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="beekashn-theme">
-          {children}
+          <ClickSpark sparkColor="#e7854e">{children}</ClickSpark>
         </ThemeProvider>
         <Analytics />
         <SpeedInsights />

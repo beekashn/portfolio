@@ -1,52 +1,59 @@
-import { Briefcase, GraduationCap } from "lucide-react";
-import { SectionHeading } from "@/components/section-heading";
+import { ArrowUpRight } from "lucide-react";
 import { SectionReveal } from "@/components/section-reveal";
 import { education, experience, type TimelineItem } from "@/lib/site-data";
+import "./experience-section.css";
 
-function Ledger({ title, items, icon: Icon }: { title: string; items: TimelineItem[]; icon: React.ElementType }) {
+function EntryDetails({ item }: { item: TimelineItem }) {
+  if (!item.bullets.length) return null;
   return (
-    <div data-reveal className="[&+div]:mt-16 [&_ol]:list-none [&_ol]:border-t [&_ol]:border-foreground">
-      <h3 className="flex items-center gap-3 pb-4 font-semibold [&_svg]:size-5 [&_svg]:text-system">
-        <Icon aria-hidden="true" />
-        {title}
-      </h3>
-      <ol>
-        {items.map((item) => (
-          <li key={`${title}-${item.title}`} className="grid grid-cols-12 gap-x-(--gap-columns) gap-y-3 border-b border-border-strong py-6">
-            <p className="col-span-full font-(family-name:--font-display) text-base leading-[1.4] font-medium text-subtle tabular-nums min-[60.001rem]:col-span-3">{item.period}</p>
-            <div className="col-span-full min-[60.001rem]:col-span-4 min-[60.001rem]:col-start-4 [&_h4]:text-lg [&_h4]:font-semibold [&_p]:mt-1 [&_p]:text-sm [&_p]:text-muted-foreground">
-              <h4>{item.title}</h4>
-              <p>{item.meta}</p>
-            </div>
-            <div className="col-span-full grid gap-3 text-subtle min-[60.001rem]:col-span-5 min-[60.001rem]:col-start-8 [&_ul]:grid [&_ul]:list-none [&_ul]:gap-2 [&_li]:grid [&_li]:grid-cols-[20px_minmax(0,1fr)] [&_li]:text-sm [&_li]:leading-[1.55] [&_li]:before:mt-[.75em] [&_li]:before:h-px [&_li]:before:w-2 [&_li]:before:bg-system [&_li]:before:content-['']">
-              <p>{item.summary}</p>
-              {item.bullets.length > 0 && (
-                <ul>
-                  {item.bullets.map((bullet) => (
-                    <li key={bullet}>{bullet}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <details className="journey-details">
+      <summary>Read more <ArrowUpRight aria-hidden="true" /></summary>
+      <ul>{item.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>
+    </details>
   );
 }
 
 export function ExperienceSection() {
   return (
     <SectionReveal>
-      <section id="journey" className="scroll-mt-(--header-h) pt-(--section-gap)" aria-labelledby="journey-title">
+      <section id="journey" className="journey-showcase scroll-mt-(--header-h) bg-secondary" aria-labelledby="journey-title">
         <div className="mx-auto w-full max-w-(--container) px-(--gutter)">
-          <SectionHeading
-            id="journey-title"
-            title="Experience and technical growth."
-            description="Professional work, early engineering experience, and formal study all shape how I design software today."
-          />
-          <Ledger title="Experience" items={experience} icon={Briefcase} />
-          <Ledger title="Education" items={education} icon={GraduationCap} />
+          <header className="journey-header" data-reveal>
+            <div><h2 id="journey-title">Experience and technical growth.</h2><p>Learning through building, collaboration, and study.</p></div>
+            <span className="journey-header__marker" aria-hidden="true">2017 — Present</span>
+          </header>
+
+          <div className="journey-career" data-reveal>
+            <div className="journey-career__label"><h3>Experience</h3><span>Building in practice</span></div>
+            <div className="journey-career__entries">
+              {experience.map((item, index) => (
+                <article key={item.title} className={index === 0 ? "career-entry career-entry--featured" : "career-entry"}>
+                  <p className="career-entry__period">{item.period}</p>
+                  <h4>{item.title}</h4>
+                  <p className="career-entry__place">{item.meta}</p>
+                  <p className="career-entry__summary">{item.summary}</p>
+                  <EntryDetails item={item} />
+                </article>
+              ))}
+            </div>
+          </div>
+
+          <div className="journey-education" data-reveal>
+            <div className="journey-education__label"><h3>Education</h3><span>Foundations for the work</span></div>
+            <ol>
+              {education.map((item) => (
+                <li key={item.title}>
+                  <article className="education-entry">
+                    <p className="education-entry__period">{item.period}</p>
+                    <h4>{item.title}</h4>
+                    <p className="education-entry__place">{item.meta}</p>
+                    <p className="education-entry__summary">{item.summary}</p>
+                    <EntryDetails item={item} />
+                  </article>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </section>
     </SectionReveal>

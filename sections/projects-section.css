@@ -1,0 +1,42 @@
+/* Hallmark · project atlas · existing portfolio tokens */
+/* Three system paths are visible together in a compact editorial index. */
+.projects-showcase { min-height: 100svh; display: flex; align-items: center; padding-block: clamp(4rem, 7svh, 6rem); }
+.projects-header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: clamp(2rem, 4svh, 3.5rem); }
+.projects-header p { margin-top: 0.75rem; color: var(--subtle); font-size: var(--text-lead); }
+.projects-link { display: inline-flex; width: fit-content; min-height: 2.75rem; align-items: center; gap: 0.5rem; font-family: var(--font-display); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 0.25em; transition: color var(--dur-short), text-decoration-color var(--dur-short); }
+.projects-link:hover { color: var(--signal-foreground); text-decoration-color: currentColor; }
+.projects-link svg { width: 1rem; height: 1rem; }
+.project-list { list-style: none; }
+.project-list > li:not(:last-child) { border-bottom: 1px solid var(--border-strong); }
+.project-row { display: grid; grid-template-columns: minmax(3rem, 0.35fr) minmax(0, 1.5fr) minmax(0, 1.8fr); align-items: center; gap: clamp(1.5rem, 3vw, 3rem); padding-block: clamp(1.5rem, 3svh, 2.5rem); }
+.project-row__index { align-self: start; color: var(--border-strong); font-family: var(--font-display); font-size: clamp(2rem, 3vw, 3rem); line-height: 1; font-weight: 600; }
+.project-row__type { color: var(--system); font-size: var(--text-sm); font-weight: 500; }
+.project-row h3 { margin-top: 0.4rem; font-size: clamp(1.35rem, 1.5vw, 1.9rem); }
+.project-row__description { max-width: 50ch; margin-top: 0.65rem; color: var(--subtle); font-size: var(--text-sm); }
+.project-diagram { min-width: 0; margin: 0; padding: clamp(1rem, 2vw, 1.5rem); background: var(--secondary); }
+.project-diagram__header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.project-diagram figcaption { color: var(--muted-foreground); font-size: var(--text-sm); }
+.project-diagram__marks { display: flex; align-items: center; gap: 0.8rem; }
+.project-diagram__marks svg { width: 1.5rem; height: 1.5rem; transition: transform var(--dur-long) var(--ease-out); }
+.project-row:hover .project-diagram__marks svg:first-child { transform: translateY(-4px); }
+.project-diagram ol { display: flex; flex-wrap: wrap; gap: 0.75rem 0; margin-top: 1.5rem; list-style: none; }
+.project-diagram li { display: flex; align-items: center; font-family: var(--font-display); font-size: var(--text-sm); font-weight: 500; }
+.project-diagram li span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.project-diagram li span::before { width: 0.4rem; height: 0.4rem; flex: none; border: 1px solid var(--system); border-radius: 50%; content: ""; }
+.project-diagram li:not(:last-child)::after { width: clamp(0.75rem, 1.5vw, 1.5rem); height: 1px; margin-inline: 0.4rem; background: var(--border-strong); content: ""; }
+.project-details { color: var(--subtle); font-size: var(--text-sm); }
+.project-details summary { width: fit-content; min-height: 2.75rem; padding-block: 0.65rem; color: var(--foreground); cursor: pointer; font-weight: 500; }
+.project-details p { color: var(--muted-foreground); }
+.project-details ul { display: grid; gap: 0.5rem; margin-top: 0.75rem; padding-left: 1.25rem; }
+@media (max-width: 60rem) {
+  .project-row { grid-template-columns: 3rem minmax(0, 1fr); }
+  .project-diagram { grid-column: 2; }
+}
+@media (max-width: 40rem) {
+  .project-row { grid-template-columns: 2.5rem minmax(0, 1fr); gap: 1rem; }
+  .project-row__index { font-size: 1.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-diagram__marks svg { transition: none; }
+  .project-row:hover .project-diagram__marks svg:first-child { transform: none; }
+}

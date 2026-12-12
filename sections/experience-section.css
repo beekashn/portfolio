@@ -1,0 +1,37 @@
+/* Journey · editorial career timeline · existing portfolio tokens */
+.journey-showcase { min-height: 100svh; display: flex; align-items: center; padding-block: clamp(4rem, 8svh, 7rem); }
+.journey-header { display: flex; align-items: end; justify-content: space-between; gap: 2rem; padding-bottom: clamp(2rem, 5svh, 4rem); }
+.journey-header p { margin-top: 0.75rem; color: var(--subtle); font-size: var(--text-lead); }
+.journey-header__marker { color: var(--muted-foreground); font-family: var(--font-display); font-size: var(--text-sm); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.journey-career, .journey-education { display: grid; grid-template-columns: minmax(10rem, 0.55fr) minmax(0, 2fr); gap: clamp(2rem, 5vw, 5rem); padding-block: clamp(1.5rem, 3svh, 2.5rem); border-top: 1px solid var(--border-strong); }
+.journey-career__label, .journey-education__label { display: flex; flex-direction: column; gap: 0.5rem; }
+.journey-career__label h3, .journey-education__label h3 { font-size: var(--text-md); font-weight: 600; }
+.journey-career__label span, .journey-education__label span { color: var(--muted-foreground); font-size: var(--text-sm); }
+.journey-career__entries { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(2rem, 4vw, 4rem); }
+.career-entry { min-width: 0; }
+.career-entry--featured { position: relative; padding-left: 1.5rem; border-left: 3px solid var(--system); }
+.career-entry__period, .education-entry__period { color: var(--system); font-family: var(--font-display); font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; }
+.career-entry h4 { margin-top: 1rem; font-size: var(--text-title); line-height: 1.15; }
+.career-entry--featured h4 { max-width: 20ch; font-size: var(--text-project); }
+.career-entry__place, .education-entry__place { margin-top: 0.5rem; color: var(--muted-foreground); font-size: var(--text-sm); }
+.career-entry__summary { max-width: 48ch; margin-top: 1rem; color: var(--subtle); }
+.journey-education ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.5rem, 3vw, 3rem); list-style: none; }
+.education-entry { min-width: 0; }
+.education-entry h4 { margin-top: 0.8rem; font-size: var(--text-md); line-height: 1.25; }
+.education-entry__summary { margin-top: 0.7rem; color: var(--subtle); font-size: var(--text-sm); }
+.journey-details { color: var(--subtle); font-size: var(--text-sm); }
+.journey-details summary { display: flex; width: fit-content; min-height: 2.75rem; align-items: center; gap: 0.35rem; color: var(--foreground); cursor: pointer; font-weight: 500; list-style: none; }
+.journey-details summary::-webkit-details-marker { display: none; }
+.journey-details summary svg { width: 1rem; height: 1rem; transition: transform var(--dur-short) var(--ease-out); }
+.journey-details summary:hover svg { transform: translate(2px, -2px); }
+.journey-details[open] summary svg { transform: rotate(90deg); }
+.journey-details ul { display: grid; gap: 0.5rem; max-width: 55ch; padding: 0 0 0.5rem 1.25rem; }
+@media (max-width: 60rem) {
+  .journey-career, .journey-education { grid-template-columns: 1fr; gap: 1.5rem; }
+}
+@media (max-width: 40rem) {
+  .journey-header { align-items: start; flex-direction: column; }
+  .journey-career__entries, .journey-education ol { grid-template-columns: 1fr; }
+  .journey-education li + li { padding-top: 1.5rem; border-top: 1px solid var(--border); }
+}
+@media (prefers-reduced-motion: reduce) { .journey-details summary svg { transition: none; } .journey-details summary:hover svg { transform: none; } }

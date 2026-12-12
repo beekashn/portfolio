@@ -1,0 +1,294 @@
+/* ═════════════ Tokens (fall back gracefully if your theme names differ) ═════════════ */
+.contact-scene {
+  --c-danger: var(--destructive, var(--color-destructive, #f87171));
+  --c-ring: var(--ring, var(--color-ring, var(--primary)));
+  --c-on-primary: var(--primary-foreground, var(--color-primary-foreground, #05060a));
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --ease-spring: cubic-bezier(.3, 1.5, .5, 1);
+
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+  grid-template-areas: "intro form" "mailbox form";
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: 32px clamp(40px, 6vw, 96px);
+  min-width: 0;
+}
+
+/* ═════════════ Intro column ═════════════ */
+.contact-intro {
+  display: grid;
+  grid-area: intro;
+  gap: 12px;
+  min-width: 0;
+}
+
+.contact-intro h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2.125rem, 3.5vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.contact-intro > p {
+  max-width: 52ch;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--subtle);
+}
+
+.mailbox-scene { grid-area: mailbox; display: flex; align-items: center; gap: 16px; min-width: 0; }
+.contact-guidance { flex: 1; min-width: 0; }
+.contact-guidance h3 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; line-height: 1.15; }
+.contact-guidance p { margin-top: 8px; color: var(--subtle); line-height: 1.5; }
+.contact-guidance ul { display: grid; gap: 12px; margin-top: 20px; padding: 0; list-style: none; }
+.contact-guidance li { color: var(--subtle); font-size: .875rem; line-height: 1.4; }
+.contact-guidance li::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--primary); }
+.mailbox-art { display: block; width: min(40%, 200px); flex: none; }
+.mailbox-door { transform-box: fill-box; transform-origin: center bottom; transition: transform 300ms ease; }
+.contact-scene[data-status="sent"] .mailbox-door { transform: scaleY(.06); }
+.mailbox-flag { transform-box: view-box; transform-origin: 190px 128px; transform: rotate(90deg); transition: transform 300ms ease; }
+.contact-scene:has(form:focus-within) .mailbox-flag { transform: rotate(68deg); }
+.contact-scene:is([data-status="sent"], [data-status="success"]) .mailbox-flag { transform: rotate(0deg); }
+
+/* One orchestrated entrance, nothing scattered */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    animation: reveal .8s var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 90ms);
+  }
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(14px); } }
+
+/* ═════════════ Dispatch card ═════════════ */
+.dispatch-card {
+  grid-area: form;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding: clamp(20px, 2.5vw, 32px);
+}
+.dispatch-card::before, .dispatch-card::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+}
+.dispatch-card::before { inset: 0; z-index: -2; background: var(--border-strong); }
+.dispatch-card::after { inset: 1px; z-index: -1; background: var(--secondary); }
+/* Thin progress line fills as the form becomes valid */
+.dispatch-progress {
+  display: none;
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--primary);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+  transition: transform 500ms cubic-bezier(.3, 1, .4, 1);
+}
+
+/* The three layers share one grid cell so the card never changes height */
+.dispatch-stack { display: grid; }
+.dispatch-layer { grid-area: 1 / 1; min-width: 0; }
+
+.dispatch-form-layer {
+  transition: opacity 300ms ease, transform 400ms var(--ease-out), filter 300ms ease;
+}
+.dispatch-form-heading { margin-bottom: 12px; }
+.dispatch-form-heading h3 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
+.dispatch-form-heading p { margin-top: 6px; color: var(--subtle); font-size: .875rem; line-height: 1.5; }
+.dispatch-form-layer form { display: grid; gap: 10px; }
+
+.contact-scene:is([data-status="submitting"], [data-status="sent"], [data-status="success"]) .dispatch-form-layer {
+  opacity: 0;
+  transform: scale(.97);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.contact-scene[data-status="error"] .dispatch-stack { animation: card-shake 420ms ease; }
+
+/* ═════════════ Fields ═════════════ */
+ .field-group { min-width: 0; }
+.field { position: relative; display: flex; align-items: baseline; gap: 14px; }
+.field[data-multiline] { display: block; }
+.field label { flex: none; color: var(--foreground); font-family: var(--font-display); font-size: clamp(1.05rem, 1.4vw, 1.25rem); font-weight: 600; line-height: 1.3; letter-spacing: -.025em; }
+.field-control { display: block; width: 100%; min-width: 0; min-height: 40px; padding: 4px 28px 6px 0; border: 0; border-bottom: 1px solid var(--border-strong); border-radius: 0; background: transparent; color: var(--foreground); caret-color: var(--primary); font-family: var(--font-display); font-size: clamp(1.05rem, 1.4vw, 1.25rem); font-weight: 600; outline: none; transition: border-color 150ms ease; }
+.field-control::placeholder { color: var(--subtle); opacity: .45; }
+.dark .field-control::placeholder { opacity: .45; }
+.field-control:focus { border-bottom: 2px solid var(--primary); }
+.field-control:disabled { opacity: .6; cursor: not-allowed; }
+textarea.field-control { min-height: 110px; margin-top: 4px; resize: vertical; }
+.field[data-invalid] .field-control { border-color: var(--c-danger); }
+.field-check { position: absolute; right: 4px; bottom: 15px; width: 18px; height: 18px; color: var(--primary); opacity: 0; pointer-events: none; }
+.field[data-valid] .field-check { opacity: 1; }
+.field-meta { display: flex; justify-content: space-between; gap: 12px; min-height: 1.2em; margin-top: 4px; font-size: .8125rem; line-height: 1.2; }
+.field-error { color: var(--c-danger); }
+.field-counter { margin-left: auto; color: var(--subtle); font-variant-numeric: tabular-nums; }
+.dispatch-actions { display: grid; gap: 8px; }
+.dispatch-error { font-size: .875rem; color: var(--c-danger); }
+.dispatch-submit { display: flex; justify-self: end; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border: 1px solid transparent; border-radius: 6px; background: var(--primary); color: var(--c-on-primary); font-family: var(--font-display); font-size: 1rem; font-weight: 600; cursor: pointer; transition: border-color 150ms ease; }
+.dispatch-submit svg { width: 18px; height: 18px; }
+.dispatch-submit:hover { border-color: var(--primary); }
+.dispatch-submit:focus-visible { outline: 2px solid var(--c-ring); outline-offset: 3px; }
+.dispatch-submit:disabled { opacity: .6; cursor: progress; }
+
+.dispatch-envelope {
+  place-self: center;
+  width: min(100%, 340px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms ease;
+}
+.contact-scene:is([data-status="submitting"], [data-status="sent"]) .dispatch-envelope { opacity: 1; }
+.contact-scene[data-status="success"] .dispatch-envelope { opacity: 0; transition: none; }
+
+.envelope-art { display: block; width: 100%; overflow: visible; transform-origin: center; transform-box: border-box; }
+
+/* Resting state = fully sealed. The submitting animations start from "open". */
+.env-sheet { transform: translateY(26px); }
+.env-flap-open,
+.env-flap-closed {
+  transform-box: view-box;
+  transform-origin: 160px 70px;
+}
+.env-flap-open { opacity: 0; transform: scaleY(0); }
+.env-flap-closed { transform: scaleY(1); }
+.env-seal { transform-box: fill-box; transform-origin: center; }
+
+.contact-scene[data-status="submitting"] .env-sheet { animation: sheet-in 600ms cubic-bezier(.3, .9, .3, 1) both; }
+.contact-scene[data-status="submitting"] .env-flap-open { animation: flap-open 500ms ease-in-out 520ms both; }
+.contact-scene[data-status="submitting"] .env-flap-closed { animation: flap-closed 500ms ease-in-out 520ms both; }
+.contact-scene[data-status="submitting"] .env-seal { animation: seal-pop 450ms var(--ease-spring) 1000ms both; }
+
+.contact-scene[data-status="sent"] .envelope-art { animation: env-fly 1200ms cubic-bezier(.45, 0, .3, 1) 300ms forwards; }
+.contact-scene[data-status="sent"] .dispatch-card { z-index: 2; }
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(-90px); }
+  25% { opacity: 1; }
+}
+/* the flap swings through edge-on, so two flaps hand off at the midpoint */
+@keyframes flap-open {
+  0% { opacity: 1; transform: scaleY(-1); }
+  50% { opacity: 1; transform: scaleY(0); }
+  50.01%, 100% { opacity: 0; transform: scaleY(0); }
+}
+@keyframes flap-closed {
+  0%, 49.99% { opacity: 0; transform: scaleY(0); }
+  50% { opacity: 1; transform: scaleY(0); }
+  100% { opacity: 1; transform: scaleY(1); }
+}
+@keyframes seal-pop {
+  from { opacity: 0; transform: scale(0) rotate(-40deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes env-fly {
+  0% { opacity: 1; transform: none; }
+  25% { transform: translate(-3%, 4%) scale(.96); } /* tiny wind-up */
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--fly-x, 58%), var(--fly-y, -120%)) rotate(10deg) scale(.08); }
+}
+
+/* ═════════════ Success ═════════════ */
+.dispatch-success {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 300ms ease, visibility 0s linear 300ms;
+}
+.contact-scene[data-status="success"] .dispatch-success {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 300ms ease;
+}
+
+.success-ring { width: 64px; height: 64px; margin-bottom: 24px; }
+.success-ring .ring { stroke-dasharray: 182; stroke-dashoffset: 182; }
+.success-ring .tick { stroke-dasharray: 40; stroke-dashoffset: 40; }
+.contact-scene[data-status="success"] .ring { animation: draw 700ms ease-out 100ms forwards; }
+.contact-scene[data-status="success"] .tick { animation: draw 400ms ease-out 650ms forwards; }
+
+.dispatch-success h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  outline: none;
+}
+.dispatch-success p { max-width: 40ch; margin-top: 8px; line-height: 1.55; color: var(--subtle); }
+
+.success-receipt { width: 100%; margin-top: 24px; border-top: 1px solid var(--border-strong); }
+.success-receipt div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: .9375rem;
+}
+.success-receipt dt { color: var(--subtle); }
+.success-receipt dd { text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.success-again {
+  min-height: 48px;
+  margin-top: 28px;
+  padding: 0 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+.success-again:hover { border-color: var(--foreground); }
+.success-again:focus-visible { outline: 2px solid var(--c-ring); outline-offset: 3px; }
+
+.contact-scene[data-status="success"] .dispatch-success > :is(h3, p, .success-receipt, .success-again) {
+  animation: rise 600ms var(--ease-out) both;
+}
+.contact-scene[data-status="success"] .dispatch-success > h3 { animation-delay: 450ms; }
+.contact-scene[data-status="success"] .dispatch-success > p { animation-delay: 520ms; }
+.contact-scene[data-status="success"] .dispatch-success > .success-receipt { animation-delay: 600ms; }
+.contact-scene[data-status="success"] .dispatch-success > .success-again { animation-delay: 680ms; }
+
+/* ═════════════ Shared keyframes ═════════════ */
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes card-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+/* ═════════════ Responsive ═════════════ */
+@media (max-width: 860px) {
+  .contact-scene { grid-template-columns: minmax(0, 1fr) 80px; grid-template-areas: "intro mailbox" "form form"; grid-template-rows: auto; gap: 24px 12px; }
+  .mailbox-scene { align-self: center; }
+  .contact-guidance { display: none; }
+  .mailbox-art { width: 100%; }
+}
+
+@media (max-width: 560px) {
+  .field:not([data-multiline]) { display: block; }
+  .field-control { font-size: 1.125rem; }
+}
+
+/* ═════════════ Reduced motion ═════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .dispatch-form-layer, .dispatch-progress, .dispatch-envelope, .dispatch-success,
+  .field label, .field-check, .field-control, .dispatch-submit, .dispatch-submit svg, .mailbox-flag, .mailbox-door { transition: none; }
+  .contact-scene[data-status] .dispatch-stack,
+  .contact-scene[data-status] .envelope-art,
+  .contact-scene[data-status] :is(.env-sheet, .env-flap-open, .env-flap-closed, .env-seal),
+  .contact-scene[data-status] .dispatch-success > * { animation: none; }
+  .contact-scene[data-status="success"] :is(.ring, .tick) { animation: none; stroke-dashoffset: 0; }
+}

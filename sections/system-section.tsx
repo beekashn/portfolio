@@ -21,7 +21,7 @@ const paths = [
 
 export function SystemSection() {
   return (
-    <section id="system" className="flex min-h-0 scroll-mt-0 items-center border-y border-border bg-secondary py-(--section-gap-s) min-[60.001rem]:min-h-svh min-[60.001rem]:pt-[calc(var(--header-h)+var(--space-xl))] min-[60.001rem]:pb-10" aria-labelledby="system-title">
+    <section id="system" className="flex min-h-0 scroll-mt-0 items-center border-y border-border bg-background py-(--section-gap-s) min-[60.001rem]:min-h-svh min-[60.001rem]:pt-[calc(var(--header-h)+var(--space-xl))] min-[60.001rem]:pb-10" aria-labelledby="system-title">
       <div className="mx-auto w-full max-w-(--container) px-(--gutter) grid grid-cols-1 items-center gap-10 min-[60.001rem]:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] min-[60.001rem]:gap-16 min-[72.001rem]:gap-24">
         <div className="grid content-center gap-6">
           <h2 id="system-title">How my work fits together.</h2>

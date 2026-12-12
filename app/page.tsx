@@ -25,8 +25,8 @@ export default function Home() {
 
       <main id="main" tabIndex={-1} style={{ outline: "none" }}>
         <HeroSection />
-        <SystemSection />
         <AboutSection />
+        <SystemSection />
         <SkillsSection />
         <ProjectsSection />
         <ExperienceSection />

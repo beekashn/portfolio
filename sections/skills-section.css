@@ -1,0 +1,105 @@
+/* Hallmark · section redesign · existing portfolio tokens and brand marks */
+/* A grouped logo field gives the documented stack the visual emphasis. */
+.skills-showcase {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  padding-block: clamp(4rem, 8svh, 6rem);
+}
+
+.skills-showcase__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  margin-bottom: clamp(2rem, 5svh, 4rem);
+}
+
+.skills-showcase__header p {
+  max-width: 28ch;
+  color: var(--subtle);
+  font-size: var(--text-lead);
+}
+
+.skills-showcase__groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1.5rem, 3vw, 3rem);
+}
+
+.skills-group {
+  border-top: 1px solid var(--border-strong);
+  padding-top: 1rem;
+}
+
+.skills-group h3 {
+  font-size: var(--text-md);
+  color: var(--subtle);
+}
+
+.skills-group__tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1.25rem, 3svh, 2rem) 0.5rem;
+  margin-top: clamp(1.5rem, 4svh, 2.5rem);
+  list-style: none;
+}
+
+.skills-tool__content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  text-align: center;
+  color: var(--subtle);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  transition: transform var(--dur-long) var(--ease-out), color var(--dur-short) ease;
+}
+
+.skills-tool__icon {
+  width: clamp(2rem, 3vw, 2.75rem);
+  height: clamp(2rem, 3vw, 2.75rem);
+  flex: none;
+}
+
+.skills-tool--featured .skills-tool__icon {
+  width: clamp(2.5rem, 3.7vw, 3.5rem);
+  height: clamp(2.5rem, 3.7vw, 3.5rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skills-group:first-child .skills-tool:first-child .skills-tool__icon,
+  .skills-group:last-child .skills-tool:first-child .skills-tool__icon {
+    animation: skills-float 6s ease-in-out infinite;
+  }
+
+  .skills-group:last-child .skills-tool:first-child .skills-tool__icon {
+    animation-delay: -3s;
+  }
+}
+
+@keyframes skills-float {
+  50% { transform: translateY(-4px); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .skills-tool:hover .skills-tool__content {
+    color: var(--foreground);
+    transform: translateY(-5px) scale(1.06);
+  }
+}
+
+@media (max-width: 60rem) {
+  .skills-showcase__groups { grid-template-columns: 1fr; gap: 2rem; }
+  .skills-group { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 1rem; }
+  .skills-group__tools { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 0; }
+}
+
+@media (max-width: 40rem) {
+  .skills-showcase { padding-block: 4rem; }
+  .skills-group { display: block; }
+  .skills-group__tools { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 1.5rem; }
+}
