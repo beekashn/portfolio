@@ -1,0 +1,259 @@
+.hero {
+  --sky: var(--background);
+  --sunset: #ffac74;
+  background: linear-gradient(to top, var(--secondary), var(--sky) 15%);
+}
+
+.dark .hero {
+  --sky: #0c1015;
+  --sunset: #ff8d5e;
+  --primary: #ff9a63;
+}
+
+.hero-sky {
+  container-type: size;
+  mask-image: linear-gradient(to top, transparent, black 29%);
+}
+
+.hero-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--sky), color-mix(in srgb, var(--sky) 94%, transparent) 40%, transparent 64%);
+}
+
+/* Keep the sun anchored to the ridge as the artwork crops. */
+.hero-range {
+  --parallax: 0;
+  position: absolute;
+  width: max(100cqw, 175.61cqh);
+  aspect-ratio: 1440 / 820;
+  right: 0;
+  top: 40%;
+  translate: 0 -40%;
+}
+
+.hero-range::before {
+  content: "";
+  position: absolute;
+  left: 74.65%;
+  top: 22.2%;
+  width: 13.2%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(#ffb576, #e65d36);
+  box-shadow: 0 0 12vw 4vw color-mix(in srgb, var(--sunset) 28%, transparent);
+}
+
+.hero-range img {
+  filter: contrast(.76) brightness(1.15);
+}
+
+.dark .hero-range img {
+  filter: none;
+}
+
+.hero-intro {
+  margin-block: auto;
+  padding-block: 3rem;
+  font-size: min(8.7vw, 15.5svh, 9.25rem);
+}
+
+.hero-intro h1 {
+  margin-left: -.045em;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: .92;
+  letter-spacing: -.033em;
+}
+
+.hero-portrait {
+  display: inline-block;
+  position: relative;
+  width: 1.24em;
+  height: .7em;
+  margin-left: .17em;
+}
+
+.hero-portrait::before {
+  content: "";
+  position: absolute;
+  inset: .31em .1em -.19em;
+  border-radius: 1em;
+  background: var(--primary);
+}
+
+.hero-portrait-window {
+  position: absolute;
+  inset: -2em 0 -.24em;
+  overflow: hidden;
+}
+
+.hero-portrait img {
+  position: absolute;
+  bottom: 0;
+  left: 7.5%;
+  width: 85%;
+}
+
+.hero-specialty {
+  --indent: 1.36em;
+  display: grid;
+  grid-template-columns: var(--indent) minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.hero-morse {
+  display: flex;
+  gap: .055em;
+  margin-left: .07em;
+}
+
+.hero-morse > span {
+  display: flex;
+  gap: .015em;
+}
+
+.morse-mark {
+  width: .032em;
+  height: .032em;
+  border-radius: .032em;
+  background: var(--primary);
+}
+
+.hero-morse .dash {
+  width: .08em;
+  transform-origin: left;
+}
+
+.hero-bio {
+  margin-top: clamp(2rem, 6svh, 4rem);
+  max-width: min(40ch, 46vw);
+  color: var(--subtle);
+  font-size: clamp(1.125rem, 1.52vw, 1.5rem);
+  letter-spacing: -.015em;
+  line-height: 1.5;
+}
+
+.hero-bio strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem clamp(.75rem, 4vw, 2rem);
+  margin-top: 1.25em;
+  color: var(--foreground);
+  font: 500 clamp(1rem, 1.2vw, 1.125rem)/1.2 var(--font-display);
+  letter-spacing: normal;
+}
+
+.hero-actions > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  gap: clamp(.4rem, 2vw, .75rem);
+}
+
+.hero-actions button {
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+  border-radius: 2rem;
+  padding: .3rem clamp(.75rem, 4vw, 1.5rem) .3rem .3rem;
+  transition: border-color var(--dur-short);
+}
+
+.hero-actions button svg {
+  width: clamp(2.125rem, 10vw, 2.5rem);
+  height: auto;
+  padding: .5rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.hero-actions button:hover { border-color: var(--primary); }
+.hero-actions a:hover { text-decoration: underline var(--primary); }
+
+@media (max-aspect-ratio: 6/5), (max-width: 48rem) {
+  .hero-intro {
+    margin-block: 0 auto;
+    padding-block: clamp(3rem, 8svh, 6rem) max(15rem, 32svh);
+    font-size: min(15vw, 7.5rem);
+  }
+
+  .hero-bio { max-width: 40ch; }
+
+  .hero-range {
+    top: auto;
+    bottom: 0;
+    translate: none;
+    width: max(100cqw, 105.37cqh);
+    mask-image: linear-gradient(transparent, black 20%);
+  }
+
+  .hero-sky {
+    mask-image: linear-gradient(to top, transparent 1.25rem, black 10rem);
+  }
+
+  .hero-sky::after {
+    background: linear-gradient(to right, var(--sky), transparent 62%);
+  }
+}
+
+@media (max-width: 48rem) {
+  .hero-frame { padding-inline: 6vw; }
+  .hero-intro { font-size: min(17.2vw, 7rem); }
+  .hero-bio { font-size: 1.0625rem; }
+  .hero-actions { font-size: clamp(.9375rem, 4.6vw, 1rem); }
+  .hero-range { width: max(100cqw, 38.64rem, 80.78svh); }
+  .hero-sky::after { content: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-range, .hero-intro {
+    animation: hero-arrive 850ms var(--ease-out);
+  }
+
+  .hero-portrait img {
+    animation: portrait-rise 1200ms cubic-bezier(.22, 1, .36, 1) 300ms backwards;
+  }
+
+  .hero-word {
+    animation: engineer-slide 950ms var(--ease-out) 180ms both;
+  }
+
+  .morse-mark {
+    animation: morse-reveal 420ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+
+  .hero-range img {
+    transform: translateY(calc(16% * var(--parallax)));
+  }
+
+  .hero-range::before {
+    transform: translateY(calc(100% * var(--parallax)));
+    translate: var(--sun-x, 0) var(--sun-y, 0);
+    transition: translate 650ms var(--ease-out);
+  }
+}
+
+@keyframes hero-arrive {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+@keyframes engineer-slide {
+  from { transform: translateX(calc(-1 * var(--indent))); }
+}
+
+@keyframes morse-reveal {
+  from { opacity: 0; transform: scale(.3, .65); }
+}
+
+@keyframes portrait-rise {
+  from { opacity: 0; transform: translateY(12%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+

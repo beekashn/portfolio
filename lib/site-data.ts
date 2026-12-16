@@ -4,8 +4,6 @@ import {
   Activity,
   Cloud,
   Database,
-  Layers3,
-  LockKeyhole,
   Server,
 } from "lucide-react";
 import { brandIcons } from "@/components/brand-icons";
@@ -53,9 +51,9 @@ export const navItems: NavItem[] = [
 ];
 
 export const stats = [
-  { label: "Products Shipped", value: "10+" },
-  { label: "Years Building", value: "2+" },
-  { label: "Cloud & Delivery Tools", value: "8+" },
+  { label: "Products shipped", value: 10 },
+  { label: "Years building", value: 2 },
+  { label: "Cloud & delivery tools", value: 8 },
 ];
 
 export const skillGroups: SkillGroup[] = [
@@ -98,21 +96,6 @@ export const skillGroups: SkillGroup[] = [
       { name: "Structured Logging", level: 85 },
       { name: "Webhooks & Stripe", level: 84 },
     ],
-  },
-];
-
-export const serviceCards = [
-  {
-    title: "Clean, Maintainable APIs",
-    description:
-      "Layered services with clear boundaries, consistent error handling, and code that still makes sense months later.",
-    icon: Layers3,
-  },
-  {
-    title: "Security Built In",
-    description:
-      "Authentication, authorization, rate limiting, and input validation are part of the first design, not a patch after launch.",
-    icon: LockKeyhole,
   },
 ];
 

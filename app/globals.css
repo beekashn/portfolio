@@ -57,8 +57,6 @@
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px;
   --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
   --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.125rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem;
-  --text-hero: clamp(2.5rem, min(4.4vw + 0.6rem, 8.5svh), 5.25rem);
-  --hero-pad: clamp(16px, 4svh, 48px);
   --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem);
   --text-section: clamp(2rem, 2.5vw + 1rem, 3.25rem);
   --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem);
@@ -119,11 +117,6 @@
   --color-panel-key-edge: oklch(78% 0.016 255);
   --color-panel-error: oklch(52% 0.19 27);
   --color-panel-success: oklch(48% 0.11 160);
-
-  --color-glyph-1: oklch(90% 0.014 230);
-  --color-glyph-2: oklch(84% 0.03 205);
-  --color-glyph-3: oklch(73% 0.055 198);
-  --color-glyph-4: oklch(70% 0.12 48);
 
   --color-error: oklch(52% 0.19 27);
   --color-success: oklch(48% 0.11 160);
@@ -210,11 +203,6 @@
   --color-panel-key-edge: oklch(6% 0.01 262);
   --color-panel-error: oklch(74% 0.14 25);
   --color-panel-success: oklch(80% 0.11 160);
-
-  --color-glyph-1: oklch(23% 0.014 240);
-  --color-glyph-2: oklch(29% 0.024 215);
-  --color-glyph-3: oklch(40% 0.045 198);
-  --color-glyph-4: oklch(58% 0.11 50);
 
   --color-error: oklch(72% 0.15 25);
   --color-success: oklch(78% 0.11 160);

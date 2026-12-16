@@ -1,0 +1,184 @@
+#about {
+  min-height: 100svh;
+  padding-top: calc(var(--header-h) + 1.5rem);
+  scroll-margin-top: calc(-1 * var(--header-h));
+  overflow: clip;
+}
+
+.about-layout {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: 28% 44% 28%;
+  grid-template-rows: auto 20fr 80fr;
+  grid-template-areas:
+    "eyebrow eyebrow eyebrow"
+    "title title title"
+    "story portrait stats";
+}
+
+.about-eyebrow {
+  grid-area: eyebrow;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font: 500 .75rem/1 var(--font-code);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+#about-title {
+  grid-area: title;
+  align-self: center;
+  max-width: none;
+  text-align: center;
+  font-size: min(15cqi, 19svh);
+  font-weight: 500;
+  letter-spacing: -.05em;
+  word-spacing: .04em;
+  line-height: .9;
+}
+
+/* Portrait spans the title row so the head overlaps the type. */
+.about-portrait {
+  grid-area: 2 / 2 / 4 / 3;
+  z-index: var(--z-base);
+  position: relative;
+  pointer-events: none;
+}
+
+.about-portrait img {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -53% 0;
+  width: min(136%, 90svh - 3rem);
+  max-width: none;
+}
+
+.about-story,
+.about-stats {
+  align-self: end;
+  margin-bottom: 9svh;
+  padding-top: 1.25rem;
+}
+
+.about-story {
+  grid-area: story;
+  max-width: 24rem;
+  font-size: clamp(1rem, 1.35cqi, 1.1875rem);
+  line-height: 1.55;
+  letter-spacing: -.01em;
+  color: var(--subtle);
+}
+
+.about-story p:first-child {
+  margin-bottom: .875em;
+  font: 500 clamp(1.25rem, 2.3cqi, 2rem)/1.12 var(--font-display);
+  letter-spacing: -.03em;
+  color: var(--foreground);
+}
+
+.about-stats {
+  grid-area: stats;
+  justify-self: end;
+  width: min(100%, 17rem);
+  display: grid;
+  gap: 0;
+}
+
+.about-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: .5rem;
+  padding-block: 1rem;
+}
+
+.about-stats div + div { border-top: 1px solid var(--border); }
+.about-stats div:first-child { padding-top: 0; }
+
+.about-stats dt {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 1rem;
+  font: 500 .75rem/1.2 var(--font-code);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.about-stats dt span { color: var(--signal-foreground); }
+
+.about-stats dd {
+  font: 500 min(4.6cqi, 7svh)/1 var(--font-display);
+  letter-spacing: -.045em;
+}
+
+@media (max-aspect-ratio: 4/5), (width < 35rem) {
+  .about-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-areas: "eyebrow" "title" "story" "stats" "portrait";
+    row-gap: clamp(.75rem, 6svh - 1.25rem, 2.5rem);
+    text-align: center;
+  }
+
+  .about-eyebrow { font-size: .6875rem; }
+  #about-title { font-size: 17cqi; }
+  .about-portrait { grid-area: portrait; }
+
+  .about-story,
+  .about-stats { margin-bottom: 0; }
+
+  .about-story {
+    max-width: 46ch;
+    justify-self: center;
+    padding-top: 0;
+    font-size: clamp(1rem, 3cqi, 1.25rem);
+    line-height: 1.4;
+  }
+
+  .about-story p { text-wrap: balance; }
+
+  .about-story p:first-child {
+    margin-bottom: .5em;
+    font-size: clamp(1.25rem, 5.9cqi, 2rem);
+  }
+
+  .about-stats {
+    justify-self: center;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .about-stats div { padding: 0 .5rem 1rem; }
+  .about-stats div + div { border-top: 0; border-left: 1px solid var(--border); }
+  .about-stats dt { justify-content: center; font-size: .625rem; text-wrap: balance; }
+  .about-stats dt span { display: none; }
+  .about-stats dd { font-size: clamp(2rem, 9cqi, 3rem); }
+
+  .about-portrait img {
+    height: calc(100% + 5svh);
+    width: min(130%, 62svh);
+    object-fit: contain;
+    object-position: center bottom;
+  }
+}
+
+@media (width >= 35rem) and (height <= 36rem) {
+  .about-layout {
+    grid-template-columns: 34% 36% 30%;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  #about-title { font-size: 14svh; }
+  .about-story, .about-stats { margin-bottom: 4svh; padding-top: .75rem; }
+  .about-story { font-size: clamp(.875rem, 4svh, 1rem); line-height: 1.22; }
+  .about-story p:first-child { font-size: 1.1em; margin-bottom: .35em; }
+  .about-portrait img { width: min(104%, 66svh); }
+  .about-stats { margin-right: 3.75rem; }
+  .about-stats div { padding-block: .5rem; gap: .25rem; }
+}

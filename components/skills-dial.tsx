@@ -107,7 +107,7 @@ const LAYER_SVG: CSSProperties = { display: "block", width: "100%", height: "100
 const [needleX1, needleY1] = pt(84, -135);
 const [needleX2, needleY2] = pt(ARC_R - 10, -135);
 
-export function HeroDial() {
+export function SkillsDial() {
   const figureRef = useRef<HTMLElement | null>(null);
   const [idle, setIdle] = useState(false);
 
@@ -131,7 +131,7 @@ export function HeroDial() {
   return (
     <figure
       ref={figureRef}
-      className="@container m-0 w-[calc(100%+32px)] max-w-100 justify-self-center sm:w-full sm:max-w-130 min-[60.001rem]:max-w-none min-[60.001rem]:w-[min(100%,calc(100svh-var(--header-h)-2*var(--hero-pad)-40px))] min-[60.001rem]:justify-self-end data-[paused=true]:**:[animation-play-state:paused] data-[paused=true]:[&_*::before]:[animation-play-state:paused] data-[paused=true]:[&_*::after]:[animation-play-state:paused]"
+      className="@container m-0 w-full max-w-144 justify-self-center data-[paused=true]:**:[animation-play-state:paused] data-[paused=true]:[&_*::before]:[animation-play-state:paused] data-[paused=true]:[&_*::after]:[animation-play-state:paused]"
       aria-labelledby="dial-caption"
       data-paused={idle ? "true" : undefined}
       style={{ "--sweep": `${SWEEP}s` } as CSSProperties}

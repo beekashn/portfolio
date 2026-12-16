@@ -91,8 +91,8 @@ export function SiteHeader() {
     <header
       data-site-header
       ref={headerRef}
-      className="group/header fixed inset-x-0 top-0 z-(--z-sticky-nav) bg-background transition-colors duration-300 data-[floating=true]:bg-transparent data-[floating=true]:pointer-events-none"
-      data-scrolled={scrolled || mobileOpen}
+      className="group/header fixed inset-x-0 top-0 z-(--z-sticky-nav) transition-colors duration-300 data-[menu-open=true]:bg-background data-[floating=true]:pointer-events-none"
+      data-menu-open={mobileOpen}
       data-floating={scrolled}
     >
       {/* Past the top of the page the bar detaches into a floating pill. */}
@@ -104,7 +104,7 @@ export function SiteHeader() {
           className="inline-flex min-h-11 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 font-(family-name:--font-display) text-lg leading-none font-semibold tracking-[-.02em] whitespace-nowrap text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&_img]:size-7 [&_img]:shrink-0 [&_img]:rounded-full [&_img]:object-cover"
         >
           <Image src="/bikash-avatar.webp" alt="" width={28} height={28} priority />
-          <span className="hidden sm:inline">Bikash Basaula</span>
+          <span className="hidden min-[23rem]:inline">Bikash Basaula</span>
         </button>
 
         {activeLabel && (
@@ -127,20 +127,13 @@ export function SiteHeader() {
                 }}
                 className="relative min-h-11 cursor-pointer border-0 bg-transparent px-3 font-(family-name:--font-display) text-[.9375rem] leading-none font-medium whitespace-nowrap text-subtle transition-colors hover:text-foreground active:text-subtle aria-current:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring after:absolute after:right-3 after:bottom-2 after:left-3 after:h-0.5 after:origin-left after:scale-x-0 after:bg-signal after:transition-transform after:content-[''] aria-current:after:scale-x-100"
               >
-                {item.label}
+                {item.id === "contact" ? "Get in touch" : item.label}
               </button>
             );
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1 md:ml-2">
-          <button
-            type="button"
-            onClick={() => scrollToSection("contact")}
-            className="hidden min-h-10 cursor-pointer touch-manipulation items-center justify-center rounded-full border-0 bg-primary px-5 font-(family-name:--font-display) text-sm leading-none font-medium whitespace-nowrap text-primary-foreground transition-colors duration-200 hover:bg-signal-hover focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring sm:inline-flex md:hidden lg:inline-flex"
-          >
-            Let&apos;s talk
-          </button>
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
           <ThemeToggle />
           <button
             ref={menuButtonRef}

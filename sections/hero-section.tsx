@@ -1,69 +1,110 @@
 "use client";
 
-import { Download, Mail, MapPin } from "lucide-react";
-
-import { brandIcons } from "@/components/brand-icons";
-import { SignalField } from "@/components/signal-field";
-import { HeroDial } from "@/components/hero-dial";
+import Image from "next/image";
+import { useRef } from "react";
+import { ArrowDownRight, Download, MapPin } from "lucide-react";
+import { FULL_MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { scrollToSection } from "@/lib/scroll-to-section";
+import "./hero-section.css";
 
-const GitHubIcon = brandIcons.github;
-const LinkedInIcon = brandIcons.linkedin;
+const bikashMorse = ["-...", "..", "-.-", ".-", "...", "...."];
 
 export function HeroSection() {
-  return (
-    <section id="home" className="relative isolate flex h-auto min-h-0 scroll-mt-0 items-center overflow-visible pt-(--header-h) min-[60.001rem]:h-svh min-[60.001rem]:min-h-150 min-[60.001rem]:overflow-clip">
-      <SignalField className="pointer-events-none absolute inset-0 -z-10 hidden size-full opacity-45 contain-strict min-[60.001rem]:block" />
+  const hero = useRef<HTMLElement>(null);
 
-      <div className="mx-auto w-full max-w-(--container) px-(--gutter) grid grid-cols-1 items-center gap-1 pt-10 pb-10 sm:gap-10 sm:pt-16 min-[60.001rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] min-[60.001rem]:gap-16 min-[60.001rem]:py-(--hero-pad) min-[72.001rem]:gap-24">
-        <div>
-          <h1 className="max-w-none">
-            <span className="block text-(length:--text-hero) leading-[.98] tracking-[-.035em]">Er. Bikash Basaula</span>
-            <span className="mt-4 block text-(length:--text-title) leading-[1.2] font-medium tracking-[-.015em]">Backend Software Engineer</span>
+  useGSAP(() => {
+    const media = gsap.matchMedia();
+    media.add(FULL_MOTION, () => {
+      gsap.to(".hero-range", {
+        "--parallax": 1,
+        ease: "none",
+        scrollTrigger: {
+          trigger: hero.current,
+          start: "top top",
+          end: "bottom top",
+          scrub: true,
+        },
+      });
+    });
+    return () => media.revert();
+  }, { scope: hero });
+
+  return (
+    <section
+      ref={hero}
+      id="home"
+      aria-labelledby="hero-title"
+      className="hero relative isolate overflow-clip"
+      onPointerMove={({ currentTarget, clientX, clientY, pointerType }) => {
+        if (pointerType !== "mouse") return;
+        currentTarget.style.setProperty("--sun-x", `${(clientX / window.innerWidth - 0.5) * 22}px`);
+        currentTarget.style.setProperty("--sun-y", `${(clientY / window.innerHeight - 0.5) * 14}px`);
+      }}
+      onPointerLeave={({ currentTarget }) => {
+        currentTarget.style.removeProperty("--sun-x");
+        currentTarget.style.removeProperty("--sun-y");
+      }}
+    >
+      <div className="hero-sky pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+        <div className="hero-range">
+          <Image src="/pokhara-range.webp" alt="" fill preload />
+        </div>
+      </div>
+
+      <div className="hero-frame mx-auto flex min-h-svh max-w-(--container) flex-col px-(--gutter) pt-(--header-h)">
+        <div className="hero-intro">
+          <h1 id="hero-title">
+            Backend
+            <span className="hero-portrait" aria-hidden="true">
+              <span className="hero-portrait-window">
+                <Image src="/bikash-hero.png" alt="" width={432} height={432} preload unoptimized />
+              </span>
+            </span>{" "}
+            <span className="hero-specialty">
+              <span className="hero-morse" aria-hidden="true">
+                {bikashMorse.map((letter, index) => (
+                  <span key={letter}>
+                    {Array.from(letter, (mark, i) => (
+                      <span
+                        key={i}
+                        className={mark === "-" ? "morse-mark dash" : "morse-mark"}
+                        style={{ animationDelay: `${420 + index * 180 + i * 38}ms` }}
+                      />
+                    ))}
+                  </span>
+                ))}
+              </span>
+              <span className="hero-word">Engineer</span>
+            </span>
           </h1>
 
-          <p className="max-w-[42ch] text-(length:--text-lead) leading-[1.55] text-subtle mt-6">
-            I build secure, maintainable backend systems with an emphasis on clarity, thoughtful
-            architecture, and smooth delivery.
-          </p>
-
-          <div className="mt-[clamp(var(--space-lg),4svh,var(--space-xl))] flex flex-wrap items-center gap-x-4 gap-y-3">
-            <button type="button" onClick={() => scrollToSection("projects")} className="max-[40rem]:flex-auto inline-flex min-h-12 cursor-pointer touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-md border px-6 font-(family-name:--font-display) text-base leading-none font-medium tracking-[-.005em] no-underline shadow-sm transition-transform hover:-translate-y-px active:translate-y-0.5 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-y-0 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground border-primary">
-              View projects
-            </button>
-            <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf" className="max-[40rem]:flex-auto inline-flex min-h-12 cursor-pointer touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border-strong bg-background px-6 font-(family-name:--font-display) text-base leading-none font-medium tracking-[-.005em] text-foreground no-underline shadow-sm transition-transform hover:-translate-y-px active:translate-y-0.5 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-y-0 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0">
-              <Download aria-hidden="true" />
-              Download CV
-            </a>
-          </div>
-
-          <ul className="mt-[clamp(var(--space-md),4svh,var(--space-xl))] hidden list-none flex-wrap items-center gap-x-6 sm:flex gap-y-1 border-t border-border pt-4 text-sm text-muted-foreground [&_li]:inline-flex [&_li]:min-h-8 [&_li]:items-center [&_li]:gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center [&_a]:gap-1.5 [&_a]:text-subtle [&_a]:no-underline [&_a:hover]:text-foreground [&_a:hover]:underline [&_a:hover]:decoration-signal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-ring">
-            <li>
-              <MapPin aria-hidden="true" />
-              Pokhara, Nepal
-            </li>
-            <li>
-              <a href="https://github.com/beekashn" target="_blank" rel="noreferrer">
-                <GitHubIcon />
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://linkedin.com/in/bikash-basaula-283854210" target="_blank" rel="noreferrer">
-                <LinkedInIcon />
-                LinkedIn
-              </a>
-            </li>
-            <li>
-              <button type="button" onClick={() => scrollToSection("contact")} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-subtle transition-colors hover:text-foreground hover:underline hover:decoration-signal underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
-                <Mail aria-hidden="true" />
-                Get in touch
+          <div className="hero-bio">
+            <p className="text-balance">
+              I&rsquo;m <strong>Bikash Basaula</strong>. I build reliable backend systems that are easy to maintain.
+            </p>
+            <div className="hero-actions">
+              <button type="button" onClick={() => scrollToSection("projects")}>
+                <ArrowDownRight aria-hidden="true" />
+                View projects
               </button>
-            </li>
-          </ul>
+              <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf">
+                <Download size={17} aria-hidden="true" />
+                Download CV
+              </a>
+            </div>
+          </div>
         </div>
 
-        <HeroDial />
+        <div className="flex min-h-18 flex-wrap items-center justify-between gap-1 text-sm text-subtle md:min-h-24 md:text-[.95rem]">
+          <div className="flex gap-4 md:gap-8 [&_a]:py-3 [&_a:hover]:underline [&_a:hover]:decoration-signal">
+            <a href="https://github.com/beekashn" target="_blank" rel="noreferrer">GitHub</a>
+            <a href="https://linkedin.com/in/bikash-basaula-283854210" target="_blank" rel="noreferrer">LinkedIn</a>
+          </div>
+          <span className="inline-flex items-center gap-2">
+            <MapPin size={17} className="text-signal" aria-hidden="true" />
+            Pokhara, Nepal
+          </span>
+        </div>
       </div>
     </section>
   );
