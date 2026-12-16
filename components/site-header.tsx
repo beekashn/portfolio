@@ -88,13 +88,20 @@ export function SiteHeader() {
   const activeLabel = navItems.find((item) => item.id === activeSection)?.label;
 
   return (
-    <header data-site-header ref={headerRef} className="fixed inset-x-0 top-0 z-(--z-sticky-nav) border-b border-transparent bg-background transition-colors data-[scrolled=true]:border-border" data-scrolled={scrolled || mobileOpen}>
-      <div className="mx-auto w-full max-w-(--container) px-(--gutter) flex h-(--header-h) items-center gap-4">
+    <header
+      data-site-header
+      ref={headerRef}
+      className="group/header fixed inset-x-0 top-0 z-(--z-sticky-nav) bg-background transition-colors duration-300 data-[floating=true]:bg-transparent data-[floating=true]:pointer-events-none"
+      data-scrolled={scrolled || mobileOpen}
+      data-floating={scrolled}
+    >
+      {/* Past the top of the page the bar detaches into a floating pill. */}
+      <div className="pointer-events-auto mx-auto flex h-(--header-h) w-full max-w-(--container) items-center gap-4 rounded-full border border-transparent px-(--gutter) transition-[max-width,height,margin,padding,background-color,border-color,box-shadow] duration-500 ease-out group-data-[floating=true]/header:mt-3 group-data-[floating=true]/header:h-14 group-data-[floating=true]/header:max-w-[min(68rem,calc(100%-1.5rem))] group-data-[floating=true]/header:border-border group-data-[floating=true]/header:bg-background/80 group-data-[floating=true]/header:pr-2 group-data-[floating=true]/header:pl-3 group-data-[floating=true]/header:shadow-[0_12px_32px_-16px_rgb(0_0_0/.45)] group-data-[floating=true]/header:backdrop-blur-md motion-reduce:transition-none">
         <button
           type="button"
           onClick={handleHomeClick}
           aria-label="Bikash Basaula, back to top"
-          className="inline-flex min-h-11 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 font-(family-name:--font-display) text-lg leading-none font-semibold tracking-[-.02em] whitespace-nowrap text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&_img]:size-7 [&_img]:shrink-0 [&_img]:rounded-md"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 font-(family-name:--font-display) text-lg leading-none font-semibold tracking-[-.02em] whitespace-nowrap text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&_img]:size-7 [&_img]:shrink-0 [&_img]:rounded-full [&_img]:object-cover"
         >
           <Image src="/bikash-avatar.webp" alt="" width={28} height={28} priority />
           <span className="hidden sm:inline">Bikash Basaula</span>
@@ -126,11 +133,11 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 md:ml-2">
+        <div className="ml-auto flex items-center gap-1 md:ml-2">
           <button
             type="button"
             onClick={() => scrollToSection("contact")}
-            className="cursor-pointer touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-md border font-(family-name:--font-display) leading-none font-medium tracking-[-.005em] no-underline shadow-sm transition-transform hover:-translate-y-px active:translate-y-0.5 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-y-0 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground border-primary min-h-11 px-4 text-sm hidden sm:inline-flex md:hidden lg:inline-flex"
+            className="hidden min-h-10 cursor-pointer touch-manipulation items-center justify-center rounded-full border-0 bg-primary px-5 font-(family-name:--font-display) text-sm leading-none font-medium whitespace-nowrap text-primary-foreground transition-colors duration-200 hover:bg-signal-hover focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring sm:inline-flex md:hidden lg:inline-flex"
           >
             Let&apos;s talk
           </button>
@@ -139,7 +146,7 @@ export function SiteHeader() {
             ref={menuButtonRef}
             type="button"
             onClick={() => setMobileOpen((open) => !open)}
-            className="inline-flex cursor-pointer touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border-strong bg-background font-(family-name:--font-display) text-base leading-none font-medium tracking-[-.005em] text-foreground no-underline shadow-sm transition-transform hover:-translate-y-px active:translate-y-0.5 motion-reduce:hover:translate-y-0 motion-reduce:active:translate-y-0 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0 w-11 min-h-11 px-0 relative md:hidden"
+            className="inline-flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full border-0 bg-transparent p-0 text-foreground transition-colors duration-200 hover:bg-muted active:bg-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-4.5 [&_svg]:shrink-0 relative md:hidden"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
