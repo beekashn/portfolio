@@ -380,7 +380,8 @@ export default function CountUp({
       render = (t: number) => {
         const value = play.from + (play.to - play.from) * ease(progress(t));
         valueRef.current = value;
-        if (textRef.current) textRef.current.textContent = latestRef.current?.formatValue(value) ?? '';
+        const text = latestRef.current?.formatValue(value) ?? '';
+        if (textRef.current && textRef.current.textContent !== text) textRef.current.textContent = text;
       };
     }
 

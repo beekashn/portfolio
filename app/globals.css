@@ -264,6 +264,8 @@
 @layer base {
   html, body { @apply overflow-x-clip; }
   html { @apply scroll-pt-(--header-h); scrollbar-color: var(--border-strong) var(--background); -webkit-text-size-adjust: 100%; }
+  /* The root keeps its scrollbar when Radix locks the body. */
+  body[data-scroll-locked] { margin-right: 0 !important; }
   body { @apply m-0 min-h-full bg-background text-foreground font-(family-name:--font-body) text-base leading-[1.6] antialiased caret-signal; font-synthesis: none; }
   ::selection { @apply bg-signal/25 text-foreground; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }

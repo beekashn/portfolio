@@ -6,8 +6,8 @@ import "./about-section.css";
 
 export function AboutSection() {
   return (
-    <SectionReveal>
-      <section id="about" aria-labelledby="about-title" className="grid bg-secondary">
+    <SectionReveal className="bg-secondary pb-8 md:pb-12">
+      <section id="about" aria-labelledby="about-title" className="grid">
         <div className="about-layout mx-auto w-full max-w-(--container) px-(--gutter)">
           <p className="about-eyebrow" data-reveal>
             <span><span className="text-signal">01</span> / About</span>
@@ -28,7 +28,7 @@ export function AboutSection() {
           </div>
 
           <div className="about-portrait">
-            <Image src="/bikash-about.png" alt="Bikash Basaula" width={1254} height={1254} />
+            <Image src="/bikash-about.png" alt="Bikash Basaula" width={1254} height={1254} loading="eager" />
           </div>
 
           <dl className="about-stats">

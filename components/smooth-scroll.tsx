@@ -16,9 +16,9 @@ export function SmoothScroll() {
     }
 
     const lenis = new Lenis({
-      lerp: 0.1,
+      lerp: 0.16,
       smoothWheel: true,
-      wheelMultiplier: 1.1,
+      wheelMultiplier: 1.2,
       touchMultiplier: 1.5,
     });
     setLenis(lenis);
