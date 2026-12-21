@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Cloud, Database, Keyboard, Languages, Layers, MessagesSquare, MountainSnow, PanelsTopLeft, Server } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Keyboard, Languages, MessagesSquare, MountainSnow } from "lucide-react";
 import Image from "next/image";
-import { SectionReveal } from "@/components/section-reveal";
 import "./skills-section.css";
 
 const letters = "QWERTYUIOPASDFGHJKLZXCVBN";
@@ -38,15 +37,9 @@ const tools = [
   ["Postman", "postman", "I test endpoints with different payloads and headers.", "Backend"],
 ] as const;
 
-const categories = [
-  { name: "All tools", icon: Layers },
-  { name: "Backend", icon: Server },
-  { name: "Frontend", icon: PanelsTopLeft },
-  { name: "Data & caching", icon: Database },
-  { name: "DevOps", icon: Cloud },
-].map(group => ({
-  ...group,
-  indices: tools.flatMap((tool, index) => group.name === "All tools" || tool[3] === group.name ? [index] : []),
+const categories = ["All tools", "Backend", "Frontend", "Data & caching", "DevOps"].map(name => ({
+  name,
+  indices: tools.flatMap((tool, index) => name === "All tools" || tool[3] === name ? [index] : []),
 }));
 
 const compactLayout = "(width < 62rem), (height < 36rem)";
@@ -71,34 +64,42 @@ function makeDialTick(context: AudioContext) {
   return buffer;
 }
 
+function makeDigitalTick(context: AudioContext) {
+  const { sampleRate } = context;
+  const buffer = context.createBuffer(1, Math.ceil(sampleRate * 0.024), sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / sampleRate;
+    const phase = 2 * Math.PI * 1450 * t;
+    samples[i] = (0.105 * Math.sin(phase) + 0.025 * Math.sin(2 * phase)) * Math.exp(-280 * t);
+  }
+  return buffer;
+}
+
 function SkillLogo({ logo }: { logo: string }) {
   return <Image src={`/skills/${logo}.svg`} width={128} height={128} alt="" />;
 }
 
-function DialControls({ category = false, position, count, move }: {
-  category?: boolean;
+function DialControls({ position, count, move }: {
   position: number;
   count: number;
   move: (step: number) => void;
 }) {
-  const Previous = category ? ArrowUp : ArrowLeft;
-  const Next = category ? ArrowDown : ArrowRight;
-  const item = category ? "category" : "tool";
   return (
-    <div className={`skills-nav ${category ? "skills-category-controls" : "skills-controls"}`}>
-      <button type="button" aria-label={`Previous ${item}`} onClick={() => move(-1)}>
-        <Previous aria-hidden="true" />
+    <div className="skills-controls">
+      <button type="button" aria-label="Previous tool" onClick={() => move(-1)}>
+        <ArrowLeft aria-hidden="true" />
       </button>
       <span><b key={position}>{String(position + 1).padStart(2, "0")}</b> / {String(count).padStart(2, "0")}</span>
-      <button type="button" aria-label={`Next ${item}`} onClick={() => move(1)}>
-        <Next aria-hidden="true" />
+      <button type="button" aria-label="Next tool" onClick={() => move(1)}>
+        <ArrowRight aria-hidden="true" />
       </button>
     </div>
   );
 }
 
 export function SkillsSection() {
-  // Keep the rotation continuous when the selection wraps through zero.
+  // Keep both transitions continuous when the selection wraps through zero.
   const [categoryTurn, setCategoryTurn] = useState(0);
   const [toolTurn, setToolTurn] = useState(0);
   const category = wrap(categoryTurn, categories.length);
@@ -108,8 +109,8 @@ export function SkillsSection() {
   const [shortcuts, setShortcuts] = useState(false);
   const [name, logo, detail] = tools[selected];
   const workspace = useRef<HTMLDivElement>(null);
-  const swipe = useRef({ start: 0, steps: 0, sounded: 0, active: false, vertical: false });
-  const audio = useRef<{ context: AudioContext; buffer: AudioBuffer } | null>(null);
+  const swipe = useRef({ x: 0, y: 0, steps: 0, sounded: 0, active: false });
+  const audio = useRef<{ context: AudioContext; dial: AudioBuffer; key?: AudioBuffer } | null>(null);
 
   useEffect(() => () => {
     void audio.current?.context.close();
@@ -117,14 +118,15 @@ export function SkillsSection() {
   }, []);
 
   const tick = useCallback((count = 1) => {
-    if (!count || !matchMedia(compactLayout).matches) return;
+    if (!count) return;
     try {
       if (!audio.current) {
         const context = new AudioContext();
-        audio.current = { context, buffer: makeDialTick(context) };
+        audio.current = { context, dial: makeDialTick(context) };
       }
-      const { context, buffer } = audio.current;
+      const { context, dial } = audio.current;
       if (context.state !== "running") void context.resume().catch(() => {});
+      const buffer = matchMedia(compactLayout).matches ? dial : (audio.current.key ??= makeDigitalTick(context));
       for (let i = 0; i < count; i++) {
         const source = context.createBufferSource();
         source.buffer = buffer;
@@ -132,14 +134,14 @@ export function SkillsSection() {
         source.start(context.currentTime + i * 0.055);
       }
     } catch {
-      // Dial controls still work when the browser blocks audio.
+      // Controls still work when the browser blocks audio.
     }
   }, []);
 
-  const turnCategory = useCallback((steps: number, tool = selected) => {
-    const next = categories[wrap(category + steps, categories.length)].indices;
-    setCategoryTurn(turn => turn + steps);
-    setToolTurn(Math.max(0, next.indexOf(tool)));
+  const moveCategory = useCallback((step: number, tool = selected) => {
+    const index = wrap(category + step, categories.length);
+    setCategoryTurn(turn => turn + step);
+    setToolTurn(Math.max(0, categories[index].indices.indexOf(tool)));
   }, [category, selected]);
 
   function moveTool(steps: number) {
@@ -148,21 +150,21 @@ export function SkillsSection() {
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0 || !matchMedia(compactLayout).matches) return;
-    const vertical = event.currentTarget.getAttribute("aria-orientation") === "vertical";
-    swipe.current = { start: vertical ? event.clientY : event.clientX, steps: 0, sounded: 0, active: true, vertical };
+    swipe.current = { x: event.clientX, y: event.clientY, steps: 0, sounded: 0, active: true };
   }
 
   function drag(event: PointerEvent<HTMLDivElement>) {
     if (!swipe.current.active || !event.isPrimary) return;
     const track = event.currentTarget;
-    const { vertical, start } = swipe.current;
-    const delta = (vertical ? event.clientY : event.clientX) - start;
-    if (Math.abs(delta) < 6 && !track.hasPointerCapture(event.pointerId)) return;
+    const { x, y } = swipe.current;
+    const dx = event.clientX - x;
+    if (!swipe.current.steps && Math.abs(dx) < Math.max(6, Math.abs(event.clientY - y))) return;
     track.setPointerCapture(event.pointerId);
-    const pitch = vertical ? track.clientHeight / 3 : track.clientWidth / 5;
-    swipe.current.steps = delta / pitch;
+    const isCategory = track.classList.contains("skills-category");
+    const distance = dx / track.clientWidth;
+    swipe.current.steps = isCategory ? Math.max(-1, Math.min(1, distance / .55)) : distance * 5;
     track.style.setProperty("--swipe", String(swipe.current.steps));
-    if (audio.current?.context.state === "running") {
+    if (!isCategory && audio.current?.context.state === "running") {
       const step = Math.round(swipe.current.steps);
       tick(Math.abs(step - swipe.current.sounded));
       swipe.current.sounded = step;
@@ -172,14 +174,18 @@ export function SkillsSection() {
   function endDrag(event: PointerEvent<HTMLDivElement>) {
     if (!swipe.current.active || !event.isPrimary) return;
     const track = event.currentTarget;
-    const steps = Math.round(swipe.current.steps);
     track.style.removeProperty("--swipe");
     swipe.current.active = false;
-    if (steps && event.type === "pointerup") {
+    if (event.type !== "pointerup") return;
+    if (track.classList.contains("skills-category")) {
+      if (Math.abs(swipe.current.steps) >= .2) moveCategory(-Math.sign(swipe.current.steps));
+      return;
+    }
+    const steps = Math.round(swipe.current.steps);
+    if (steps) {
       // The first touch can only unlock audio on release.
       tick(Math.abs(steps - swipe.current.sounded));
-      if (swipe.current.vertical) turnCategory(-steps);
-      else moveTool(-steps);
+      moveTool(-steps);
     }
   }
 
@@ -187,7 +193,7 @@ export function SkillsSection() {
 
   useEffect(() => {
     const media = matchMedia(compactLayout);
-    const resetCategory = () => turnCategory(-category);
+    const resetCategory = () => moveCategory(-category);
     media.addEventListener("change", resetCategory);
     const root = workspace.current!;
     const radios = Array.from(root.querySelectorAll<HTMLInputElement>(".skills-keys input"));
@@ -210,13 +216,17 @@ export function SkillsSection() {
       if (shortcut >= 0 && index < 0) {
         tick();
         const group = categories.findIndex(group => group.name === tools[shortcut][3]);
-        turnCategory(dialStep(group, category, categories.length), shortcut);
+        moveCategory(dialStep(group, category, categories.length), shortcut);
         return;
       }
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        if (event.shiftKey || target.closest(".skills-categories")) return;
+        if (event.shiftKey) return;
         event.preventDefault();
         const step = event.key === "ArrowLeft" ? -1 : 1;
+        if (target.closest(".skills-category")) {
+          moveCategory(step);
+          return;
+        }
         index = (radios.findIndex(radio => radio.checked) + step + radios.length) % radios.length;
       }
       const radio = radios[index];
@@ -238,91 +248,95 @@ export function SkillsSection() {
       document.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", hideShortcuts);
     };
-  }, [category, indices, tick, turnCategory]);
+  }, [category, indices, tick, moveCategory]);
 
   return (
-    <SectionReveal>
-      <section id="skills" data-no-click-spark className="bg-secondary" aria-labelledby="skills-title">
-        <div className="skills-layout mx-auto w-full max-w-(--container) px-(--gutter)" ref={workspace} data-reveal>
-          <header>
-            <p className="skills-eyebrow"><span className="text-signal">03</span> / Skills</p>
-            <h2 id="skills-title">My tech stack.</h2>
-            <p className="skills-hint">
-              <Keyboard size={18} aria-hidden="true" />
-              <span>Hold <kbd>Shift</kbd> to see shortcuts</span>
-            </p>
-          </header>
+    <section id="skills" data-no-click-spark className="bg-secondary" aria-labelledby="skills-title">
+      <div className="skills-layout mx-auto w-full max-w-(--container) px-(--gutter)" ref={workspace}>
+        <header>
+          <p className="skills-eyebrow"><span className="text-signal">03</span> / Skills</p>
+          <h2 id="skills-title">My tech stack.</h2>
+          <p className="skills-hint">
+            <Keyboard size={18} aria-hidden="true" />
+            <span>Hold <kbd>Shift</kbd> to see shortcuts</span>
+          </p>
+        </header>
 
-          <DialControls category position={category} count={categories.length} move={step => { tick(); turnCategory(step); }} />
-          <div className="skills-categories" role="radiogroup" aria-label="Tool category" aria-orientation="vertical"
+        <div className="skills-workspace">
+          <div className="skills-category" role="group" aria-label="Tool category"
             style={{ "--count": categories.length, "--turn": categoryTurn } as CSSProperties} {...dragHandlers}>
-            {categories.map(({ name, icon: Icon }, index) => {
-              const step = dialStep(index, category, categories.length);
+            <button type="button" aria-label="Previous category" onClick={() => moveCategory(-1)}>
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <h3 aria-live="polite" aria-atomic="true">
+              {categories.map(({ name }, index) => (
+                <span key={name} aria-hidden={index !== category}
+                  style={{ "--step": dialStep(index, category, categories.length) } as CSSProperties}>
+                  {name}
+                </span>
+              ))}
+            </h3>
+            <button type="button" aria-label="Next category" onClick={() => moveCategory(1)}>
+              <ChevronRight aria-hidden="true" />
+            </button>
+            <p><b>{String(category + 1).padStart(2, "0")}</b> / {String(categories.length).padStart(2, "0")}</p>
+          </div>
+          <div className="skills-readout">
+            <div className="skills-display" role="status" aria-atomic="true">
+              <div key={logo}>
+                <SkillLogo logo={logo} />
+                <h3>{name}</h3>
+                <p>{detail}</p>
+              </div>
+            </div>
+            <DialControls position={position} count={indices.length} move={step => { tick(); moveTool(step); }} />
+          </div>
+          <div
+            key={category} className="skills-keys" role="radiogroup" aria-label="Technology" data-shortcuts={shortcuts}
+            style={{ "--count": indices.length, "--turn": toolTurn } as CSSProperties} {...dragHandlers}
+          >
+            {indices.map((index, slot) => {
+              const [label, logo] = tools[index];
+              const step = dialStep(slot, position, indices.length);
               return (
-                <label key={name} style={{ "--step": step } as CSSProperties} data-near={Math.abs(step) < 2}>
-                  <input type="radio" className="sr-only" name="skill-category" checked={index === category}
-                    onChange={() => { tick(); turnCategory(step); }} />
-                  <span>{name}</span>
-                  <Icon aria-hidden="true" />
+                <label key={label} title={`${label} (${letters[index]})`}
+                  style={{ "--step": step } as CSSProperties}
+                  data-near={Math.abs(step) <= 2}
+                  data-column={columns.find(column => column.includes(letters[index]))}
+                >
+                  <input type="radio" name="technology" className="sr-only"
+                    aria-label={label} aria-keyshortcuts={letters[index]}
+                    checked={index === selected} onChange={() => moveTool(step)}
+                    onClick={() => {
+                      if (!matchMedia(compactLayout).matches) tick();
+                      else if (step) tick(Math.abs(step) === 2 ? 2 : 1);
+                    }}
+                  />
+                  <span>
+                    <SkillLogo logo={logo} />
+                    <kbd aria-hidden="true">{letters[index]}</kbd>
+                  </span>
                 </label>
               );
             })}
           </div>
-
-          <div className="skills-workspace">
-            <div className="skills-readout">
-              <div className="skills-display" role="status" aria-atomic="true">
-                <div key={logo}>
-                  <SkillLogo logo={logo} />
-                  <h3>{name}</h3>
-                  <p>{detail}</p>
-                </div>
-              </div>
-              <DialControls position={position} count={indices.length} move={step => { tick(); moveTool(step); }} />
-            </div>
-            <div
-              key={category} className="skills-keys" role="radiogroup" aria-label="Technology" data-shortcuts={shortcuts}
-              style={{ "--count": indices.length, "--turn": toolTurn } as CSSProperties} {...dragHandlers}
-            >
-              {indices.map((index, slot) => {
-                const [label, logo] = tools[index];
-                const step = dialStep(slot, position, indices.length);
-                return (
-                  <label key={label} title={`${label} (${letters[index]})`}
-                    style={{ "--step": step } as CSSProperties}
-                    data-near={Math.abs(step) <= 2}
-                    data-column={columns.find(column => column.includes(letters[index]))}
-                  >
-                    <input type="radio" name="technology" className="sr-only"
-                      aria-label={label} aria-keyshortcuts={letters[index]}
-                      checked={index === selected} onChange={() => { tick(Math.abs(step) === 2 ? 2 : 1); moveTool(step); }}
-                    />
-                    <span>
-                      <SkillLogo logo={logo} />
-                      <kbd aria-hidden="true">{letters[index]}</kbd>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          <dl className="skills-profile">
-            <div>
-              <dt><MessagesSquare aria-hidden="true" /><span>Soft skills</span></dt>
-              <dd>Problem solving, communication and teamwork</dd>
-            </div>
-            <div>
-              <dt><Languages aria-hidden="true" /><span>Languages</span></dt>
-              <dd>Nepali&nbsp;<span>(native)</span> and English&nbsp;<span>(professional)</span></dd>
-            </div>
-            <div>
-              <dt><MountainSnow aria-hidden="true" /><span>Hobbies</span></dt>
-              <dd>Hiking, photography and chess</dd>
-            </div>
-          </dl>
         </div>
-      </section>
-    </SectionReveal>
+
+        <dl className="skills-profile">
+          <div>
+            <dt><MessagesSquare aria-hidden="true" /><span>Soft skills</span></dt>
+            <dd>Problem solving, communication and teamwork</dd>
+          </div>
+          <div>
+            <dt><Languages aria-hidden="true" /><span>Languages</span></dt>
+            <dd>Nepali&nbsp;<span>(native)</span> and English&nbsp;<span>(professional)</span></dd>
+          </div>
+          <div>
+            <dt><MountainSnow aria-hidden="true" /><span>Hobbies</span></dt>
+            <dd>Chess, movies and travel</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
   );
 }
