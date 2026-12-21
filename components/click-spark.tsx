@@ -382,7 +382,8 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
         if (!raf) raf = requestAnimationFrame(frame);
       };
 
-      const isPointer = (target: EventTarget | null) => target instanceof Element && getComputedStyle(target).cursor === 'pointer';
+      const isPointer = (target: EventTarget | null) =>
+        target instanceof Element && !target.closest('[data-no-click-spark]') && getComputedStyle(target).cursor === 'pointer';
 
       const onPointerDown = (event: PointerEvent) => {
         if (event.pointerType !== 'mouse' || event.button !== 0 || !isPointer(event.target)) return;

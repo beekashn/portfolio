@@ -198,13 +198,18 @@
   .system-actions button[aria-current] svg, .system-request span { display: none; }
   .system-request::first-letter { text-transform: uppercase; }
   .system-drawing { margin-block: 2rem 1rem; }
-  .system-map figcaption { min-height: 9.5rem; padding-right: 0; }
+  .system-map figcaption { min-height: 6rem; padding-right: 0; line-height: 1.45; }
   .system-map b { display: block; margin-bottom: .25rem; }
 }
 
 @container (width < 22rem) {
+  .system-map figcaption { min-height: 7rem; }
   .system-node:has(svg) { width: 1.75rem; }
   .system-eyebrow { font-size: .625rem; letter-spacing: .015em; }
+}
+
+@media (width <= 40rem) {
+  .system-layout { padding-bottom: 1rem; }
 }
 
 @media (height < 42rem) {
