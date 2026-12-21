@@ -16,7 +16,7 @@
   --beam: .48;
   isolation: isolate;
   overflow: clip;
-  min-height: 100dvh;
+  min-height: 100svh;
   display: flex;
   padding-block: calc(var(--header-h) + 1rem) clamp(4rem, 9svh, 6rem);
   scroll-margin-top: calc(-1 * var(--header-h));
@@ -349,7 +349,7 @@
     padding-bottom: 2.75rem;
     .projects-layout { grid-template-rows: auto 1fr auto auto; gap: .75rem; }
     .project-copy { width: min(100%, 32rem); justify-self: center; }
-    .project-model { width: min(64cqw, 116cqh); }
+    .project-model { width: min(64%, max(9rem, 116cqh)); }
     .project-tools { gap: .3rem .875rem; margin-top: .625rem; }
     .project-stage::after { inset: 5% 10%; }
   }
