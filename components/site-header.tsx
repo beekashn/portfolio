@@ -42,7 +42,6 @@ export function SiteHeader() {
   }, [mobileOpen]);
 
   const handleHomeClick = () => {
-    setActiveSection("home");
     setMobileOpen(false);
     scrollToTop();
   };
@@ -51,6 +50,14 @@ export function SiteHeader() {
     let frame = 0;
     const update = () => {
       frame = 0;
+      // Use a single viewport line so the same position always selects the same link.
+      const line = window.innerHeight * 0.35;
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      const active = navItems.findLast(({ id }) => {
+        const bounds = document.getElementById(id)?.getBoundingClientRect();
+        return bounds && bounds.height > 0 && (atBottom || bounds.top <= line);
+      });
+      setActiveSection(active?.id ?? "home");
       setScrolled(window.scrollY > 16);
     };
     const handleScroll = () => {
@@ -59,30 +66,12 @@ export function SiteHeader() {
 
     update();
     window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleScroll);
     return () => {
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
       cancelAnimationFrame(frame);
     };
-  }, []);
-
-  useEffect(() => {
-    const sections = ["home", ...navItems.map((item) => item.id)]
-      .map((id) => document.getElementById(id))
-      .filter((node): node is HTMLElement => Boolean(node));
-
-    if (sections.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) setActiveSection(entry.target.id);
-        }
-      },
-      { rootMargin: "-35% 0px -64% 0px", threshold: 0 },
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
   }, []);
 
   const activeLabel = navItems.find((item) => item.id === activeSection)?.label;
@@ -121,10 +110,7 @@ export function SiteHeader() {
                 key={item.id}
                 type="button"
                 aria-current={active ? "true" : undefined}
-                onClick={() => {
-                  setActiveSection(item.id);
-                  scrollToSection(item.id);
-                }}
+                onClick={() => scrollToSection(item.id)}
                 className="relative min-h-11 cursor-pointer border-0 bg-transparent px-3 font-(family-name:--font-display) text-[.9375rem] leading-none font-medium whitespace-nowrap text-subtle transition-colors hover:text-foreground active:text-subtle aria-current:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring after:absolute after:right-3 after:bottom-2 after:left-3 after:h-0.5 after:origin-left after:scale-x-0 after:bg-signal after:transition-transform after:content-[''] aria-current:after:scale-x-100"
               >
                 {item.id === "contact" ? "Get in touch" : item.label}
@@ -160,7 +146,6 @@ export function SiteHeader() {
                 type="button"
                 aria-current={active ? "true" : undefined}
                 onClick={() => {
-                  setActiveSection(item.id);
                   setMobileOpen(false);
                   scrollToSection(item.id);
                 }}

@@ -1,42 +1,383 @@
-/* Hallmark · project atlas · existing portfolio tokens */
-/* Three system paths are visible together in a compact editorial index. */
-.projects-showcase { min-height: 100svh; display: flex; align-items: center; padding-block: clamp(4rem, 7svh, 6rem); }
-.projects-header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: clamp(2rem, 4svh, 3.5rem); }
-.projects-header p { margin-top: 0.75rem; color: var(--subtle); font-size: var(--text-lead); }
-.projects-link { display: inline-flex; width: fit-content; min-height: 2.75rem; align-items: center; gap: 0.5rem; font-family: var(--font-display); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 0.25em; transition: color var(--dur-short), text-decoration-color var(--dur-short); }
-.projects-link:hover { color: var(--signal-foreground); text-decoration-color: currentColor; }
-.projects-link svg { width: 1rem; height: 1rem; }
-.project-list { list-style: none; }
-.project-list > li:not(:last-child) { border-bottom: 1px solid var(--border-strong); }
-.project-row { display: grid; grid-template-columns: minmax(3rem, 0.35fr) minmax(0, 1.5fr) minmax(0, 1.8fr); align-items: center; gap: clamp(1.5rem, 3vw, 3rem); padding-block: clamp(1.5rem, 3svh, 2.5rem); }
-.project-row__index { align-self: start; color: var(--border-strong); font-family: var(--font-display); font-size: clamp(2rem, 3vw, 3rem); line-height: 1; font-weight: 600; }
-.project-row__type { color: var(--system); font-size: var(--text-sm); font-weight: 500; }
-.project-row h3 { margin-top: 0.4rem; font-size: clamp(1.35rem, 1.5vw, 1.9rem); }
-.project-row__description { max-width: 50ch; margin-top: 0.65rem; color: var(--subtle); font-size: var(--text-sm); }
-.project-diagram { min-width: 0; margin: 0; padding: clamp(1rem, 2vw, 1.5rem); background: var(--secondary); }
-.project-diagram__header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.project-diagram figcaption { color: var(--muted-foreground); font-size: var(--text-sm); }
-.project-diagram__marks { display: flex; align-items: center; gap: 0.8rem; }
-.project-diagram__marks svg { width: 1.5rem; height: 1.5rem; transition: transform var(--dur-long) var(--ease-out); }
-.project-row:hover .project-diagram__marks svg:first-child { transform: translateY(-4px); }
-.project-diagram ol { display: flex; flex-wrap: wrap; gap: 0.75rem 0; margin-top: 1.5rem; list-style: none; }
-.project-diagram li { display: flex; align-items: center; font-family: var(--font-display); font-size: var(--text-sm); font-weight: 500; }
-.project-diagram li span { display: inline-flex; align-items: center; gap: 0.4rem; }
-.project-diagram li span::before { width: 0.4rem; height: 0.4rem; flex: none; border: 1px solid var(--system); border-radius: 50%; content: ""; }
-.project-diagram li:not(:last-child)::after { width: clamp(0.75rem, 1.5vw, 1.5rem); height: 1px; margin-inline: 0.4rem; background: var(--border-strong); content: ""; }
-.project-details { color: var(--subtle); font-size: var(--text-sm); }
-.project-details summary { width: fit-content; min-height: 2.75rem; padding-block: 0.65rem; color: var(--foreground); cursor: pointer; font-weight: 500; }
-.project-details p { color: var(--muted-foreground); }
-.project-details ul { display: grid; gap: 0.5rem; margin-top: 0.75rem; padding-left: 1.25rem; }
-@media (max-width: 60rem) {
-  .project-row { grid-template-columns: 3rem minmax(0, 1fr); }
-  .project-diagram { grid-column: 2; }
+@property --project-light {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ff975b;
 }
-@media (max-width: 40rem) {
-  .project-row { grid-template-columns: 2.5rem minmax(0, 1fr); gap: 1rem; }
-  .project-row__index { font-size: 1.75rem; }
+
+@property --project-position {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }
-@media (prefers-reduced-motion: reduce) {
-  .project-diagram__marks svg { transition: none; }
-  .project-row:hover .project-diagram__marks svg:first-child { transform: none; }
+
+#projects {
+  --accent: var(--project-light);
+  --ink: color-mix(in srgb, var(--accent) 42%, var(--foreground));
+  --beam: .48;
+  isolation: isolate;
+  overflow: clip;
+  min-height: 100dvh;
+  display: flex;
+  padding-block: calc(var(--header-h) + 1rem) clamp(4rem, 9svh, 6rem);
+  scroll-margin-top: calc(-1 * var(--header-h));
+}
+.dark #projects {
+  --beam: 1;
+  --ink: color-mix(in srgb, var(--accent) 80%, var(--foreground));
+}
+.projects-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: clamp(.75rem, 2svh, 1.75rem);
+}
+.projects-layout header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#projects-title {
+  max-width: none;
+  color: var(--subtle);
+  font: 500 .75rem/1 var(--font-code);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+#projects button { cursor: pointer; touch-action: manipulation; }
+.projects-layout a, .project-tools, .project-tools li {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.projects-layout a {
+  width: fit-content;
+  min-height: 2.75rem;
+  font: 500 1rem var(--font-display);
+}
+.projects-layout a svg { width: 1.125rem; height: 1.125rem; }
+.projects-layout a svg:last-child { color: var(--muted-foreground); }
+
+/* Each model keeps its place on the orbit as the selection wraps. */
+.project-stage {
+  --project-position: calc(var(--turn) - var(--drag, 0));
+  container-type: size;
+  align-self: stretch;
+  position: relative;
+  min-height: 11rem;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  --shine: color-mix(in srgb, var(--accent) 45%, white);
+}
+.project-stage[data-count="1"] { cursor: auto; }
+.project-model {
+  --offset: calc(var(--slot) - var(--project-position));
+  --angle: calc(var(--offset) * 120deg);
+  --depth: calc((1 - cos(var(--angle))) / 1.5);
+  --radius: 39cqw;
+  --lift: 13cqh;
+  --size: calc(1 - .5 * var(--depth));
+  --shine: color-mix(in srgb, var(--accent) 45%, white);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(51cqw, max(13rem, 136cqh));
+  aspect-ratio: 600 / 440;
+  translate: calc(-50% + sin(var(--angle)) * var(--radius)) calc(-50% - var(--lift) * var(--depth));
+  scale: var(--size);
+  z-index: calc(20 - 10 * var(--depth));
+  border-radius: 25%;
+}
+/* A full three-model orbit wraps behind the center. Larger sets fade at the back. */
+.project-stage:not([data-count="3"]) .project-model {
+  opacity: clamp(0, 3 - 2 * max(var(--offset), -1 * var(--offset)), 1);
+}
+.project-model > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .625rem;
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  translate: -50% -20%;
+  scale: 2;
+  transform-origin: center top;
+  font: 500 clamp(.9rem, 1.25vw, 1.125rem) var(--font-display);
+  color: var(--subtle);
+  white-space: nowrap;
+  max-width: 27cqw;
+  min-height: 2.75rem;
+}
+.project-model > span span { overflow: hidden; text-overflow: ellipsis; }
+.project-model > span svg { width: 1.125rem; flex: none; }
+.project-stage[style*="--drag"] .project-model { cursor: grabbing; }
+.project-stage[style*="--drag"] .project-model > span { opacity: 0; }
+.project-light, .project-light::before, .project-light::after,
+.project-stage::before, .project-stage::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.project-light {
+  inset: -48% 2% -16%;
+  background: radial-gradient(ellipse 39% 48% at 51% 62%, color-mix(in srgb, var(--accent) 22%, transparent), transparent);
+  opacity: var(--beam);
+  mask-image: radial-gradient(ellipse 49% 39% at 50% 57%, black 32%, #0009 60%, #0002 84%, transparent);
+}
+.project-light::before {
+  inset: 0 -11% -12% -14%;
+  background: conic-gradient(from 154deg at 56% 0%, transparent 12deg,
+    color-mix(in srgb, var(--accent) 6%, transparent) 27deg,
+    color-mix(in srgb, var(--shine) 29%, transparent) 39deg,
+    color-mix(in srgb, var(--accent) 7%, transparent) 41deg,
+    color-mix(in srgb, var(--accent) 22%, transparent) 47deg, transparent 63deg);
+  filter: blur(8px);
+  transform-origin: 56% 0;
+}
+.project-light::after {
+  inset: 12% 13%;
+  background:
+    radial-gradient(circle, var(--accent) 1px, transparent 1.6px) 0 0/19% 33%,
+    radial-gradient(circle, var(--shine) .7px, transparent 1.4px) 8% 10%/13% 21%;
+  mask-image: radial-gradient(ellipse 44% 52% at 54% 56%, black, transparent);
+  opacity: .7;
+}
+.project-stage::before {
+  inset: 60% 16% -12%;
+  background: radial-gradient(ellipse closest-side, #080b1070 20%, transparent 59%),
+    radial-gradient(ellipse closest-side, color-mix(in srgb, var(--accent) 35%, transparent), transparent 88%);
+  opacity: var(--beam);
+}
+.project-stage::after {
+  inset: 24% 8% 4%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  mask-image: linear-gradient(transparent 2%, black 42%, transparent 60%, black 100%);
+}
+.project-art {
+  display: block;
+  opacity: calc(1 - .53 * var(--depth));
+  width: 100%;
+  overflow: visible;
+  --edge: color-mix(in srgb, var(--muted-foreground) 67%, var(--secondary));
+  --roof: color-mix(in srgb, var(--accent) 13%, var(--secondary));
+  --wall: color-mix(in srgb, var(--muted-foreground) 22%, var(--secondary));
+  --shade: var(--secondary);
+  --window: var(--muted-foreground);
+  --tree: var(--color-teal);
+}
+.dark .project-art {
+  --roof: color-mix(in srgb, var(--accent) 24%, #323941);
+  --wall: color-mix(in srgb, var(--accent) 8%, #232933);
+  --edge: color-mix(in srgb, var(--accent) 21%, #666d78);
+  --window: color-mix(in srgb, var(--accent) 22%, #acb4bc);
+}
+.project-highlight {
+  --roof: var(--shine);
+  --wall: var(--accent);
+  --shade: color-mix(in srgb, var(--accent) 62%, #141827);
+  --window: #fffcf4;
+  stroke: color-mix(in srgb, var(--accent) 62%, var(--foreground));
+}
+.project-model[aria-current="true"] .project-highlight {
+  filter: drop-shadow(0 0 11px color-mix(in srgb, var(--accent) 32%, transparent));
+}
+
+.project-copy { text-align: center; }
+.project-intro h3 {
+  width: fit-content;
+  margin-inline: auto;
+  max-width: none;
+  font-size: clamp(2rem, min(5vw, 7svh), 4.5rem);
+  line-height: 1.04;
+  font-weight: 500;
+  letter-spacing: -.045em;
+}
+.project-intro > p {
+  max-width: 65ch;
+  margin: .75rem auto 0;
+  color: var(--subtle);
+  font-size: clamp(1rem, 1.25vw, 1.125rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.project-tools {
+  justify-content: center;
+  list-style: none;
+  margin-top: 1rem;
+  gap: .5rem 1.5rem;
+  flex-wrap: wrap;
+  font-size: .9375rem;
+}
+.project-tools svg { width: 1.35rem; height: 1.35rem; }
+
+.project-close, .project-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .625rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+.project-close { margin-right: -.625rem; }
+.project-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: clamp(1.25rem, 4vw, 3rem);
+  font: 500 1rem var(--font-display);
+}
+.project-controls button:first-child { justify-self: end; }
+.project-controls button:last-child { justify-self: start; }
+.project-controls svg { width: 1.125rem; }
+.project-controls span { font: .8125rem var(--font-code); color: var(--muted-foreground); }
+
+#projects[data-expanded="true"] {
+  .project-stage { min-height: 8rem; }
+  .project-light { inset-inline: 0; }
+  .project-stage::before {
+    inset: 54% 4% 4%;
+    background: radial-gradient(ellipse closest-side, #080b1099, transparent 63%),
+      radial-gradient(ellipse closest-side, color-mix(in srgb, var(--accent) 25%, transparent), transparent);
+  }
+  .project-stage::after { opacity: .35; filter: blur(2px); }
+  .project-model { top: 50%; width: min(88cqw, 124cqh); --radius: 9cqw; --lift: 0px; }
+  .project-model:not([aria-current="true"]) { opacity: 0; }
+  .project-model[aria-current="true"] { pointer-events: auto; }
+  .project-tools { display: flex; color: var(--subtle); gap: .5rem 1rem; }
+  .project-tools svg { width: 1.125rem; height: 1.125rem; }
+}
+.project-details {
+  display: grid;
+  gap: clamp(1rem, 2.5svh, 1.875rem);
+  margin-top: clamp(1.5rem, 4svh, 3rem);
+  text-align: left;
+}
+.project-details li { position: relative; padding-left: 2.25rem; }
+.project-details li::before {
+  content: counter(list-item, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: .125rem;
+  font: 500 .875rem var(--font-code);
+  color: var(--ink);
+}
+.project-details h4 { font-size: clamp(1.125rem, 1.4vw, 1.375rem); font-weight: 500; }
+.project-details p { margin-top: .375rem; color: var(--subtle); line-height: 1.45; }
+
+@media (width >= 52rem) {
+  #projects[data-expanded="true"] {
+    .projects-layout { grid-template-columns: 1fr 1fr; column-gap: 4vw; }
+    .project-stage { max-height: min(36vw, 34rem); margin-block: auto; height: 100%; }
+    .project-copy { text-align: left; max-width: 36rem; }
+    .project-intro h3 { margin: 0; font-size: clamp(2rem, 3.6vw, 3.5rem); }
+    .project-tools { justify-content: start; }
+  }
+}
+
+@media (hover: hover) {
+  .project-close:hover, .project-controls button:hover { color: var(--ink); }
+  .project-model:hover > span, .projects-layout a:hover { color: var(--ink); }
+  .project-model:hover .project-art { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #projects { transition: --project-light .65s ease; }
+  #projects button, .projects-layout a { transition: color .18s, opacity .3s; }
+  .project-stage:not([style*="--drag"]) {
+    transition: --project-position .78s cubic-bezier(.4,0,.13,1);
+  }
+  .project-model > span { animation: project-fade .28s .5s backwards; }
+  #projects[data-visible="true"] {
+    .project-light::before { animation: light-sweep 12s ease-in-out infinite alternate; }
+    .project-light::after { animation: dust-drift 16s ease-in-out infinite alternate; }
+    .project-stage { animation: project-fade .5s var(--ease-out); }
+    .project-intro h3 { animation: project-title .68s var(--ease-out); }
+    .project-intro > p { animation: project-copy .45s var(--ease-out) .25s backwards; }
+    .project-tools li { animation: project-copy .42s var(--ease-out) .4s backwards; }
+    .project-model[aria-current="true"] .project-float {
+      animation: project-float 4s ease-in-out infinite;
+    }
+    .project-model[aria-current="true"] .payment-check { animation: payment-check .4s ease .55s backwards; }
+  }
+  .lenis-scrolling #projects[data-visible="true"] {
+    .project-light::before, .project-light::after,
+    .project-model[aria-current="true"] .project-float { animation-play-state: paused; }
+  }
+  .project-details li { animation: project-reveal .5s var(--ease-out) calc(.35s + var(--index) * .07s) backwards; }
+  .project-controls { animation: project-copy .45s var(--ease-out) .45s backwards; }
+  .project-close { animation: appear .3s ease; }
+}
+@keyframes project-reveal { from { opacity: 0; translate: 1.5rem 0; } }
+@keyframes project-title {
+  from { opacity: 0; clip-path: inset(0 0 100%); translate: 0 18px; }
+  to { clip-path: inset(-10%); }
+}
+@keyframes project-copy { from { opacity: 0; translate: 0 12px; } }
+@keyframes project-fade { from { opacity: 0; } }
+@keyframes project-float { 50% { translate: 0 -9px; } }
+@keyframes payment-check { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes light-sweep { from { rotate: -6deg; } to { rotate: 7deg; } }
+@keyframes dust-drift { to { translate: 2% -8%; } }
+
+
+@media (width < 52rem) {
+  .project-stage { margin-inline: calc(-1 * var(--gutter)); }
+  .project-model {
+    top: 57%;
+    --radius: 41cqw;
+    --lift: 34cqh;
+    --size: calc(1 - .61 * var(--depth));
+    width: min(76cqw, max(11rem, 110cqh));
+  }
+  /* Let taps reach the previews through the empty corners of the center SVG. */
+  .project-model[aria-current="true"] { pointer-events: none; }
+  .project-model[aria-current="true"] .project-art > g { pointer-events: visiblePainted; }
+  .project-model > span { scale: 2.56; }
+  .project-model > span span { display: none; }
+  .project-intro h3 { font-size: clamp(1.75rem, 8.6vw, 2.75rem); }
+  .project-intro > p { max-width: 36ch; min-height: 3em; }
+  .project-tools { font-size: .8125rem; gap: .5rem .875rem; }
+  .project-tools li { gap: .375rem; }
+  .project-tools svg { width: 1.125rem; height: 1.125rem; }
+  .projects-layout a { font-size: .9375rem; }
+  #projects[data-expanded="true"] {
+    padding-bottom: 2.75rem;
+    .projects-layout { grid-template-rows: auto 1fr auto auto; gap: .75rem; }
+    .project-copy { width: min(100%, 32rem); justify-self: center; }
+    .project-model { width: min(64cqw, 116cqh); }
+    .project-tools { gap: .3rem .875rem; margin-top: .625rem; }
+    .project-stage::after { inset: 5% 10%; }
+  }
+  .project-details { gap: .875rem; margin-top: 1.25rem; }
+  .project-details li { padding-left: 1.875rem; }
+  .project-details li::before { font-size: .75rem; }
+  .project-details h4 { font-size: 1rem; }
+  .project-details p { margin-top: .1875rem; font-size: .875rem; }
+  .project-controls { font-size: .9375rem; }
+  @keyframes project-reveal { from { opacity: 0; translate: 0 1rem; } }
+}
+@media (width < 36rem) {
+  .project-model { width: min(86cqw, max(11rem, 110cqh)); }
+  .project-stage::after { inset: 14% -2% 9%; }
+  .project-light { inset: -38% -40% -15%; }
+}
+@media (height < 44rem) {
+  #projects { padding-block: calc(var(--header-h) + .5rem) 3.75rem; }
+  .projects-layout { gap: .5rem; }
+  .project-intro > p { font-size: .9375rem; margin-top: .5rem; }
+  .project-tools { margin-top: .5rem; }
+}
+@media (height < 36rem) and (width >= 34rem) {
+  #projects { padding-bottom: .5rem; }
+  .projects-layout { padding-inline: 3.75rem; gap: .25rem; }
+  .project-stage { min-height: 5rem; margin-inline: 0; }
+  .project-model { top: 50%; --radius: 37cqw; --lift: 9cqh; width: min(48cqw, max(8rem, 132cqh)); }
+  .project-model > span span, .project-tools { display: none; }
+  .project-intro h3 { font-size: 1.5rem; }
+  .project-intro > p { font-size: .8125rem; max-width: none; min-height: 0; margin-top: .25rem; }
 }

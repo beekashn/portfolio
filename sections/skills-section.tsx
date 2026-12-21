@@ -242,7 +242,7 @@ export function SkillsSection() {
 
   return (
     <SectionReveal>
-      <section id="skills" data-no-click-spark className="bg-secondary border-b border-border" aria-labelledby="skills-title">
+      <section id="skills" data-no-click-spark className="bg-secondary" aria-labelledby="skills-title">
         <div className="skills-layout mx-auto w-full max-w-(--container) px-(--gutter)" ref={workspace} data-reveal>
           <header>
             <p className="skills-eyebrow"><span className="text-signal">03</span> / Skills</p>

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRef } from "react";
+import { hasProjects } from "@/lib/projects";
 import { ArrowDownRight, Download, MapPin } from "lucide-react";
 import { FULL_MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { scrollToSection } from "@/lib/scroll-to-section";
@@ -83,10 +84,12 @@ export function HeroSection() {
               I&rsquo;m <strong>Bikash Basaula</strong>. I build reliable backend systems that are easy to maintain.
             </p>
             <div className="hero-actions">
-              <button type="button" onClick={() => scrollToSection("projects")}>
-                <ArrowDownRight aria-hidden="true" />
-                View projects
-              </button>
+              {hasProjects && (
+                <button type="button" onClick={() => scrollToSection("projects")}>
+                  <ArrowDownRight aria-hidden="true" />
+                  View projects
+                </button>
+              )}
               <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf">
                 <Download size={17} aria-hidden="true" />
                 Download CV

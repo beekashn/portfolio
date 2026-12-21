@@ -6,6 +6,7 @@ import {
   Database,
   Server,
 } from "lucide-react";
+import { hasProjects } from "./projects";
 import { brandIcons } from "@/components/brand-icons";
 
 export type NavItem = {
@@ -17,14 +18,6 @@ export type SkillGroup = {
   title: string;
   icon: LucideIcon;
   items: { name: string; level: number }[];
-};
-
-export type Project = {
-  title: string;
-  stack: string;
-  description: string;
-  highlights: string[];
-  githubUrl?: string;
 };
 
 export type TimelineItem = {
@@ -45,7 +38,7 @@ export type ContactLink = {
 export const navItems: NavItem[] = [
   { id: "about", label: "About" },
   { id: "skills", label: "Skills" },
-  { id: "projects", label: "Projects" },
+  ...(hasProjects ? [{ id: "projects", label: "Projects" }] : []),
   { id: "journey", label: "Journey" },
   { id: "contact", label: "Contact" },
 ];
@@ -99,44 +92,7 @@ export const skillGroups: SkillGroup[] = [
   },
 ];
 
-export const projects: Project[] = [
-  {
-    title: "Properties API",
-    stack: "Node.js, TypeScript, PostgreSQL, Redis/Valkey, JWT, Prometheus",
-    description:
-      "A platform for property search, authentication, admin operations, and API key management.",
-    highlights: [
-      "Built layered middleware for JWT validation, secure headers, request tracing, and centralized error handling.",
-      "Implemented multi-level rate limiting across user, API key, and IP scopes to improve stability under load.",
-      "Integrated Redis caching with TTL strategy and exposed Prometheus metrics for clearer system visibility.",
-    ],
-    githubUrl: "https://github.com/beekashn",
-  },
-  {
-    title: "AWS Deployment & CI/CD Pipeline",
-    stack: "GitHub Actions, Docker, AWS EC2/ECR/SSM, Nginx",
-    description:
-      "A delivery pipeline that turns application releases into repeatable, secure cloud deployments.",
-    highlights: [
-      "Automated container build, image publishing, and release flow with GitHub Actions and ECR.",
-      "Deployed to EC2 with runtime configuration managed securely through AWS SSM.",
-      "Configured Nginx with HTTPS termination for a safer and more stable production edge.",
-    ],
-    githubUrl: "https://github.com/beekashn",
-  },
-  {
-    title: "Tenant Portal Payments System",
-    stack: "Next.js API Routes, Stripe, Firebase Firestore, SendGrid",
-    description:
-      "A payment flow for tenant operations built around dependable Stripe event handling.",
-    highlights: [
-      "Implemented Stripe checkout and webhook-driven payment lifecycle handling.",
-      "Persisted transaction state in Firestore to keep payment flows simple and reliable.",
-      "Triggered automated email notifications for payment events and status updates.",
-    ],
-    githubUrl: "https://github.com/beekashn",
-  },
-];
+export const githubUrl = "https://github.com/beekashn";
 
 export const experience: TimelineItem[] = [
   {
@@ -204,7 +160,7 @@ export const contactLinks: ContactLink[] = [
   {
     label: "GitHub",
     value: "github.com/beekashn",
-    href: "https://github.com/beekashn",
+    href: githubUrl,
     icon: brandIcons.github,
   },
 ];
