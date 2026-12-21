@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { SpiderButton } from "@/components/spider-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { navItems } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
@@ -75,6 +76,16 @@ export function SiteHeader() {
   }, []);
 
   const activeLabel = navItems.find((item) => item.id === activeSection)?.label;
+  const contactButton = (
+    <SpiderButton
+      key="contact"
+      active={activeSection === "contact"}
+      onClick={() => {
+        setMobileOpen(false);
+        scrollToSection("contact");
+      }}
+    />
+  );
 
   return (
     <header
@@ -104,6 +115,7 @@ export function SiteHeader() {
 
         <nav aria-label="Primary" className="ml-auto hidden items-center gap-1 md:flex">
           {navItems.map((item) => {
+            if (item.id === "contact") return contactButton;
             const active = activeSection === item.id;
             return (
               <button
@@ -113,7 +125,7 @@ export function SiteHeader() {
                 onClick={() => scrollToSection(item.id)}
                 className="relative min-h-11 cursor-pointer border-0 bg-transparent px-3 font-(family-name:--font-display) text-[.9375rem] leading-none font-medium whitespace-nowrap text-subtle transition-colors hover:text-foreground active:text-subtle aria-current:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring after:absolute after:right-3 after:bottom-2 after:left-3 after:h-0.5 after:origin-left after:scale-x-0 after:bg-signal after:transition-transform after:content-[''] aria-current:after:scale-x-100"
               >
-                {item.id === "contact" ? "Get in touch" : item.label}
+                {item.label}
               </button>
             );
           })}
@@ -139,6 +151,7 @@ export function SiteHeader() {
       <div id="mobile-menu" inert={!mobileOpen} data-open={mobileOpen} className="pointer-events-none absolute inset-x-0 top-full -translate-y-2 border-b border-border bg-background opacity-0 shadow-sm transition-all data-[open=true]:pointer-events-auto data-[open=true]:translate-y-0 data-[open=true]:opacity-100 md:hidden [&_nav]:grid [&_nav]:pt-2 [&_nav]:pb-4">
         <nav aria-label="Mobile" className="mx-auto w-full max-w-(--container) px-(--gutter)">
           {navItems.map((item) => {
+            if (item.id === "contact") return contactButton;
             const active = activeSection === item.id;
             return (
               <button
