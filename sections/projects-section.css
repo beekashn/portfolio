@@ -1,12 +1,6 @@
-@property --project-light {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #ff975b;
-}
-
 @property --project-position {
   syntax: "<number>";
-  inherits: true;
+  inherits: false;
   initial-value: 0;
 }
 
@@ -61,7 +55,6 @@
 
 /* Each model keeps its place on the orbit as the selection wraps. */
 .project-stage {
-  --project-position: calc(var(--turn) - var(--drag, 0));
   container-type: size;
   align-self: stretch;
   position: relative;
@@ -73,6 +66,7 @@
 }
 .project-stage[data-count="1"] { cursor: auto; }
 .project-model {
+  --project-position: calc(var(--turn) - var(--drag, 0));
   --offset: calc(var(--slot) - var(--project-position));
   --angle: calc(var(--offset) * 120deg);
   --depth: calc((1 - cos(var(--angle))) / 1.5);
@@ -286,23 +280,24 @@
   .project-model:hover .project-art { opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #projects { transition: --project-light .65s ease; }
-  #projects button, .projects-layout a { transition: color .18s, opacity .3s; }
-  .project-stage:not([style*="--drag"]) {
-    transition: --project-position .78s cubic-bezier(.4,0,.13,1);
+  #projects button:not(.project-model), .projects-layout a { transition: color .18s, opacity .3s; }
+  .project-stage:not([style*="--drag"]) .project-model {
+    transition: --project-position .64s cubic-bezier(.32,.15,.25,1), opacity .25s;
   }
-  .project-model > span { animation: project-fade .28s .5s backwards; }
+  .project-model > span { animation: project-fade .22s .38s backwards; }
   #projects[data-visible="true"] {
+    .project-model { will-change: translate, scale; }
+    .project-light { animation: project-fade .5s ease-out; }
     .project-light::before { animation: light-sweep 12s ease-in-out infinite alternate; }
     .project-light::after { animation: dust-drift 16s ease-in-out infinite alternate; }
     .project-stage { animation: project-fade .5s var(--ease-out); }
-    .project-intro h3 { animation: project-title .68s var(--ease-out); }
-    .project-intro > p { animation: project-copy .45s var(--ease-out) .25s backwards; }
-    .project-tools li { animation: project-copy .42s var(--ease-out) .4s backwards; }
+    .project-intro h3 { animation: project-title .54s var(--ease-out); }
+    .project-intro > p { animation: project-copy .38s var(--ease-out) .16s backwards; }
+    .project-tools li { animation: project-copy .36s var(--ease-out) .28s backwards; }
     .project-model[aria-current="true"] .project-float {
       animation: project-float 4s ease-in-out infinite;
     }
-    .project-model[aria-current="true"] .payment-check { animation: payment-check .4s ease .55s backwards; }
+    .project-model[aria-current="true"] .payment-check { animation: payment-check .35s ease .44s backwards; }
   }
   .lenis-scrolling #projects[data-visible="true"] {
     .project-light::before, .project-light::after,

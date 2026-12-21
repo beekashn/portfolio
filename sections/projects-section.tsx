@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
 import { motion, MotionConfig, useInView } from "motion/react";
 import { brandIcons } from "@/components/brand-icons";
@@ -10,6 +10,34 @@ import { ProjectIllustration } from "./project-illustration";
 import "./projects-section.css";
 
 const count = projects.length;
+
+function makeTurnSound(context: AudioContext) {
+  const { sampleRate } = context;
+  const buffer = context.createBuffer(1, Math.ceil(sampleRate * .22), sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / sampleRate;
+    const ring = .022 * Math.sin(2 * Math.PI * 1046.5 * t) * Math.exp(-32 * t);
+    const shimmer = .007 * Math.sin(2 * Math.PI * 2780 * t) * Math.exp(-75 * t);
+    samples[i] = (ring + shimmer) * (1 - Math.exp(-2400 * t));
+  }
+  return buffer;
+}
+
+function makeRevealSound(context: AudioContext) {
+  const { sampleRate } = context;
+  const buffer = context.createBuffer(1, Math.ceil(sampleRate * .5), sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (const [frequency, delay] of [[523.25, 0], [784, .085]]) {
+    const start = Math.round(delay * sampleRate);
+    for (let i = start; i < samples.length; i++) {
+      const t = (i - start) / sampleRate;
+      const envelope = (1 - Math.exp(-100 * t)) * Math.exp(-14 * t);
+      samples[i] += .025 * envelope * Math.sin(2 * Math.PI * frequency * t);
+    }
+  }
+  return buffer;
+}
 
 function wrap(turn: number) {
   return (turn % count + count) % count;
@@ -27,7 +55,13 @@ export function ProjectsSection() {
   const [expanded, setExpanded] = useState(false);
   const section = useRef<HTMLElement>(null);
   const drag = useRef({ id: -1, startX: 0, startY: 0, offset: 0 });
+  const audio = useRef<{ context: AudioContext; turn: AudioBuffer; reveal?: AudioBuffer; source?: AudioBufferSourceNode } | null>(null);
   const visible = useInView(section);
+  useEffect(() => () => {
+    void audio.current?.context.close();
+    audio.current = null;
+  }, []);
+
   if (!count) return null;
 
   const active = wrap(turn);
@@ -42,6 +76,7 @@ export function ProjectsSection() {
   function toggleDetails() {
     focusCurrent();
     setExpanded(!expanded);
+    if (!expanded) playSound("reveal");
   }
 
   function changeProject(direction: number) {
@@ -49,6 +84,27 @@ export function ProjectsSection() {
     const follow = section.current?.querySelector(".project-model:focus");
     setTurn(current => current + step);
     if (follow) requestAnimationFrame(focusCurrent);
+    playSound("turn");
+  }
+
+  function playSound(sound: "turn" | "reveal") {
+    try {
+      if (!audio.current) {
+        const context = new AudioContext();
+        audio.current = { context, turn: makeTurnSound(context) };
+      }
+      const { context, turn, source } = audio.current;
+      if (context.state !== "running") void context.resume().catch(() => {});
+      source?.stop();
+      const next = context.createBufferSource();
+      next.buffer = sound === "turn" ? turn : (audio.current.reveal ??= makeRevealSound(context));
+      next.connect(context.destination);
+      const rotating = sound === "turn" && matchMedia("(prefers-reduced-motion: no-preference)").matches;
+      next.start(context.currentTime + (rotating ? .54 : 0));
+      audio.current.source = next;
+    } catch {
+      // Project navigation also works when the browser blocks audio.
+    }
   }
 
   function finishDrag(event: PointerEvent<HTMLDivElement>) {
@@ -111,7 +167,7 @@ export function ProjectsSection() {
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
           >
-            <div className="project-light" />
+            <div key={`light-${project.id}`} className="project-light" />
             {orbitSteps(active).map(step => {
               const slot = turn + step;
               const { id, title, color, illustration } = projects[wrap(slot)];
