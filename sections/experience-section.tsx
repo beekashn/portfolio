@@ -1,58 +1,130 @@
-import { ArrowUpRight } from "lucide-react";
+"use client";
+
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { Download, Minus, Plus } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import CountUp from "@/components/CountUp";
 import { SectionReveal } from "@/components/section-reveal";
-import { education, experience, type TimelineItem } from "@/lib/site-data";
+import { education, experience } from "@/lib/site-data";
+import { JourneyParticles } from "./journey-particles";
 import "./experience-section.css";
 
-function EntryDetails({ item }: { item: TimelineItem }) {
-  if (!item.bullets.length) return null;
+const stops = [...experience, ...education].reverse();
+
+function Period({ period }: { period: string }) {
+  const dates = period.split(" - ");
   return (
-    <details className="journey-details">
-      <summary>Read more <ArrowUpRight aria-hidden="true" /></summary>
-      <ul>{item.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>
-    </details>
+    <span className="journey-year" aria-hidden="true">
+      {dates.map((date, index) => date === "Present"
+        ? <span key={date}>Present</span>
+        : <CountUp key={date} prefix={date.slice(0, -4)}
+            from={index && dates[0].length === 4 ? Number(dates[0]) : 2010}
+            to={Number(date.slice(-4))} duration={.85} />)}
+    </span>
   );
 }
 
 export function ExperienceSection() {
+  const [active, setActive] = useState(stops.length - 1);
+  const [expanded, setExpanded] = useState(false);
+  const swipe = useRef({ x: 0, y: 0 });
+  const reduced = useReducedMotion();
+  const item = stops[active];
+  if (!item) return null;
+  const category = active < education.length ? "Education" : "Experience";
+
+  function select(index: number) {
+    if (index === active) return;
+    setExpanded(false);
+    setActive(index);
+  }
+
+  function move(step: number) {
+    select((active + step + stops.length) % stops.length);
+  }
+
+  function navigate(event: KeyboardEvent<HTMLElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape") return setExpanded(false);
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".journey-stop"));
+    const index = buttons.indexOf(event.target as HTMLButtonElement);
+    const next = ((index < 0 ? active : index) + step + stops.length) % stops.length;
+    select(next);
+    buttons[next].focus({ preventScroll: true });
+  }
+
+  function startSwipe(event: PointerEvent<HTMLDivElement>) {
+    const target = event.target as Element;
+    if (!event.isPrimary || event.button !== 0 || target.closest("button")) return;
+    if (event.pointerType === "mouse" && !target.closest(".journey-particles")) return;
+    swipe.current = { x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function finishSwipe(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const dx = event.clientX - swipe.current.x;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(event.clientY - swipe.current.y)) move(-Math.sign(dx));
+  }
+
   return (
     <SectionReveal>
-      <section id="journey" className="journey-showcase scroll-mt-(--header-h) bg-secondary" aria-labelledby="journey-title">
-        <div className="mx-auto w-full max-w-(--container) px-(--gutter)">
-          <header className="journey-header" data-reveal>
-            <div><h2 id="journey-title">Experience and technical growth.</h2><p>Learning through building, collaboration, and study.</p></div>
-            <span className="journey-header__marker" aria-hidden="true">2017 — Present</span>
+      <section id="journey" aria-labelledby="journey-title" data-no-click-spark
+        onKeyDown={navigate}>
+        <div className="journey-layout mx-auto w-full max-w-(--container) px-(--gutter)" data-reveal>
+          <header>
+            <h2 id="journey-title"><span className="text-signal">05</span> / Journey</h2>
+            <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf">
+              <Download size={17} aria-hidden="true" /> Download CV
+            </a>
           </header>
 
-          <div className="journey-career" data-reveal>
-            <div className="journey-career__label"><h3>Experience</h3><span>Building in practice</span></div>
-            <div className="journey-career__entries">
-              {experience.map((item, index) => (
-                <article key={item.title} className={index === 0 ? "career-entry career-entry--featured" : "career-entry"}>
-                  <p className="career-entry__period">{item.period}</p>
-                  <h4>{item.title}</h4>
-                  <p className="career-entry__place">{item.meta}</p>
-                  <p className="career-entry__summary">{item.summary}</p>
-                  <EntryDetails item={item} />
-                </article>
+          <div className="journey-stage" onPointerDown={startSwipe} onPointerUp={finishSwipe}>
+            <JourneyParticles milestone={item.milestone} />
+            <div className="journey-story" aria-live="polite" aria-atomic="true">
+              <article key={item.milestone}>
+                <div className="journey-heading">
+                  <p className="journey-period">
+                    <span className="sr-only">{category}, {item.period}</span>
+                    <Period period={item.period} />
+                  </p>
+                  <h3 data-length={item.title.length > 40 ? "long" : item.title.length > 20 ? "medium" : "short"}>{item.title}</h3>
+                  <p className="journey-place">{item.meta.replace(" | ", " · ")}</p>
+                </div>
+                <div className="journey-copy">
+                  <p>{item.summary}</p>
+                  {item.bullets.length > 0 && (
+                    <>
+                      <button type="button" aria-expanded={expanded} aria-controls="journey-highlights"
+                        onClick={() => setExpanded(!expanded)}>
+                        {expanded ? <Minus aria-hidden="true" /> : <Plus aria-hidden="true" />}
+                        Highlights
+                      </button>
+                      <motion.div id="journey-highlights" initial={false} inert={!expanded}
+                        animate={{ height: expanded ? "auto" : 0, opacity: expanded ? 1 : 0 }}
+                        transition={{ duration: reduced ? 0 : .35, ease: [.22, 1, .36, 1] }}>
+                        <ul>{item.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}</ul>
+                      </motion.div>
+                    </>
+                  )}
+                </div>
+              </article>
+            </div>
+            <div className="journey-timeline" role="group" aria-label="Education and experience milestones">
+              <span className="journey-rail" aria-hidden="true"
+                style={{ "--position": `${100 * active / (stops.length - 1)}%` } as CSSProperties} />
+              {stops.map(({ milestone, period }, index) => (
+                <button type="button" key={milestone} className="journey-stop"
+                  aria-label={`${milestone}, ${period}`} aria-current={active === index}
+                  onClick={() => select(index)}>
+                  <span className="journey-dates">{period.replace(" - ", " – ")}</span>
+                  <span className="journey-label">{milestone}</span>
+                </button>
               ))}
             </div>
-          </div>
-
-          <div className="journey-education" data-reveal>
-            <div className="journey-education__label"><h3>Education</h3><span>Foundations for the work</span></div>
-            <ol>
-              {education.map((item) => (
-                <li key={item.title}>
-                  <article className="education-entry">
-                    <p className="education-entry__period">{item.period}</p>
-                    <h4>{item.title}</h4>
-                    <p className="education-entry__place">{item.meta}</p>
-                    <p className="education-entry__summary">{item.summary}</p>
-                    <EntryDetails item={item} />
-                  </article>
-                </li>
-              ))}
-            </ol>
           </div>
         </div>
       </section>

@@ -21,6 +21,7 @@ export type SkillGroup = {
 };
 
 export type TimelineItem = {
+  milestone: "School" | "Higher Secondary" | "Engineering" | "Internship" | "Software Engineer";
   title: string;
   meta: string;
   period: string;
@@ -96,11 +97,12 @@ export const githubUrl = "https://github.com/beekashn";
 
 export const experience: TimelineItem[] = [
   {
-    title: "Software Engineer (Backend)",
+    milestone: "Software Engineer",
+    title: "Software Engineer",
     meta: "DataInsight | Remote",
     period: "Nov 2024 - Present",
     summary:
-      "Building and improving systems that support search, authentication, admin workflows, and long-term reliability.",
+      "I build search and sign-in features, improve tools for administrators, and monitor how reliably these systems run.",
     bullets: [
       "Built modular APIs for search, authentication, and admin workflows.",
       "Improved reliability with structured middleware, centralized logging, and Prometheus metrics.",
@@ -108,11 +110,12 @@ export const experience: TimelineItem[] = [
     ],
   },
   {
+    milestone: "Internship",
     title: "Software Engineer Intern",
     meta: "DataInsight | Remote",
     period: "Aug 2024 - Nov 2024",
     summary:
-      "Supported feature delivery, live issue debugging, and third-party integrations across user-facing systems.",
+      "I helped ship new features, connect third-party services, and track down bugs that users encountered in production.",
     bullets: [
       "Contributed to feature delivery and operational fixes.",
       "Worked on third-party integrations and debugging across live environments.",
@@ -122,24 +125,27 @@ export const experience: TimelineItem[] = [
 
 export const education: TimelineItem[] = [
   {
+    milestone: "Engineering",
     title: "Bachelor in Electronics, Communication and Information Engineering",
     meta: "WRC, Tribhuvan University",
     period: "2019 - 2024",
-    summary: "Graduated with 78.53%, building a strong technical foundation while moving steadily into software engineering.",
+    summary: "During my degree, I became interested in how software works across multiple computers. I graduated with 78.53% and pursued software engineering.",
     bullets: ["Built engineering fundamentals while deepening practical interest in distributed systems and applied software work."],
   },
   {
+    milestone: "Higher Secondary",
     title: "Higher Secondary (Science)",
     meta: "Shree Amarsingh Secondary School",
     period: "2017 - 2019",
-    summary: "Completed higher secondary education with a CGPA of 3.46.",
+    summary: "I chose science for grades 11 and 12, building on my interest in maths as I prepared to study engineering. I finished with a CGPA of 3.46.",
     bullets: [],
   },
   {
-    title: "Secondary",
+    milestone: "School",
+    title: "Secondary School",
     meta: "Bal Mandir Secondary School",
     period: "2017",
-    summary: "Completed secondary education with a GPA of 3.85.",
+    summary: "I enjoyed maths, especially working through tricky problems step by step. I finished secondary school with a GPA of 3.85.",
     bullets: [],
   },
 ];
