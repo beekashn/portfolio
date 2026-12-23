@@ -2,7 +2,6 @@ import { ScrollProgress } from "@/components/scroll-progress";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import { BackToTopButton } from "@/components/back-to-top-button";
 import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
 import { AboutSection } from "@/sections/about-section";
 import { ContactSection } from "@/sections/contact-section";
 import { ExperienceSection } from "@/sections/experience-section";
@@ -30,10 +29,9 @@ export default function Home() {
         <SkillsSection />
         <ProjectsSection />
         <ExperienceSection />
-        <ContactSection />
       </main>
 
-      <SiteFooter />
+      <ContactSection />
     </>
   );
 }

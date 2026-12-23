@@ -1,4 +1,3 @@
-import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
@@ -7,7 +6,6 @@ import {
   Server,
 } from "lucide-react";
 import { hasProjects } from "./projects";
-import { brandIcons } from "@/components/brand-icons";
 
 export type NavItem = {
   id: string;
@@ -27,13 +25,6 @@ export type TimelineItem = {
   period: string;
   summary: string;
   bullets: string[];
-};
-
-export type ContactLink = {
-  label: string;
-  value: string;
-  href: string;
-  icon: ComponentType<{ className?: string }>;
 };
 
 export const navItems: NavItem[] = [
@@ -150,23 +141,5 @@ export const education: TimelineItem[] = [
   },
 ];
 
-export const contactLinks: ContactLink[] = [
-  {
-    label: "Email",
-    value: "7beekash7@gmail.com",
-    href: "mailto:7beekash7@gmail.com",
-    icon: brandIcons.gmail,
-  },
-  {
-    label: "LinkedIn",
-    value: "linkedin.com/in/bikash-basaula-283854210",
-    href: "https://linkedin.com/in/bikash-basaula-283854210",
-    icon: brandIcons.linkedin,
-  },
-  {
-    label: "GitHub",
-    value: "github.com/beekashn",
-    href: githubUrl,
-    icon: brandIcons.github,
-  },
-];
+export const contactEmail = "7beekash7@gmail.com";
+export const linkedinUrl = "https://linkedin.com/in/bikash-basaula-283854210";
