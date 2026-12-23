@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Keyboard, Languages, MessagesSquare, MountainSnow } from "lucide-react";
 import Image from "next/image";
+import { notifyPing, pingPreference } from "@/lib/ping";
+import { sectionNumber } from "@/lib/site-data";
 import "./skills-section.css";
 
 const letters = "QWERTYUIOPASDFGHJKLZXCVBN";
@@ -118,7 +120,7 @@ export function SkillsSection() {
   }, []);
 
   const tick = useCallback((count = 1) => {
-    if (!count) return;
+    if (!count || pingPreference("muted")) return;
     try {
       if (!audio.current) {
         const context = new AudioContext();
@@ -138,13 +140,15 @@ export function SkillsSection() {
     }
   }, []);
 
-  const moveCategory = useCallback((step: number, tool = selected) => {
+  const moveCategory = useCallback((step: number, tool = selected, notify = true) => {
+    if (step && notify) notifyPing("skills");
     const index = wrap(category + step, categories.length);
     setCategoryTurn(turn => turn + step);
     setToolTurn(Math.max(0, categories[index].indices.indexOf(tool)));
   }, [category, selected]);
 
   function moveTool(steps: number) {
+    if (steps) notifyPing("skills");
     setToolTurn(turn => turn + steps);
   }
 
@@ -193,7 +197,7 @@ export function SkillsSection() {
 
   useEffect(() => {
     const media = matchMedia(compactLayout);
-    const resetCategory = () => moveCategory(-category);
+    const resetCategory = () => moveCategory(-category, undefined, false);
     media.addEventListener("change", resetCategory);
     const root = workspace.current!;
     const radios = Array.from(root.querySelectorAll<HTMLInputElement>(".skills-keys input"));
@@ -254,7 +258,7 @@ export function SkillsSection() {
     <section id="skills" data-no-click-spark className="bg-secondary" aria-labelledby="skills-title">
       <div className="skills-layout mx-auto w-full max-w-(--container) px-(--gutter)" ref={workspace}>
         <header>
-          <p className="skills-eyebrow"><span className="text-signal">03</span> / Skills</p>
+          <p className="skills-eyebrow"><span className="text-signal">{sectionNumber("skills")}</span> / Skills</p>
           <h2 id="skills-title">My tech stack.</h2>
           <p className="skills-hint">
             <Keyboard size={18} aria-hidden="true" />

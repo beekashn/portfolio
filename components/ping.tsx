@@ -1,0 +1,633 @@
+"use client";
+
+import { ArrowRight, Bot, EyeOff, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { useTheme } from "next-themes";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { BackToTopButton } from "@/components/back-to-top-button";
+import { ContactGreeting, useContactGuide } from "@/components/contact-guide";
+import { PingLine } from "@/components/ping-line";
+import { followSection, onLeft } from "@/components/ping-placement";
+import { followScroll, traceLoop } from "@/components/ping-motion";
+import { gsap, REDUCED_MOTION } from "@/lib/gsap";
+import { pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
+import { navItems, sectionNumber } from "@/lib/site-data";
+import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
+import "./ping.css";
+
+const tips: Record<string, React.ReactNode> = {
+  home: <PingLine>Namaste! I’m Ping. Want a tour?</PingLine>,
+  about: <PingLine>Bikash builds reliable APIs.</PingLine>,
+  skills: <PingLine>Pick a tool to see it in use.</PingLine>,
+  projects: <PingLine>Tap the center project for details.</PingLine>,
+  journey: <PingLine>Pick a milestone on the timeline.</PingLine>,
+  contact: <ContactGreeting />,
+};
+
+// 9 × 20 atlas. The first five rows track the pointer, the next five blink.
+function poses(firstRow: number, length: number) {
+  return Array.from({ length }, (_, i) => ({
+    backgroundPosition: `${(i % 9) * 100 / 8}% ${(firstRow + Math.floor(i / 9)) * 100 / 19}%`,
+    easing: "step-end",
+  }));
+}
+
+const wave = poses(10, 36);
+const mirroredWave = wave.map(frame => ({ ...frame, scale: "-1 1" }));
+const glide = poses(14, 18);
+const boost = poses(16, 36);
+
+const reactionStarts = { surprised: 0, puzzled: 8, stretch: 16, glow: 24, squint: 28 };
+
+function reaction(name: keyof typeof reactionStarts) {
+  const start = reactionStarts[name];
+  const count = start >= 24 ? 4 : 8;
+  return Array.from({ length: count }, (_, i) => ({
+    backgroundImage: 'url("/ping-reactions.webp")',
+    backgroundSize: "800% 400%",
+    backgroundPosition: `${((start + i) % 8) * 100 / 7}% ${Math.floor(start / 8) * 100 / 3}%`,
+    easing: "step-end",
+  }));
+}
+
+const glance = poses(2, 9);
+
+function play(ping: HTMLDivElement, frames: Keyframe[], duration: number, iterations = 1) {
+  if (document.hidden || window.matchMedia(REDUCED_MOTION).matches) return;
+  const bot = ping.querySelector<HTMLElement>(".ping-bot")!;
+  const mirror = frames === wave && center(bot).left < window.innerWidth / 2;
+  bot.getAnimations().find(animation => animation.id === "ping-pose")?.cancel();
+  return bot.animate(mirror ? mirroredWave : frames, { duration, iterations, direction: "alternate", id: "ping-pose" });
+}
+
+if (process.env.NODE_ENV === "development") {
+  console.assert(navItems.every(({ id }) => tips[id]), "Each stop needs a tip.");
+  console.assert(boost.at(-1)?.backgroundPosition === "100% 100%", "Ping's flight ends on the last pose.");
+}
+
+function center(element: Element) {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { left: left + width / 2, top: top + height / 2 };
+}
+
+function dance(ping: HTMLDivElement) {
+  if (!play(ping, wave, 1320)) return;
+  ping.querySelector(".ping-guide")!.animate([
+    { transform: "none" },
+    { transform: "translate(-6%, -14%) rotate(-12deg)" },
+    { transform: "translateY(3%) scale(1.04, .96)" },
+    { transform: "translate(6%, -14%) rotate(12deg)" },
+    { transform: "none" },
+  ], { duration: 660, iterations: 2, easing: "ease-in-out", id: "ping-dance" });
+}
+
+function enterFromRight(ping: HTMLDivElement, greet: () => void) {
+  const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
+  const bot = guide.querySelector<HTMLElement>(".ping-bot")!;
+  const strip = new Image();
+  strip.src = "/ping-entry.webp";
+  let cancelled = false;
+  let travel: Animation | undefined;
+  let steps: Animation | undefined;
+  let hello: Animation | undefined;
+
+  function stop() {
+    if (cancelled) return;
+    cancelled = true;
+    travel?.cancel();
+    steps?.cancel();
+    hello?.cancel();
+    bot.style.removeProperty("background");
+    guide.removeEventListener("pointerdown", stop);
+  }
+
+  function arrive() {
+    if (cancelled) return;
+    stop();
+    ping.dataset.ready = "";
+    greet();
+  }
+
+  strip.decode().then(() => {
+    if (cancelled) return;
+    ping.dataset.ready = "";
+    const edge = `translateX(${document.documentElement.clientWidth - center(guide).left}px)`;
+    const timing = { duration: 2250, fill: "forwards" } as const;
+    const walkStart = .6;
+    // Hold frame 9 with both hands on the edge, then take three steps home.
+    const peek = 9 * 100 / 29;
+    bot.style.background = `url("${strip.src}") 0 0 / 3000% 100% no-repeat`;
+    steps = bot.animate([
+      { backgroundPosition: "0% 0%", easing: "steps(9)" },
+      { backgroundPosition: `${peek}% 0%`, offset: .2 },
+      { backgroundPosition: `${peek}% 0%`, offset: walkStart, easing: "steps(20)" },
+      { backgroundPosition: "100% 0%" },
+    ], timing);
+    hello = guide.querySelector(".ping-hello")!.animate([
+      { opacity: 0, offset: .16 },
+      { opacity: 1, offset: .22 },
+      { opacity: 1, offset: .53 },
+      { opacity: 0, offset: walkStart },
+    ], timing);
+    travel = guide.animate([
+      { transform: edge },
+      { transform: edge, offset: walkStart, easing: "ease-in-out" },
+      { transform: "translateX(0)" },
+    ], timing);
+    travel.onfinish = arrive;
+    guide.addEventListener("pointerdown", stop);
+  }, arrive);
+  return stop;
+}
+
+function greetLanding(ping: HTMLDivElement, message: HTMLDivElement) {
+  play(ping, wave, 1650);
+  message.dataset.landed = "";
+  message.showPopover();
+}
+
+const pickupSeconds = .43;
+
+function makeJetSound(context: AudioContext) {
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.round(rate * 1.36), rate);
+  const samples = buffer.getChannelData(0);
+  const smoothing = 1 - Math.exp(-2 * Math.PI * 750 / rate);
+  let air = 0, breeze = 0, phase = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const progress = i / (samples.length - 1);
+    const swell = Math.sin(Math.PI * progress) ** 2;
+    // Two passes soften the hiss while the low tone rises gently.
+    air += smoothing * (Math.random() * 2 - 1 - air);
+    breeze += smoothing * (air - breeze);
+    phase += 2 * Math.PI * (330 + 85 * progress) / rate;
+    samples[i] = swell * (.065 * breeze + .006 * Math.sin(phase));
+  }
+  if (process.env.NODE_ENV === "development") {
+    console.assert(samples.some(s => s !== 0) && samples.every(s => Math.abs(s) < .08), "Keep the jetpack sound quiet.");
+  }
+  return buffer;
+}
+
+export function Ping({ section }: { section: string }) {
+  const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
+
+  if (hidden === null) return <div className="ping" />;
+  if (hidden) return (
+    <div className="ping" data-no-click-spark>
+      <button type="button" title="Show Ping" aria-label="Show Ping" onClick={() => savePingPreference("hidden", false)}>
+        <Bot size={19} aria-hidden="true" />
+      </button>
+      <BackToTopButton onLaunch={() => scrollToTop()} />
+    </div>
+  );
+  return <PingGuide section={section} />;
+}
+
+function PingGuide({ section }: { section: string }) {
+  const [contactPrompt] = useContactGuide();
+  const { resolvedTheme } = useTheme();
+  const previousTheme = useRef(resolvedTheme);
+  const muted = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("muted"));
+  const [reply, setReply] = useState("");
+  const [touring, setTouring] = useState(false);
+  const contact = section === "contact";
+  const root = useRef<HTMLDivElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const hold = useRef<number | undefined>(undefined);
+  const dragging = useRef<Animation | undefined>(undefined);
+  const lastTap = useRef(-Infinity);
+  const taps = useRef(0);
+  const refreshTip = useRef<(line?: string) => void>(() => {});
+  const drag = useRef({ id: -1, x: 0, y: 0, left: 0, top: 0, moved: false, trace: traceLoop(0, 0) });
+  const [position, setPosition] = useState<{ section: string; x: number; y: number } | null>(null);
+  const flight = useRef<gsap.core.Timeline | null>(null);
+  const audio = useRef<{ context: AudioContext; jet: AudioBuffer } | null>(null);
+  const pendingLanding = useRef(false);
+  const next = navItems[navItems.findIndex(item => item.id === section) + 1];
+  const progress = touring && section !== "home"
+    ? `${sectionNumber(section)} / ${String(navItems.length).padStart(2, "0")}`
+    : null;
+
+  // A drop only overrides the route for this visit to the section.
+  if (position && position.section !== section) setPosition(null);
+
+  function openControls() {
+    const panel = menu.current!;
+    window.clearTimeout(hold.current);
+    if (panel.matches(":popover-open") || root.current?.querySelector("[data-dragging]")) return;
+    tip.current?.hidePopover();
+    const guide = root.current!.querySelector(".ping-guide")!.getBoundingClientRect();
+    panel.showPopover();
+    const x = guide.left < window.innerWidth / 2 ? guide.right + 8 : guide.left - panel.offsetWidth - 8;
+    const beside = x >= 8 && x + panel.offsetWidth <= window.innerWidth - 8;
+    const y = beside ? guide.top : guide.top > window.innerHeight / 2 ? guide.top - panel.offsetHeight - 8 : guide.bottom + 8;
+    panel.style.left = `${Math.max(8, Math.min(x, window.innerWidth - panel.offsetWidth - 8))}px`;
+    panel.style.top = `${Math.max(8, Math.min(y, window.innerHeight - panel.offsetHeight - 8))}px`;
+    panel.querySelector<HTMLButtonElement>(":scope > button")?.focus({ preventScroll: true });
+  }
+
+  function advanceTour() {
+    setTouring(!!next);
+    if (next) scrollToSection(next.id);
+    else launch();
+  }
+
+  function restartTour() {
+    menu.current?.hidePopover();
+    setTouring(true);
+    setReply("");
+    setPosition(null);
+    scrollToTop();
+    if (section === "home") refreshTip.current();
+  }
+
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0 || flight.current) return;
+    event.currentTarget.getAnimations().find(animation => animation.id === "ping-dance")?.cancel();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      ...center(event.currentTarget), moved: false, trace: traceLoop(event.clientX, event.clientY),
+    };
+    hold.current = window.setTimeout(openControls, 550);
+  }
+
+  function movePing(event: ReactPointerEvent<HTMLButtonElement>) {
+    const start = drag.current;
+    if (start.id !== event.pointerId || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (!start.moved) {
+      if (Math.hypot(dx, dy) < 6) return;
+      window.clearTimeout(hold.current);
+      if (menu.current?.matches(":popover-open")) return;
+      start.moved = true;
+      lastTap.current = -Infinity;
+      tip.current?.hidePopover();
+      dragging.current = play(root.current!, reaction("surprised"), 320, Infinity);
+      event.currentTarget.dataset.dragging = "";
+      root.current!.removeAttribute("data-docked");
+    }
+    const spin = start.trace(event.clientX, event.clientY);
+    if (spin && !window.matchMedia(REDUCED_MOTION).matches) {
+      event.currentTarget.animate({ rotate: ["0deg", `${spin}turn`] }, { duration: 620, easing: "ease-in-out" });
+    }
+    setPosition({
+      section,
+      x: (start.left + dx) * 100 / document.documentElement.clientWidth,
+      y: (start.top + dy) * 100 / window.innerHeight,
+    });
+  }
+
+  function drop(guide: HTMLButtonElement) {
+    window.clearTimeout(hold.current);
+    guide.removeAttribute("data-dragging");
+    dragging.current?.cancel();
+    if (drag.current.moved && !window.matchMedia(REDUCED_MOTION).matches) {
+      guide.animate({ translate: ["0 0", "0 4px", "0 -6px", "0 1px", "0 0"] }, { duration: 390, easing: "ease-out" });
+    }
+  }
+
+  function playJet(delay: number, signal?: AbortSignal) {
+    if (pingPreference("muted")) return;
+    try {
+      if (!audio.current) {
+        const context = new AudioContext();
+        audio.current = { context, jet: makeJetSound(context) };
+      }
+      const { context, jet } = audio.current;
+      // Schedule on the click so a suspended context can resume before ignition.
+      if (context.state !== "running") void context.resume().catch(() => {});
+      const source = context.createBufferSource();
+      source.buffer = jet;
+      const volume = context.createGain();
+      source.connect(volume).connect(context.destination);
+      source.start(context.currentTime + delay);
+      signal?.addEventListener("abort", () => {
+        volume.gain.setTargetAtTime(0, context.currentTime, .008);
+        source.stop(context.currentTime + .04);
+      }, { once: true });
+    } catch {
+      // Back-to-top still works if the browser blocks audio.
+    }
+  }
+
+  function launch() {
+    if (flight.current) return;
+    const ping = root.current!;
+    const pack = ping.querySelector<HTMLButtonElement>(".ping-pack")!;
+    if (pack.disabled) return scrollToTop();
+    if (window.matchMedia(REDUCED_MOTION).matches) {
+      playJet(0);
+      return scrollToTop();
+    }
+
+    // Keep the guide's hit area at its natural destination while the sprite flies.
+    const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
+    const bot = guide.querySelector<HTMLElement>(".ping-bot")!;
+    const start = center(guide);
+    const pickup = center(pack);
+    const size = bot.offsetWidth;
+    const spriteRatio = size / guide.offsetWidth;
+    const compact = window.matchMedia("(max-width: 60rem)").matches;
+    tip.current?.hidePopover();
+    guide.inert = true;
+    ping.dataset.flight = "pickup";
+    const events = new AbortController();
+    playJet(pickupSeconds, events.signal);
+    play(ping, glide, pickupSeconds * 1000);
+    const engine = bot.animate(boost, { duration: 1370, delay: pickupSeconds * 1000 });
+    function finish() {
+      events.abort();
+      engine.cancel();
+      gsap.set(bot, { clearProps: "left,top,scale,rotation" });
+      delete ping.dataset.flight;
+      guide.inert = false;
+      flight.current = null;
+    }
+    // Start the pickup on the click, even after a long gap between frames.
+    gsap.ticker.tick();
+    flight.current = gsap.timeline({
+      onInterrupt: finish,
+      onComplete() {
+        finish();
+        // A slow frame can finish the flight before React mounts the home tip.
+        pendingLanding.current = ping.dataset.stop !== "home";
+        if (!pendingLanding.current) greetLanding(ping, tip.current!);
+      },
+    })
+      .set(bot, { ...start, scale: size / bot.offsetWidth })
+      .to(bot, { ...pickup, scale: .65, rotation: -14, duration: pickupSeconds, ease: "power2.inOut" })
+      .call(() => { ping.dataset.flight = "boost"; })
+      .to(bot, { rotation: 0, scale: .75, duration: .13 })
+      .call(() => scrollToTop(.94))
+      .to(bot, {
+        left: window.innerWidth * .79, top: Math.max(120, window.innerHeight * (compact ? .55 : .32)),
+        rotation: -9, scale: 1.25, duration: .99, ease: "power2.inOut",
+      })
+      .to(bot, {
+        left: () => center(guide).left, top: () => center(guide).top,
+        rotation: 0, scale: () => guide.offsetWidth * spriteRatio / bot.offsetWidth, duration: .48, ease: "power2.inOut",
+      });
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      window.addEventListener(event, () => flight.current?.kill(), { signal: events.signal, passive: true });
+    }
+  }
+
+  useEffect(() => {
+    const previous = previousTheme.current;
+    previousTheme.current = resolvedTheme;
+    if (!previous || !resolvedTheme || previous === resolvedTheme) return;
+    const timer = window.setTimeout(() => {
+      if (!flight.current && !root.current?.querySelector("[data-dragging]")) {
+        play(root.current!, reaction(resolvedTheme === "dark" ? "glow" : "squint"), 420, 2);
+      }
+    }, "startViewTransition" in document ? 600 : 0);
+    return () => window.clearTimeout(timer);
+  }, [resolvedTheme]);
+
+  useEffect(() => {
+    const ping = root.current!;
+    const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
+    const reduced = window.matchMedia(REDUCED_MOTION);
+    const stopScroll = followScroll(ping, reduced);
+    let rest: number | undefined;
+    let restingPose: Animation | undefined;
+    let lastActivity = -Infinity;
+    function restAfter(stage: number) {
+      rest = window.setTimeout(() => {
+        if (document.hidden || reduced.matches || flight.current || guide.hasAttribute("data-dragging") ||
+          ping.querySelector(":popover-open")) return;
+        if (stage === 2) {
+          ping.dataset.asleep = "";
+          return;
+        }
+        restingPose = play(ping, stage === 0 ? glance : reaction("stretch"), 760, 2);
+        restAfter(stage + 1);
+      }, [12_000, 15_000, 18_000][stage]);
+    }
+    function wake() {
+      const now = performance.now();
+      if (now - lastActivity < 500) return;
+      lastActivity = now;
+      window.clearTimeout(rest);
+      restingPose?.cancel();
+      restingPose = undefined;
+      delete ping.dataset.asleep;
+      if (!reduced.matches && !document.hidden) restAfter(0);
+    }
+    let paused: Animation[] = [];
+    function visibility() {
+      lastActivity = -Infinity;
+      wake();
+      if (document.hidden) {
+        paused = ping.getAnimations({ subtree: true }).filter(animation => animation.playState === "running");
+        for (const animation of paused) animation.pause();
+        flight.current?.pause();
+      } else {
+        for (const animation of paused) if (animation.playState === "paused") animation.play();
+        paused = [];
+        flight.current?.resume();
+      }
+    }
+    document.addEventListener("visibilitychange", visibility);
+    const activity = ["pointermove", "pointerdown", "pointerup", "keydown", "scroll", "focus"];
+    for (const event of activity) window.addEventListener(event, wake, { passive: true });
+    reduced.addEventListener("change", wake);
+    wake();
+    let idle: number | undefined;
+    function faceTip() {
+      window.clearTimeout(idle);
+      ping.style.removeProperty("--col");
+      ping.style.removeProperty("--row");
+    }
+    function look(event: PointerEvent) {
+      if (event.pointerType !== "mouse" || reduced.matches || flight.current || guide.hasPointerCapture(event.pointerId)) return;
+      const { left, top } = center(guide);
+      const dx = (event.clientX - left) / window.innerWidth;
+      const dy = (event.clientY - top) / window.innerHeight;
+      ping.style.setProperty("--col", String(Math.round(4 + 4 * Math.tanh(dx * 2))));
+      ping.style.setProperty("--row", String(Math.round(2 + 2 * Math.tanh(dy * 3))));
+      window.clearTimeout(idle);
+      idle = window.setTimeout(faceTip, 800);
+    }
+    ping.addEventListener("beforetoggle", faceTip, true);
+    document.documentElement.addEventListener("pointerleave", faceTip);
+    window.addEventListener("pointermove", look);
+    return () => {
+      stopScroll();
+      document.removeEventListener("visibilitychange", visibility);
+      for (const event of activity) window.removeEventListener(event, wake);
+      reduced.removeEventListener("change", wake);
+      window.clearTimeout(rest);
+      window.clearTimeout(hold.current);
+      restingPose?.cancel();
+      window.clearTimeout(idle);
+      ping.removeEventListener("beforetoggle", faceTip, true);
+      document.documentElement.removeEventListener("pointerleave", faceTip);
+      flight.current?.kill();
+      void audio.current?.context.close();
+      audio.current = null;
+      window.removeEventListener("pointermove", look);
+    };
+  }, []);
+
+  useEffect(() => {
+    const ping = root.current!;
+    const message = tip.current!;
+    const panel = menu.current!;
+    if (process.env.NODE_ENV === "development") {
+      console.assert(!ping.hasAttribute("data-placed"), "Ping should start each section at its default position.");
+    }
+    // Each visit gets one introduction. Moving into the header keeps the same tip.
+    const reduced = window.matchMedia(REDUCED_MOTION).matches;
+    let fade: Animation | undefined;
+    let timer: number | undefined;
+    let cancelEntry: (() => void) | undefined;
+    function showTip(line = "") {
+      if (flight.current || panel.matches(":popover-open") ||
+        document.querySelector('dialog[open], [data-menu-open="true"]')) return;
+      if (message.hasAttribute("data-landed")) message.hidePopover();
+      setReply(line);
+      if (message.matches(":popover-open")) {
+        if (fade) fade.currentTime = 0;
+      } else message.showPopover();
+    }
+    refreshTip.current = showTip;
+    function reactToSelection() {
+      showTip(section === "skills" ? "Quite a toolbox, right?" : "Deploying my next adventure…");
+    }
+    function download(event: MouseEvent) {
+      if (!(event.target instanceof Element) || !event.target.closest('a[download][href$=".pdf"]')) return;
+      showTip("Taking a copy of Bikash’s CV?");
+    }
+    function scheduleDismiss(event: ToggleEvent) {
+      window.clearTimeout(timer);
+      cancelEntry?.();
+      fade?.cancel();
+      if (event.newState !== "open") {
+        setReply("");
+        return;
+      }
+      ping.dataset.ready = "";
+      const landed = message.hasAttribute("data-landed");
+      fade = message.animate({ opacity: [1, 0] }, {
+        delay: landed ? 2_000 : 5_000,
+        duration: reduced ? 0 : landed ? 200 : 600,
+        easing: "ease-in-out",
+        fill: "forwards",
+      });
+      fade.onfinish = () => message.hidePopover();
+    }
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.isComposing && message.matches(":popover-open")) {
+        message.hidePopover();
+      }
+    }
+    // Opening a tip by hand counts as this section's introduction.
+    message.addEventListener("beforetoggle", scheduleDismiss);
+    window.addEventListener(`ping:${section}`, reactToSelection, { once: true });
+    document.addEventListener("click", download);
+    window.addEventListener("keydown", dismiss);
+    const stopFollowing = followSection(ping, section);
+    if (!ping.hasAttribute("data-ready") && section === "home" && !window.scrollY && !reduced) {
+      cancelEntry = enterFromRight(ping, showTip);
+    } else if (pendingLanding.current && section === "home") {
+      pendingLanding.current = false;
+      greetLanding(ping, message);
+    } else {
+      ping.dataset.ready = "";
+      timer = window.setTimeout(showTip, reduced ? 0 : 450);
+      if (!flight.current) play(ping, glide, 720);
+    }
+    return () => {
+      window.clearTimeout(hold.current);
+      window.removeEventListener(`ping:${section}`, reactToSelection);
+      document.removeEventListener("click", download);
+      if (panel.matches(":popover-open")) panel.hidePopover();
+      setReply("");
+      window.clearTimeout(timer);
+      cancelEntry?.();
+      fade?.cancel();
+      message.removeEventListener("beforetoggle", scheduleDismiss);
+      window.removeEventListener("keydown", dismiss);
+      stopFollowing();
+    };
+  }, [section]);
+
+  useEffect(() => {
+    if (contact && contactPrompt) refreshTip.current();
+  }, [contact, contactPrompt]);
+
+  return (
+    <div ref={root} className="ping" data-stop={section} data-no-click-spark
+      data-placed={position ? (position.y < 50 ? "top" : "bottom") : undefined}
+      style={position ? { "--pin-x": `${position.x}%`, "--pin-y": `${position.y}dvh` } as CSSProperties : undefined}
+      data-left={position ? position.x < 50 : onLeft(section)}>
+      <button type="button" className="ping-guide" aria-label="Ping, portfolio guide. Press Down Arrow for options." popoverTarget="ping-tip"
+        title="Tap for a tip. Hold or right-click for options." aria-keyshortcuts="ArrowDown Shift+F10"
+        onContextMenu={event => { event.preventDefault(); openControls(); }}
+        onKeyDown={event => {
+          if (event.key === "ArrowDown" || (event.shiftKey && event.key === "F10")) {
+            event.preventDefault();
+            openControls();
+          }
+        }}
+        onPointerDown={startDrag} onPointerMove={movePing}
+        onPointerUp={() => window.clearTimeout(hold.current)}
+        onPointerCancel={() => window.clearTimeout(hold.current)}
+        onLostPointerCapture={event => drop(event.currentTarget)}
+        onClick={event => {
+          if ((drag.current.moved && event.detail) || menu.current?.matches(":popover-open")) return event.preventDefault();
+          taps.current = event.timeStamp - lastTap.current < 420 ? taps.current + 1 : 1;
+          lastTap.current = event.timeStamp;
+          if (taps.current > 1) {
+            event.preventDefault();
+            if (taps.current === 2) dance(root.current!);
+            else {
+              play(root.current!, reaction("puzzled"), 450, 2);
+              if (taps.current === 3) refreshTip.current("404: Coffee not found.");
+            }
+            return;
+          }
+          if (tip.current?.hasAttribute("data-landed")) tip.current.hidePopover();
+          play(root.current!, wave, 1750);
+        }}>
+        <span className="ping-hello" aria-hidden="true">Hello!</span>
+        <span className="ping-bot" aria-hidden="true">
+          <span className="ping-jets"><PingLine>Going up!</PingLine></span>
+        </span>
+      </button>
+      <div ref={tip} id="ping-tip" key={section} popover="manual" data-reply={reply ? "" : undefined} data-tour={touring ? "" : undefined}
+        onBeforeToggle={event => {
+          if (event.newState === "closed") delete event.currentTarget.dataset.landed;
+        }}>
+        <p aria-live="polite">{progress && <span className="ping-progress">{progress}</span>}
+          {reply ? <PingLine>{reply}</PingLine>
+          : contact && contactPrompt ? <PingLine>{contactPrompt}</PingLine>
+          : tips[section]}</p>
+        <p className="ping-landing"><PingLine>Back at the top!</PingLine></p>
+        <button type="button" className="ping-next" popoverTarget="ping-tip" popoverTargetAction="hide"
+          onClick={advanceTour}>
+          {section === "home" ? "Start tour" : next?.label ?? "Home"}
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Close guide tip" popoverTarget="ping-tip" popoverTargetAction="hide" onClick={() => setTouring(false)}>
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div ref={menu} id="ping-options" popover="auto" role="group" aria-label="Ping options"
+        onKeyDown={event => {
+          if (event.key === "Escape") root.current?.querySelector<HTMLButtonElement>(".ping-guide")?.focus({ preventScroll: true });
+        }}>
+        <button type="button" onClick={() => savePingPreference("muted", !muted)}>
+          {muted ? <Volume2 /> : <VolumeX />} {muted ? "Unmute sounds" : "Mute sounds"}
+        </button>
+        <button type="button" onClick={restartTour}><RotateCcw /> Restart tour</button>
+        <button type="button" onClick={() => savePingPreference("hidden", true)}><EyeOff /> Hide Ping</button>
+      </div>
+      <BackToTopButton onLaunch={launch} />
+    </div>
+  );
+}

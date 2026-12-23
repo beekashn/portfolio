@@ -35,6 +35,10 @@ export const navItems: NavItem[] = [
   { id: "contact", label: "Contact" },
 ];
 
+export function sectionNumber(id: string) {
+  return String(navItems.findIndex(item => item.id === id) + 1).padStart(2, "0");
+}
+
 export const stats = [
   { label: "Products shipped", value: 10 },
   { label: "Years building", value: 2 },

@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Download, Minus, Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import CountUp from "@/components/CountUp";
 import { SectionReveal } from "@/components/section-reveal";
-import { education, experience } from "@/lib/site-data";
+import { education, experience, sectionNumber } from "@/lib/site-data";
+import { pingPreference } from "@/lib/ping";
 import { JourneyParticles } from "./journey-particles";
 import "./experience-section.css";
 
@@ -28,6 +29,12 @@ export function ExperienceSection() {
   const [active, setActive] = useState(stops.length - 1);
   const [expanded, setExpanded] = useState(false);
   const swipe = useRef({ x: 0, y: 0 });
+  const audio = useRef<AudioContext | null>(null);
+  useEffect(() => () => {
+    void audio.current?.close();
+    audio.current = null;
+  }, []);
+
   const reduced = useReducedMotion();
   const item = stops[active];
   if (!item) return null;
@@ -37,6 +44,25 @@ export function ExperienceSection() {
     if (index === active) return;
     setExpanded(false);
     setActive(index);
+
+    if (pingPreference("muted")) return;
+    try {
+      const context = audio.current ??= new AudioContext();
+      if (context.state !== "running") void context.resume().catch(() => {});
+      const note = context.createOscillator();
+      const volume = context.createGain();
+      const now = context.currentTime;
+      // Each milestone moves up one whole tone along the timeline.
+      note.frequency.value = 392 * 2 ** (index / 6);
+      volume.gain.setValueAtTime(0, now);
+      volume.gain.linearRampToValueAtTime(.035, now + .012);
+      volume.gain.exponentialRampToValueAtTime(.0001, now + .32);
+      note.connect(volume).connect(context.destination);
+      note.start(now);
+      note.stop(now + .33);
+    } catch {
+      // Milestones still work when the browser blocks audio.
+    }
   }
 
   function move(step: number) {
@@ -76,7 +102,7 @@ export function ExperienceSection() {
         onKeyDown={navigate}>
         <div className="journey-layout mx-auto w-full max-w-(--container) px-(--gutter)" data-reveal>
           <header>
-            <h2 id="journey-title"><span className="text-signal">05</span> / Journey</h2>
+            <h2 id="journey-title"><span className="text-signal">{sectionNumber("journey")}</span> / Journey</h2>
             <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf">
               <Download size={17} aria-hidden="true" /> Download CV
             </a>

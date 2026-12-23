@@ -23,12 +23,12 @@ export function scrollToSection(id: string) {
   window.scrollTo({ top: target, behavior: reduce ? "auto" : "smooth" });
 }
 
-export function scrollToTop() {
+export function scrollToTop(duration?: number) {
   clearHash();
 
   const lenis = getLenis();
   if (lenis) {
-    lenis.scrollTo(0);
+    lenis.scrollTo(0, duration ? { duration, easing: t => t * t * (3 - 2 * t) } : undefined);
     return;
   }
 

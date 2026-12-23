@@ -6,7 +6,8 @@ import { inView } from "motion";
 import { motion, MotionConfig } from "motion/react";
 import { brandIcons } from "@/components/brand-icons";
 import { projects } from "@/lib/projects";
-import { githubUrl } from "@/lib/site-data";
+import { notifyPing, pingPreference } from "@/lib/ping";
+import { githubUrl, sectionNumber } from "@/lib/site-data";
 import { ProjectIllustration } from "./project-illustration";
 import "./projects-section.css";
 
@@ -48,7 +49,9 @@ function wrap(turn: number) {
 function orbitSteps(active: number) {
   if (count === 1) return [0];
   if (count === 2) return active === 0 ? [0, 1] : [-1, 0];
-  return count === 3 ? [-1, 0, 1] : [-2, -1, 0, 1, 2];
+  // Keep all three buttons in DOM order so moving a node can't interrupt its orbit.
+  if (count === 3) return [-1, 0, 1].map(slot => wrap(slot - active + 1) - 1);
+  return [-2, -1, 0, 1, 2];
 }
 
 export function ProjectsSection() {
@@ -93,11 +96,13 @@ export function ProjectsSection() {
     const step = count === 2 ? 1 - 2 * active : direction;
     const follow = section.current?.querySelector(".project-model:focus");
     setTurn(current => current + step);
+    notifyPing("projects");
     if (follow) requestAnimationFrame(focusCurrent);
     playSound("turn");
   }
 
   function playSound(sound: "turn" | "reveal") {
+    if (pingPreference("muted")) return;
     try {
       if (!audio.current) {
         const context = new AudioContext();
@@ -142,7 +147,7 @@ export function ProjectsSection() {
       <MotionConfig reducedMotion="user" transition={{ duration: .65, ease: [.22, 1, .36, 1] }}>
         <div className="projects-layout mx-auto w-full max-w-(--container) px-(--gutter)">
           <header>
-            <h2 id="projects-title"><span className="text-signal">04</span> / Selected projects</h2>
+            <h2 id="projects-title"><span className="text-signal">{sectionNumber("projects")}</span> / Selected projects</h2>
             {expanded ? (
               <button type="button" className="project-close" aria-label="Close project details" onClick={toggleDetails}>
                 <X aria-hidden="true" />

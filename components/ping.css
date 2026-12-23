@@ -1,0 +1,448 @@
+.ping {
+  flex: none;
+  pointer-events: auto;
+  --x: var(--route-x, 90%);
+  --y: var(--route-y, calc(100dvh - 9rem));
+  --size: clamp(80px, 8vw, 112px);
+  --gap: calc(var(--size) / 2 + .5rem);
+}
+
+.ping button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ping-bot {
+  display: block;
+  flex: none;
+  width: 90%;
+  aspect-ratio: 1;
+  background: url("/ping.webp") no-repeat;
+  background-image: image-set(url("/ping.webp") 1x, url("/ping@2x.webp") 2x);
+  background-size: 900% 2000%;
+  background-position: calc(var(--col, 1) * 100% / 8) calc(var(--row, 2) * 100% / 19);
+  filter: drop-shadow(0 2px 2px #16293936);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ping[data-stop="home"]:not([data-ready]) .ping-guide { visibility: hidden; }
+  .ping-bot {
+    transition: rotate .25s var(--ease-out);
+    animation: ping-float 2.6s ease-in-out infinite, ping-blink 4.8s step-end infinite;
+  }
+  .ping[data-asleep] .ping-bot {
+    animation: ping-float 4s ease-in-out infinite;
+    background-position-y: calc((var(--row, 2) + 5) * 100% / 19);
+    rotate: 8deg;
+  }
+  .ping[data-asleep] .ping-guide::after {
+    content: "z Z";
+    position: absolute;
+    top: -.45rem;
+    left: 12%;
+    font: 600 .8rem var(--font-display);
+    color: var(--subtle);
+    rotate: -15deg;
+  }
+  @media (hover: hover) {
+    .ping:not([data-flight]) .ping-guide:hover:not(:active) .ping-bot { rotate: -9deg; }
+    .ping[data-left="true"]:not([data-flight]) .ping-guide:hover:not(:active) .ping-bot { rotate: 9deg; }
+  }
+}
+
+@keyframes ping-float {
+  50% { translate: 0 -4%; }
+}
+
+@keyframes ping-blink {
+  96% { background-position-y: calc((var(--row, 2) + 5) * 100% / 19); }
+  99% { background-position-y: calc(var(--row, 2) * 100% / 19); }
+}
+
+.ping[data-left="true"]:not([data-docked]) { --col: 7; }
+
+.ping-guide {
+  position: fixed;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  top: var(--y);
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+}
+.ping-guide[data-dragging] { cursor: grabbing; }
+
+#ping-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: .375rem;
+  width: min(13rem, 100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 8px 28px #10172126;
+}
+#ping-options button {
+  width: 100%;
+  padding-inline: .75rem;
+  justify-content: flex-start;
+  gap: .625rem;
+  font: 500 .9375rem var(--font-display);
+  border-radius: .625rem;
+}
+#ping-options button:is(:hover, :focus-visible) { background: var(--muted); }
+#ping-options svg { width: 1.125rem; height: 1.125rem; flex: none; color: var(--signal-foreground); }
+.ping-progress {
+  display: block;
+  color: var(--subtle);
+  font: 500 .75rem/1.4 var(--font-code);
+  white-space: nowrap;
+}
+
+#ping-tip {
+  position: fixed;
+  inset: var(--y) auto auto calc(var(--x) - var(--gap));
+  translate: -100% -50%;
+  margin: 0;
+  width: 13.75rem;
+  padding: .875rem 2rem .25rem 1rem;
+  overflow: visible;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 1.125rem;
+  box-shadow: 0 6px 24px #10172124;
+  font: 500 1rem/1.3 var(--font-display);
+}
+.ping[data-stop="about"] #ping-tip:not([data-reply]) { white-space: nowrap; }
+#ping-tip[data-reply] { overflow-wrap: anywhere; }
+@media (width > 60rem) {
+  .ping[data-stop="about"] #ping-tip:not([data-reply]) { width: max-content; }
+}
+#ping-tip:not([data-landed]) .ping-landing,
+#ping-tip[data-landed] button,
+#ping-tip[data-landed] p:first-of-type { display: none; }
+#ping-tip[data-landed]:popover-open {
+  width: fit-content;
+  min-height: 0;
+  padding: .625rem 1rem;
+  pointer-events: none;
+}
+#ping-tip::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - .4rem);
+  right: -.4rem;
+  width: .8rem;
+  aspect-ratio: 1;
+  rotate: 45deg;
+  background: inherit;
+}
+.ping[data-left="true"] #ping-tip {
+  left: calc(var(--x) + var(--gap));
+  translate: 0 -50%;
+}
+.ping[data-left="true"] #ping-tip::before { right: auto; left: -.4rem; }
+
+#ping-tip .ping-next {
+  border-radius: .5rem;
+  gap: .25rem;
+  color: var(--signal-foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ping-next:hover { text-decoration: underline; }
+#ping-tip button:last-child {
+  position: absolute;
+  inset: 0 0 auto auto;
+  min-width: 2rem;
+  min-height: 2rem;
+  color: var(--subtle);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ping-guide {
+    transition: left .45s var(--ease-in-out), top .45s var(--ease-in-out), transform .34s cubic-bezier(.2, 1.65, .46, 1);
+  }
+  .ping:not([data-flight], [data-docked], [data-placed]) .ping-guide {
+    transform: translateY(var(--drift, 0px)) rotate(var(--lean, 0deg));
+  }
+  #ping-tip:popover-open { animation: appear .2s var(--ease-out); }
+  .ping-line > span { animation: ping-type 32ms step-end backwards; }
+}
+
+@keyframes ping-type {
+  from { opacity: 0; }
+  1%, to { opacity: 1; box-shadow: 1.5px 0 var(--signal); }
+}
+
+@media (max-width: 60rem) {
+  /* Reserve one row beneath the landmark that Ping follows as the page scrolls. */
+  .about-eyebrow, .skills-layout header, .projects-layout header,
+  .journey-layout header, .contact-index { margin-bottom: 4.5rem; }
+
+  .ping {
+    width: 44px;
+    height: 44px;
+    --size: 72px;
+  }
+  .ping[data-stop] {
+    --x: calc(100% - 3.25rem);
+    --y: var(--mobile-y, 10rem);
+  }
+  .ping[data-left="true"] { --x: 3.25rem; }
+  .ping-guide { transition-property: left, transform; }
+  #ping-tip:popover-open {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    width: min(17rem, 100% - 6.5rem);
+    min-height: 3.75rem;
+    padding: .375rem 1.875rem .375rem .75rem;
+    font-size: .875rem;
+    line-height: 1.15;
+  }
+  #ping-tip p { flex: 1; }
+  .ping[data-stop="about"] #ping-tip:popover-open {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: .25rem;
+    font-size: clamp(.8125rem, 3.7vw, .875rem);
+  }
+  #ping-tip .ping-next svg { display: none; }
+  .ping[data-docked] .ping-guide {
+    position: static;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    /* Start the next glide near the header slot. */
+    left: calc(100% - 9rem);
+  }
+  /* Use the name slot for the tip when the section heading scrolls away. */
+  [data-site-header]:has(.ping[data-docked] #ping-tip:popover-open:not([data-reply], [data-tour])) img + span {
+    display: none;
+  }
+  .ping[data-docked] #ping-tip:popover-open {
+    inset: .875rem 10.25rem auto 3.625rem;
+    width: auto;
+    min-height: 3.25rem;
+    padding: 0;
+    translate: none;
+    background: none;
+    box-shadow: none;
+    border: none;
+    white-space: normal;
+    text-align: right;
+    font-size: clamp(.75rem, 3.6vw, .875rem);
+  }
+  .ping[data-docked] #ping-tip::before,
+  .ping[data-docked] #ping-tip button { display: none; }
+  .ping[data-docked] #ping-tip:is([data-reply], [data-tour]):not([data-landed]):popover-open {
+    inset: calc(var(--header-h) + .5rem) .75rem auto auto;
+    width: min(18rem, 100% - 1.5rem);
+    min-height: 0;
+    padding: .5rem 1.875rem .5rem .75rem;
+    background: var(--background);
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 24px #10172124;
+    text-align: left;
+  }
+  .ping[data-docked] #ping-tip:is([data-reply], [data-tour]):not([data-landed]) button { display: inline-flex; }
+  [data-menu-open="true"] .ping { visibility: hidden; }
+}
+
+@media (48rem <= width <= 60rem) {
+  .ping[data-docked] #ping-tip:popover-open {
+    width: 7.5rem;
+    text-align: left;
+  }
+}
+
+@media (width < 48rem) {
+  body:has(#contact-letter:not([inert])) .ping[data-stop="contact"] .ping-pack {
+    visibility: hidden;
+  }
+}
+
+.ping[data-placed] {
+  --edge: calc(var(--size) / 2 + 4px);
+  --x: clamp(var(--edge), var(--pin-x), 100% - var(--edge));
+  --y: clamp(var(--edge), var(--pin-y), 100dvh - var(--edge));
+}
+.ping[data-placed] .ping-guide { transition: none; z-index: 1; }
+.ping[data-placed] #ping-tip {
+  --tip-top: clamp(4.5rem, var(--y), 100dvh - 4.5rem);
+  top: var(--tip-top);
+}
+.ping[data-placed] #ping-tip::before {
+  top: calc(50% + var(--y) - var(--tip-top) - .4rem);
+}
+
+/* In the middle of a narrow screen the tip needs room above or below Ping. */
+@media (width < 42rem) {
+  .ping[data-placed][data-left] { --col: 4; --row: 4; }
+  .ping[data-placed="bottom"][data-left] { --row: 0; }
+  .ping[data-placed] #ping-tip:popover-open {
+    --tip-width: min(17rem, 100% - 1rem);
+    width: var(--tip-width);
+    left: clamp(.5rem, var(--x) - var(--tip-width) / 2, 100% - var(--tip-width) - .5rem);
+    top: calc(var(--y) + var(--gap));
+    translate: none;
+  }
+  .ping[data-placed="bottom"] #ping-tip:popover-open {
+    top: calc(var(--y) - var(--gap));
+    translate: 0 -100%;
+  }
+  .ping[data-placed] #ping-tip::before { display: none; }
+}
+
+.ping-pack {
+  position: fixed;
+  right: clamp(.75rem, 2vw, 1.5rem);
+  bottom: max(env(safe-area-inset-bottom), clamp(.5rem, 2vw, 1.5rem));
+  width: clamp(46px, 5vw, 60px);
+  aspect-ratio: 1;
+  touch-action: manipulation;
+  transition: opacity .18s;
+}
+.ping-pack::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/jetpack.webp") center / contain no-repeat;
+  filter: drop-shadow(0 3px 3px #12172055);
+  transition: filter .2s;
+}
+.ping-pack:disabled, .ping[data-flight="boost"] .ping-pack {
+  visibility: hidden;
+  opacity: 0;
+}
+.ping-hello, .ping-pack span, .ping-jets .ping-line {
+  position: absolute;
+  right: calc(100% + .5rem);
+  padding: .45rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+  font: 600 .9rem/1.2 var(--font-display);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ping-hello {
+  opacity: 0;
+  top: 32%;
+  right: calc(94% + .875rem);
+  translate: 0 -50%;
+  padding: .55rem .95rem;
+  border-radius: 1.25rem 1.25rem .75rem 1.25rem;
+  box-shadow: 0 4px 16px #10172124;
+  font-size: 1rem;
+}
+.ping-hello::before, .ping-hello::after {
+  content: "";
+  position: absolute;
+  right: -12px;
+  bottom: 2px;
+  width: 18px;
+  height: 14px;
+  background: var(--border);
+  clip-path: path("M0 0H7Q9 10 18 13Q8 14 0 10Z");
+}
+.ping-hello::after {
+  background: inherit;
+  translate: -1px -1px;
+}
+.ping-pack span { bottom: 100%; right: 0; opacity: 0; transition: opacity .2s; }
+.ping-pack:is(:hover, :focus-visible) span { opacity: 1; }
+.ping-pack:is(:hover, :focus-visible)::before, .ping[data-flight="pickup"] .ping-pack::before {
+  filter: drop-shadow(0 5px 5px #ff8028aa);
+}
+.ping[data-flight] .ping-pack { pointer-events: none; }
+.ping[data-flight] .ping-pack span { opacity: 0; }
+.ping[data-flight] .ping-guide { transition: none; pointer-events: none; }
+.ping[data-flight] .ping-guide .ping-bot {
+  position: fixed;
+  width: var(--size);
+  margin: calc(var(--size) / -2);
+  animation: none;
+}
+.ping-jets { display: none; }
+.ping[data-flight="boost"] .ping-jets {
+  display: block;
+  position: absolute;
+  inset: 0;
+  animation: ping-burn 1.32s both;
+}
+.ping-jets::before {
+  content: "";
+  position: absolute;
+  inset: 74% 15% 7%;
+  border: 2px solid #ffd7a0;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #ff751b, inset 0 0 6px #ff8a35;
+  animation: ping-ignition .38s .14s ease-out both;
+}
+.ping[data-flight="boost"] .ping-guide .ping-bot::after {
+  content: "";
+  position: absolute;
+  inset: 105% 0 -57%;
+  background:
+    radial-gradient(circle at 18% 70%, #ffad47 1px, transparent 1.5px),
+    radial-gradient(circle at 24% 44%, #ffe599 1px, transparent 1.5px),
+    radial-gradient(circle at 28% 88%, #ff842c 1px, transparent 1.5px),
+    radial-gradient(circle at 71% 56%, #ff842c 1px, transparent 1.5px),
+    radial-gradient(circle at 79% 84%, #ffad47 1px, transparent 1.5px),
+    radial-gradient(circle at 82% 35%, #ffe599 1px, transparent 1.5px);
+  opacity: 0;
+  animation: ping-sparks .22s linear .18s 4;
+}
+.ping-jets .ping-line {
+  top: 10%;
+  right: 92%;
+}
+.ping-jets::after {
+  content: "";
+  position: absolute;
+  inset: 81% 16% -58%;
+  background:
+    radial-gradient(ellipse 11% 94% at 11% 0, #ffffdc 5%, #ffb132 30%, #ff6319a8 60%, transparent),
+    radial-gradient(ellipse 11% 94% at 89% 0, #ffffdc 5%, #ffb132 30%, #ff6319a8 60%, transparent);
+  filter: drop-shadow(0 2px 4px #ff6800);
+  transform-origin: top;
+  animation: ping-thrust 1.32s both, ping-flame .075s infinite alternate;
+}
+@keyframes ping-ignition {
+  from { scale: .65; opacity: 0; }
+  18% { opacity: .95; }
+  to { scale: 1.85; translate: 0 175%; opacity: 0; }
+}
+@keyframes ping-burn {
+  0%, 100% { opacity: 0; }
+  12%, 78% { opacity: 1; }
+}
+@keyframes ping-thrust {
+  0%, 100% { transform: scaleY(0); }
+  8% { transform: scaleY(.25); }
+  18% { transform: scaleY(1.5); }
+  35%, 60% { transform: scaleY(1.05); }
+  82% { transform: scaleY(.65); }
+}
+@keyframes ping-sparks {
+  from { translate: 0 -38%; opacity: .95; }
+  to { translate: 0 65%; opacity: 0; }
+}
+@keyframes ping-flame {
+  from { scale: 1 .76; }
+  to { scale: 1 1.1; }
+}

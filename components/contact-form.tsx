@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowUpRight, CircleCheck, Undo2 } from "lucide-react";
 import { ContactEmail } from "./contact-email";
+import { useContactGuide } from "./contact-guide";
 import { ContactPaper, type PaperPhase } from "./contact-paper";
 
 type Field = "name" | "email" | "message";
@@ -16,6 +17,33 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MESSAGE_MIN = 10;
 const MESSAGE_MAX = 1000;
 const DEFAULT_ERROR = "Message could not be sent. Please try again.";
+
+const prompts: Record<Exclude<Status, "writing">, string> = {
+  plane: "",
+  opening: "Unfolding your letter…",
+  closing: "Folding it back up!",
+  submitting: "Sending your note…",
+  delivering: "Message queued successfully!",
+  success: "Delivered! 🚀",
+  error: "Couldn’t send. Try again?",
+};
+
+function writingPrompt(input: Pick<HTMLInputElement, "name" | "value">) {
+  if (input.name === "name") return "Who’s the note from?";
+  if (input.name === "email") return "Where can Bikash reply?";
+  const length = input.value.trim().length;
+  if (!length) return "What are you working on?";
+  if (length < MESSAGE_MIN) return "I’m all ears…";
+  if (input.value.length >= MESSAGE_MAX - 50) return "Almost out of room!";
+  if (length < 60) return "What would you like help with?";
+  return "Ready when you are!";
+}
+
+if (process.env.NODE_ENV === "development") {
+  const prompt = (length: number) => writingPrompt({ name: "message", value: "a".repeat(length) });
+  console.assert(prompt(0) !== prompt(1) && prompt(MESSAGE_MIN) !== prompt(MESSAGE_MIN - 1)
+    && prompt(60) !== prompt(MESSAGE_MAX), "Ping should react to message progress.");
+}
 
 function validateField(field: Field, rawValue: string): string | undefined {
   const value = rawValue.trim();
@@ -107,6 +135,8 @@ function ContactField({
 
 export function ContactForm({ email }: { email: string }) {
   const [status, setStatus] = useState<Status>("plane");
+  const [, setPrompt] = useContactGuide();
+  const [writingTip, setWritingTip] = useState("");
   const [errorMessage, setErrorMessage] = useState(DEFAULT_ERROR);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const messageLength = useRef<HTMLOutputElement>(null);
@@ -126,6 +156,12 @@ export function ContactForm({ email }: { email: string }) {
   const hasErrors = Object.values(fieldErrors).some(Boolean) || status === "error";
 
   const focusName = () => formRef.current?.querySelector<HTMLInputElement>("#contact-name")?.focus();
+
+  useEffect(() => {
+    if (status !== "writing") return setPrompt(prompts[status]);
+    const invalid = FIELDS.find(field => fieldErrors[field]);
+    setPrompt(invalid ? `Check the ${invalid} field.` : writingTip);
+  }, [fieldErrors, setPrompt, status, writingTip]);
 
   useEffect(() => {
     const form = formRef.current;
@@ -184,6 +220,7 @@ export function ContactForm({ email }: { email: string }) {
   }, [hasErrors]);
 
   const handleChange = (event: ChangeEvt) => {
+    setWritingTip(writingPrompt(event.currentTarget));
     const field = event.currentTarget.name as Field;
     if (fieldErrors[field])
       setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -350,6 +387,12 @@ export function ContactForm({ email }: { email: string }) {
           ref={formRef}
           inert={!writing}
           onSubmit={handleSubmit}
+          onFocus={event => {
+            const input = event.target;
+            if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) {
+              setWritingTip(writingPrompt(input));
+            }
+          }}
           onKeyDown={handleKeyDown}
           noValidate
           aria-label="Send a message to Bikash"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { pingPreference } from "@/lib/ping";
 import "./eye-tracker.css";
 
 /* ══ Eye tracker ═══════════════════════════════════════════
@@ -155,22 +156,24 @@ export function EyeTracker({
   const poke = async () => {
     if (idle) return;
     setShape((current) => (current + 1) % SHAPES.length);
-    try {
-      const audio = new AudioContext();
-      const oscillator = audio.createOscillator();
-      const volume = audio.createGain();
-      const now = audio.currentTime;
-      oscillator.frequency.setValueAtTime(480, now);
-      oscillator.frequency.exponentialRampToValueAtTime(300, now + 0.04);
-      volume.gain.setValueAtTime(0.08, now);
-      volume.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      oscillator.connect(volume).connect(audio.destination);
-      oscillator.onended = () => { void audio.close(); };
-      oscillator.start(now);
-      oscillator.stop(now + 0.08);
-      if (audio.state === "suspended") void audio.resume().catch(() => audio.close());
-    } catch {
-      // The visual interaction still works when audio is unavailable.
+    if (!pingPreference("muted")) {
+      try {
+        const audio = new AudioContext();
+        const oscillator = audio.createOscillator();
+        const volume = audio.createGain();
+        const now = audio.currentTime;
+        oscillator.frequency.setValueAtTime(480, now);
+        oscillator.frequency.exponentialRampToValueAtTime(300, now + 0.04);
+        volume.gain.setValueAtTime(0.08, now);
+        volume.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        oscillator.connect(volume).connect(audio.destination);
+        oscillator.onended = () => { void audio.close(); };
+        oscillator.start(now);
+        oscillator.stop(now + 0.08);
+        if (audio.state === "suspended") void audio.resume().catch(() => audio.close());
+      } catch {
+        // The visual interaction still works when audio is unavailable.
+      }
     }
     const mine = ++turn.current;
     const pool = LINES.map((_, i) => i).filter((i) => i !== lastLine.current);

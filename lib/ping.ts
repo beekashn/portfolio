@@ -1,0 +1,33 @@
+type Preference = "muted" | "hidden";
+const preferences: Partial<Record<Preference, boolean>> = {};
+
+export function pingPreference(key: Preference): boolean {
+  if (preferences[key] === undefined) {
+    try {
+      preferences[key] = localStorage.getItem(`ping:${key}`) === "1";
+    } catch {
+      preferences[key] = false;
+    }
+  }
+  return preferences[key];
+}
+
+export function savePingPreference(key: Preference, value: boolean) {
+  if (preferences[key] === value) return;
+  preferences[key] = value;
+  try {
+    localStorage.setItem(`ping:${key}`, value ? "1" : "0");
+  } catch {
+    // Keep the preference for this page when storage is unavailable.
+  }
+  window.dispatchEvent(new Event("ping:preferences"));
+}
+
+export function subscribeToPingPreferences(refresh: () => void) {
+  window.addEventListener("ping:preferences", refresh);
+  return () => window.removeEventListener("ping:preferences", refresh);
+}
+
+export function notifyPing(section: "skills" | "projects") {
+  window.dispatchEvent(new Event(`ping:${section}`));
+}

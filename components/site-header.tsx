@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { SpiderButton } from "@/components/spider-button";
+import { Ping } from "@/components/ping";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { navItems } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
@@ -132,6 +133,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1 md:ml-0">
+          <Ping section={activeSection} />
           <ThemeToggle />
           <button
             ref={menuButtonRef}

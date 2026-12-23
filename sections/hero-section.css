@@ -205,7 +205,7 @@
 
 @media (max-width: 48rem) {
   .hero-frame { padding-inline: 6vw; }
-  .hero-intro { font-size: min(17.2vw, 7rem); }
+  .hero-intro { font-size: min(15vw, 7rem); }
   .hero-bio { font-size: 1.0625rem; }
   .hero-actions { font-size: clamp(.9375rem, 4.6vw, 1rem); }
   .hero-range { width: max(100cqw, 38.64rem, 80.78svh); }
