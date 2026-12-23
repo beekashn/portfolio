@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowUpRight, CircleCheck, Undo2 } from "lucide-react";
 import { ContactEmail } from "./contact-email";
 import { ContactPaper, type PaperPhase } from "./contact-paper";
@@ -16,14 +16,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MESSAGE_MIN = 10;
 const MESSAGE_MAX = 1000;
 const DEFAULT_ERROR = "Message could not be sent. Please try again.";
-
-function fitMessage(input: HTMLTextAreaElement) {
-  // Measure at the current wrap width without collapsing the animated paper.
-  input.style.height = "0";
-  const height = input.scrollHeight + 1;
-  input.style.removeProperty("height");
-  input.form?.style.setProperty("--message-height", `${height}px`);
-}
 
 function validateField(field: Field, rawValue: string): string | undefined {
   const value = rawValue.trim();
@@ -54,7 +46,7 @@ type ContactFieldProps = {
   error?: string;
   placeholder: string;
   disabled: boolean;
-  counter?: string;
+  counter?: Ref<HTMLOutputElement>;
   onChange: (event: ChangeEvt) => void;
   onBlur: (event: BlurEvt) => void;
 };
@@ -104,7 +96,7 @@ function ContactField({
         )}
         {counter && (
           <span className="field-counter" aria-hidden="true">
-            {counter}
+            <output ref={counter} htmlFor={id}>0</output> / {MESSAGE_MAX}
           </span>
         )}
       </div>
@@ -117,7 +109,7 @@ export function ContactForm({ email }: { email: string }) {
   const [status, setStatus] = useState<Status>("plane");
   const [errorMessage, setErrorMessage] = useState(DEFAULT_ERROR);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [messageLength, setMessageLength] = useState(0);
+  const messageLength = useRef<HTMLOutputElement>(null);
   const [receipt, setReceipt] = useState<{ to: string; at: string } | null>(
     null,
   );
@@ -136,16 +128,15 @@ export function ContactForm({ email }: { email: string }) {
   const focusName = () => formRef.current?.querySelector<HTMLInputElement>("#contact-name")?.focus();
 
   useEffect(() => {
-    const input = formRef.current?.querySelector("textarea");
-    if (!writing || !input) return;
+    const form = formRef.current;
+    const lines = form?.querySelector(".contact-lines");
+    if (!writing || !form || !lines) return;
 
-    let width = 0;
+    // The paper tilt only needs updating when the message gains or loses a line.
     const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width === width) return;
-      width = entry.contentRect.width;
-      fitMessage(input);
+      form.style.setProperty("--message-height", `${entry.contentRect.height}px`);
     });
-    observer.observe(input);
+    observer.observe(lines);
     return () => observer.disconnect();
   }, [writing]);
 
@@ -158,6 +149,7 @@ export function ContactForm({ email }: { email: string }) {
     if (status === "plane" && from === "closing") toggleRef.current?.focus({ preventScroll: true });
     if (status === "success") {
       formRef.current?.reset();
+      formRef.current?.querySelector(".contact-lines")?.removeAttribute("data-message");
       formRef.current?.style.removeProperty("--message-height");
       successHeadingRef.current?.focus({ preventScroll: true });
     }
@@ -197,8 +189,11 @@ export function ContactForm({ email }: { email: string }) {
       setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
     if (status === "error") setStatus("writing");
     if (event.currentTarget instanceof HTMLTextAreaElement) {
-      fitMessage(event.currentTarget);
-      setMessageLength(event.currentTarget.value.length);
+      const input = event.currentTarget;
+      if (messageLength.current) messageLength.current.value = String(input.value.length);
+      if (!CSS.supports("field-sizing", "content")) {
+        input.parentElement?.setAttribute("data-message", input.value);
+      }
     }
   };
 
@@ -314,7 +309,6 @@ export function ContactForm({ email }: { email: string }) {
   const toggle = () => {
     if (busy) return;
     if (phase === "success") {
-      setMessageLength(0);
       setReceipt(null);
       setStatus("writing");
     } else {
@@ -389,7 +383,7 @@ export function ContactForm({ email }: { email: string }) {
             label="Message"
             placeholder="Tell me what you’re working on…"
             multiline
-            counter={`${messageLength} / ${MESSAGE_MAX}`}
+            counter={messageLength}
           />
           <div className="letter-actions">
             <button type="submit" className="contact-submit" disabled={locked}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { gsap, REDUCED_MOTION } from "@/lib/gsap";
 
 export type PaperPhase = "plane" | "opening" | "writing" | "closing" | "delivering" | "success";
@@ -212,16 +212,15 @@ function Plane() {
   );
 }
 
-function Mailbox({ t }: { t: number }) {
-  const raised = ramp(t, 0.82, 0.98);
+function Mailbox() {
   return (
-    <g opacity={ramp(t, 0.27, 0.49)} transform={`translate(0 ${(1 - ramp(t, 0.27, 0.49)) * 24})`}>
+    <g className="delivery-mailbox">
       <g stroke="#8396af" strokeWidth="1" fill="none">
         <path d="M361 402H655M377 113H520M392 94V420M628 127V420" strokeDasharray="4 5" />
         <path d="M371 113V402" markerStart="url(#paper-dim)" markerEnd="url(#paper-dim)" />
         <path d="M344 113H393M344 402H393" />
       </g>
-      <g className="contact-folds">
+      <g>
         <path d="M479 318H507V402H479Z" fill="url(#paper-wing)" />
         <path d="M507 318L534 306V390L507 402Z" fill="url(#paper-hatch)" />
         <path d="M393 328H577L628 305V186A86 86 0 0 0 542 100L485 113Z" fill="url(#paper-hatch)" />
@@ -233,7 +232,7 @@ function Mailbox({ t }: { t: number }) {
         <path d="M419 227L410 236H542L551 227Z" fill="url(#paper-hatch)" />
         <path d="M462 256H508V285H462ZM462 256L485 273L508 256" fill="none" />
         <path d="M463 284L478 269M507 284L492 269" strokeWidth="1" />
-        <g transform={`rotate(${90 * (1 - raised)} 588 174)`}>
+        <g className="delivery-flag" style={{ transformOrigin: "588px 174px" }}>
           <path d="M584 174V109L624 99V133L592 141V174Z" fill="var(--paper-orange)" />
           <path d="M592 141V107" strokeWidth="1" />
         </g>
@@ -248,52 +247,88 @@ function Mailbox({ t }: { t: number }) {
   );
 }
 
-function Delivery({ t }: { t: number }) {
-  const insert = ramp(t, 0.18, 0.36);
-  const flap = -cos(180 * ramp(t, 0.35, 0.5));
-  const flight = ramp(t, 0.56, 0.89);
-  const enter = ramp(t, 0.82, 0.91);
-  const scale = 1 - 0.56 * flight;
-  const x = 180 + 305 * flight;
-  const y = 280 - 63 * flight - 432 * flight * (1 - flight);
-
+function Delivery() {
   return (
     <>
-      <Mailbox t={t} />
-      <path d="M71 346C183 393 175 295 129 324S93 401 180 280Q332.5 32.5 485 217"
-        fill="none" stroke="var(--signal)" strokeDasharray="8 7" strokeDashoffset={-150 * flight}
-        opacity={ramp(t, 0.51, 0.66) - ramp(t, 0.82, 0.97)} />
-      {enter < 1 && (
-        <g className="contact-folds"
-          transform={`translate(${x} ${y}) rotate(${-15 * sin(360 * flight)}) scale(${scale} ${scale * (1 - enter)})`}>
-          <g opacity={ramp(t, 0.09, 0.19)}>
-            <path d="M-122-74H122V74H-122Z" fill="url(#paper-hatch)" />
-            {flap < 0 && <path d="M-122 0H122L0 98Z" transform={`translate(0 -74) scale(1 ${flap})`} fill="url(#paper-fold)" />}
+      <Mailbox />
+      <path className="delivery-trail" d="M71 346C183 393 175 295 129 324S93 401 180 280Q332.5 32.5 485 217"
+        fill="none" stroke="var(--signal)" strokeDasharray="8 7" />
+      <g className="delivery-envelope">
+        <g className="delivery-pocket">
+          <path d="M-122-74H122V74H-122Z" fill="url(#paper-hatch)" />
+          <g transform="translate(0 -74)">
+            <path className="delivery-back" d="M-122 0H122L0 98Z" fill="url(#paper-fold)" />
           </g>
-          <g transform={`translate(0 ${-147 * (1 - insert)}) scale(${1 - insert * 0.23})`}
-            opacity={ramp(t, 0.13, 0.18)}>
-            <image href="/contact-stationery.svg" x="-102" y="-84" width="204" height="168"
-              preserveAspectRatio="none" />
-            <path d="M-83-51H-21M-83-28H79M-83-6H79M-83 16H43" stroke="#8192a9" />
+        </g>
+        <g className="delivery-letter">
+          <rect x="-102" y="-84" width="204" height="168" rx="2" fill="#fafbfc" stroke="#bcc8d7" />
+          <path d="M-83-51H-21M-83-28H79M-83-6H79M-83 16H43" stroke="#8192a9" />
+        </g>
+        <g className="delivery-front">
+          <path d="M-122-74L0 15L122-74V74H-122Z" fill="url(#paper-fold)" />
+          <path d="M-122 74L0-15L122 74Z" fill="url(#paper-wing)" />
+          <g transform="translate(0 -74)">
+            <g className="delivery-flap">
+              <path d="M-122 0H122L0 103Z" fill="url(#paper-hatch)" />
+              <path d="M-122 0H122L0 94Z" fill="#fffefa" />
+            </g>
           </g>
-          <g opacity={ramp(t, 0.09, 0.19)}>
-            <path d="M-122-74L0 15L122-74V74H-122Z" fill="url(#paper-fold)" />
-            <path d="M-122 74L0-15L122 74Z" fill="url(#paper-wing)" />
-            {flap >= 0 && (
-              <g transform={`translate(0 -74) scale(1 ${flap})`}>
-                <path d="M-122 0H122L0 103Z" fill="url(#paper-hatch)" />
-                <path d="M-122 0H122L0 94Z" fill="#fffefa" />
-              </g>
-            )}
-            <g transform={`translate(0 16) scale(${ramp(t, 0.47, 0.55)})`}>
+          <g transform="translate(0 16)">
+            <g className="delivery-seal">
               <circle r="21" fill="var(--paper-orange)" />
               <path d="M-12-2L11-10L4 12L-1 4L11-10L-6 2Z" stroke="white" fill="none" />
             </g>
           </g>
         </g>
-      )}
+      </g>
     </>
   );
+}
+
+// Animate the mounted layers on one browser timeline. The flight follows the dashed quadratic arc.
+function animateDelivery(stage: HTMLDivElement, finish: () => void) {
+  const animations: Animation[] = [];
+  const play = (selector: string, frames: Keyframe[] | PropertyIndexedKeyframes, delay: number, duration: number) => {
+    const animation = stage.querySelector(selector)!.animate(frames, {
+      delay, duration, fill: "both", easing: "ease-in-out",
+    });
+    animations.push(animation);
+    return animation;
+  };
+
+  const note = stage.querySelector("form")!;
+  // Match the real sheet to the insert at (180, 133) in the 680 × 510 drawing.
+  const unit = stage.clientWidth / 680;
+  const packed = `translate(${-160 * unit}px, ${-122 * unit}px) scale(${204 * unit / note.offsetWidth}, ${168 * unit / note.offsetHeight})`;
+  play(".contact-note", [
+    { opacity: 1 },
+    { transform: packed, opacity: 1, offset: .85 },
+    { transform: packed, opacity: 0 },
+  ], 100, 560);
+  play(".delivery-pocket", { opacity: [0, 1] }, 340, 260);
+  play(".delivery-front", { opacity: [0, 1] }, 340, 260);
+  play(".delivery-letter", { opacity: [0, 1] }, 410, 110);
+  play(".delivery-letter", { transform: ["translateY(-147px) scale(1)", "translateY(0) scale(.77)"] }, 650, 530);
+  play(".delivery-back", { transform: ["scaleY(-1)", "scaleY(0)"] }, 1160, 220);
+  play(".delivery-flap", { transform: ["scaleY(0)", "scaleY(1)"] }, 1380, 220);
+  play(".delivery-seal", { transform: ["scale(0)", "scale(1.1)", "scale(1)"] }, 1540, 240);
+
+  play(".delivery-mailbox", { opacity: [0, 1], transform: ["translateY(24px)", "translateY(0)"] }, 830, 620);
+  play(".delivery-trail", { opacity: [0, 1, 1, 0], strokeDashoffset: [0, -150] }, 1630, 1440);
+  const flight = Array.from({ length: 25 }, (_, index) => {
+    const t = index / 24;
+    const x = 180 + 305 * t;
+    const y = 280 - 63 * t - 432 * t * (1 - t);
+    const scale = 1 - .56 * t;
+    const height = scale * (1 - .8 * ramp(t, .81, 1));
+    return { transform: `translate(${x}px, ${y}px) rotate(${-15 * sin(360 * t)}deg) scale(${scale}, ${height})` };
+  });
+  play(".delivery-envelope", flight, 1840, 1100);
+  play(".delivery-envelope", { opacity: [1, 0] }, 2920, 110);
+  play(".delivery-flag", { transform: ["rotate(90deg)", "rotate(0deg)"] }, 2980, 380);
+  play(".contact-drawing", { opacity: [1, 0] }, 3680, 200).onfinish = finish;
+
+  return () => animations.forEach(animation => animation.cancel());
 }
 
 type ContactPaperProps = {
@@ -304,7 +339,6 @@ type ContactPaperProps = {
 };
 
 export function ContactPaper({ phase, onFinish, onOpen, children }: ContactPaperProps) {
-  const [deliveryTime, setDeliveryTime] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -314,40 +348,36 @@ export function ContactPaper({ phase, onFinish, onOpen, children }: ContactPaper
       onFinish(next);
       return;
     }
-    // Match the flat drawing to the actual form without reading layout on every frame.
     const stage = stageRef.current;
     if (!stage) return;
+    if (phase === "delivering") return animateDelivery(stage, () => onFinish(next));
+
+    // Match the flat drawing to the actual form without reading layout on every frame.
     const note = stage.querySelector("form");
-    if (phase !== "delivering" && stage.clientWidth && note) {
+    if (stage.clientWidth && note) {
       const units = 680 / stage.clientWidth;
       stage.style.setProperty("--flat-x", String(note.offsetWidth * units / 536));
       stage.style.setProperty("--flat-y", String(note.offsetHeight * units / 444));
     }
-    const update = phase === "delivering" ? setDeliveryTime : animatePlane(stage, phase === "closing");
-    if (phase !== "delivering") update(0);
+    const update = animatePlane(stage, phase === "closing");
+    update(0);
     const clock = { t: 0 };
     const tween = gsap.to(clock, {
       t: 1,
-      duration: phase === "delivering" ? 3.2 : phase === "opening" ? 2.05 : 1.75,
+      duration: phase === "opening" ? 2.05 : 1.75,
       ease: "none",
       onUpdate: () => update(clock.t),
-      onComplete: () => {
-        if (phase === "delivering") setDeliveryTime(0);
-        onFinish(next);
-      },
+      onComplete: () => onFinish(next),
     });
     // Reverting the clock replays frame zero over the next phase's visible form or plane.
     return () => { tween.kill(); };
   }, [phase, onFinish]);
 
-  const t = deliveryTime;
-  const opacity = phase === "delivering" ? 1 - ramp(t, 0.12, 0.18)
-    : phase === "writing" || phase === "closing" ? 1 : 0;
+  const opacity = phase === "writing" || phase === "closing" || phase === "delivering" ? 1 : 0;
 
   return (
     <div ref={stageRef} className="contact-stage" data-phase={phase} style={{
       "--sheet-opacity": opacity,
-      "--pack": phase === "delivering" ? ramp(t, 0, 0.16) : 0,
     } as CSSProperties}>
       <svg className="contact-drawing" viewBox="0 0 680 510" aria-hidden="true"
         stroke="#15243d" strokeWidth="1.6" strokeLinejoin="round" fill="none">
@@ -379,13 +409,7 @@ export function ContactPaper({ phase, onFinish, onOpen, children }: ContactPaper
             <path d="M0 0L10 4L0 8Z" stroke="none" fill="var(--signal)" />
           </marker>
         </defs>
-        {phase === "delivering" && (
-          <>
-            <path d="M79 69h24m-12-12v24M538 395h24m-12-12v24" stroke="currentColor"
-              opacity={ramp(t, 0, 0.2) - ramp(t, 0.8, 1)} />
-            <Delivery t={t} />
-          </>
-        )}
+        {phase === "delivering" && <Delivery />}
         {(phase === "plane" || phase === "opening" || phase === "closing") && <Plane />}
       </svg>
       {phase === "plane" && (

@@ -127,7 +127,6 @@
   .contact-note { will-change: transform, opacity; }
 }
 .contact-loop { display: none; }
-.contact-folds { filter: drop-shadow(0 5px 5px #15243d1c); }
 .contact-plane { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {
   .contact-trail { transition: stroke-dashoffset 850ms var(--ease-out); }
@@ -194,14 +193,10 @@
   padding: 5cqw 5.45cqw;
   color-scheme: light;
   color: #15243d;
-  filter: drop-shadow(0 2px 1px #17243826) drop-shadow(0 1.1rem 1.2rem #131b2929);
   font: 400 clamp(1rem, 2.65cqw, 1.25rem)/1.3 var(--font-body);
   opacity: var(--sheet-opacity);
   transition: rotate 220ms var(--ease-out);
-  /* Move from (340,255) to the envelope insert at (180,133) in the 680-unit drawing. */
-  transform: translate(calc(-23.53cqw * var(--pack)), calc(-17.94cqw * var(--pack)))
-    rotate(calc(var(--tilt) * var(--sheet-opacity) * (1 - var(--pack))))
-    scale(calc(1 - var(--pack) * var(--shrink, 0.62)));
+  transform: rotate(calc(var(--tilt) * var(--sheet-opacity)));
 }
 
 .contact-stationery,
@@ -216,6 +211,15 @@
   transform-origin: top center;
 }
 
+/* Keep edits and caret blinks out of the paper's shadow and animation layers. */
+.contact-note:not(:focus-within),
+.contact-note:focus-within .contact-stationery {
+  filter: drop-shadow(0 2px 1px #17243826) drop-shadow(0 1.1rem 1.2rem #131b2929);
+}
+.contact-note:focus-within .contact-stationery {
+  will-change: transform;
+}
+
 .contact-stationery > span,
 .contact-stationery::before,
 .contact-stationery::after {
@@ -224,7 +228,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .contact-stage[data-phase="writing"] .contact-stationery {
+  .contact-stage[data-phase="writing"] .contact-note:not(:focus-within) .contact-stationery {
     --curl: 33cqw;
     --hinge: calc(100% - var(--curl));
     --sway: min(0.85deg, atan2(1.5cqw, var(--lines-height)));
@@ -299,8 +303,12 @@
     100% 73%, 99% 85%, 100% 100%, 0 100%, 2% 88%, 0 76%, 1% 64%,
     0 51%, 2% 40%, 0 28%, 1% 17%, 0 9%
   );
-  /* Release the tape before the letter slides into the envelope. */
-  opacity: clamp(0, 1 - var(--pack) * 5, 1);
+  transition: opacity 150ms;
+}
+
+.contact-stage[data-phase="delivering"] {
+  .contact-note { filter: none; will-change: transform, opacity; }
+  .contact-note::before, .contact-note::after { opacity: 0; }
 }
 
 .contact-note::before {
@@ -378,22 +386,44 @@
 .contact-lines {
   position: relative;
   flex: 1 0 auto;
-  height: max(3lh, var(--lines-height, 0px));
+  min-height: 3lh;
   margin-top: 0.2em;
   overflow: clip;
   font: italic 1.06em/1.65 Georgia, "Times New Roman", serif;
   background: repeating-linear-gradient(transparent 0 calc(1lh - 1px), #6685ac55 calc(1lh - 1px) 1lh);
-  transition: height 220ms var(--ease-out);
 }
 
 .contact-note textarea.field-control {
   position: absolute;
   inset: 0;
-  height: max(100%, var(--lines-height, 0px));
+  height: 100%;
   margin: 0;
   padding: 0;
   overflow: hidden;
   color: #203e68;
+}
+
+.contact-stage[data-phase="writing"] .contact-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@supports (field-sizing: content) {
+  .contact-stage[data-phase="writing"] textarea.field-control {
+    position: static;
+    height: auto;
+    field-sizing: content;
+  }
+}
+
+/* Older browsers use a hidden copy to wrap the text without synchronous measurement. */
+@supports not (field-sizing: content) {
+  .contact-stage[data-phase="writing"] .contact-lines::after {
+    content: attr(data-message) " ";
+    visibility: hidden;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }
 
 .letter-actions {
@@ -541,7 +571,6 @@
 @container (max-width: 34rem) {
   .contact-drawing, .contact-note { --tilt: -1.5deg; }
   .contact-note {
-    --shrink: 0.685;
     --tape-width: 15%;
     --tape-offset: -3%;
     width: 95%;
