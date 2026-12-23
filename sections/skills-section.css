@@ -1,5 +1,5 @@
 #skills {
-  min-height: 100svh;
+  min-height: var(--section-height);
   padding-block: calc(var(--header-h) + 1.5rem) clamp(4.5rem, 8svh, 6rem);
   scroll-margin-top: calc(-1 * var(--header-h));
   display: flex;
@@ -114,6 +114,7 @@
   display: grid;
   width: 100%;
 }
+.skills-scale { display: none; }
 .skills-keys label {
   position: relative;
   display: grid;
@@ -241,20 +242,6 @@
     --skills-turn: calc(var(--turn) - var(--swipe, 0));
   }
   :is(.skills-keys, .skills-category)[style*="--swipe"] { cursor: grabbing; }
-  /* Rotate the scale under the fixed pointer, one long mark per tool. */
-  .skills-keys::before {
-    content: "";
-    position: absolute;
-    border-radius: 50%;
-    pointer-events: none;
-    background:
-      repeating-conic-gradient(from calc(var(--zero) - var(--line)), var(--subtle) 0deg calc(2 * var(--line)), transparent calc(2 * var(--line)) var(--pitch)),
-      radial-gradient(closest-side, var(--secondary) var(--minor), transparent calc(var(--minor) + .4%)),
-      repeating-conic-gradient(from calc(var(--zero) - var(--line) / 2), var(--muted-foreground) 0deg var(--line), transparent var(--line) calc(var(--pitch) / 5));
-    mask-image: radial-gradient(closest-side, transparent var(--major), black calc(var(--major) + .5%) 99.5%, transparent);
-    transform: rotate(calc(var(--skills-turn) * var(--pitch) * var(--direction)));
-    opacity: .8;
-  }
   .skills-keys label, .skills-category h3 span {
     --position: calc(var(--step) + var(--swipe, 0));
     --distance: max(var(--position), -1 * var(--position));
@@ -310,11 +297,6 @@
   /* The logos and tick marks follow the same curve above the readout. */
   .skills-keys {
     --pitch: 15deg;
-    --direction: -1;
-    --zero: 0deg;
-    --line: .3deg;
-    --major: 93%;
-    --minor: 96.5%;
     grid-row: 2;
     position: relative;
     overflow: clip;
@@ -323,8 +305,14 @@
     touch-action: pan-y pinch-zoom;
     cursor: grab;
   }
-  .skills-keys::before {
+  .skills-scale {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    transform: rotate(calc(-1 * var(--skills-turn) * var(--pitch)));
+    opacity: .8;
     width: 133.5%;
+    max-width: none;
     aspect-ratio: 1;
     left: -16.75%;
     top: 57%;

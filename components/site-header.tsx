@@ -96,7 +96,7 @@ export function SiteHeader() {
       data-floating={scrolled}
     >
       {/* Past the top of the page the bar detaches into a floating pill. */}
-      <div className="pointer-events-auto mx-auto flex h-(--header-h) w-full max-w-(--container) items-center gap-4 rounded-full border border-transparent px-(--gutter) transition-[max-width,height,margin,padding,background-color,border-color,box-shadow] duration-500 ease-out group-data-[floating=true]/header:mt-3 group-data-[floating=true]/header:h-14 group-data-[floating=true]/header:max-w-[min(68rem,calc(100%-1.5rem))] group-data-[floating=true]/header:border-border group-data-[floating=true]/header:bg-background/80 group-data-[floating=true]/header:pr-2 group-data-[floating=true]/header:pl-3 group-data-[floating=true]/header:shadow-[0_12px_32px_-16px_rgb(0_0_0/.45)] group-data-[floating=true]/header:backdrop-blur-md motion-reduce:transition-none">
+      <div className="pointer-events-auto mx-auto flex h-(--header-h) w-full max-w-(--container) items-center gap-4 rounded-full border border-transparent px-(--gutter) transition-[max-width,height,margin,padding,background-color,border-color,box-shadow] duration-500 ease-out group-data-[floating=true]/header:mt-3 group-data-[floating=true]/header:h-14 group-data-[floating=true]/header:max-w-[min(68rem,calc(100%-1.5rem))] group-data-[floating=true]/header:border-border group-data-[floating=true]/header:bg-background group-data-[floating=true]/header:pr-2 group-data-[floating=true]/header:pl-3 group-data-[floating=true]/header:shadow-[0_12px_32px_-16px_rgb(0_0_0/.45)] motion-reduce:transition-none">
         <button
           type="button"
           onClick={handleHomeClick}

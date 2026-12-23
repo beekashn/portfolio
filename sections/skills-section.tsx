@@ -295,6 +295,12 @@ export function SkillsSection() {
             key={category} className="skills-keys" role="radiogroup" aria-label="Technology" data-shortcuts={shortcuts}
             style={{ "--count": indices.length, "--turn": toolTurn } as CSSProperties} {...dragHandlers}
           >
+            <svg className="skills-scale" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+              <circle cx="50" cy="50" r="49" pathLength="360" stroke="var(--muted-foreground)"
+                strokeWidth="1.75" strokeDasharray=".3 2.7" strokeDashoffset=".15" />
+              <circle cx="50" cy="50" r="48.125" pathLength="360" stroke="var(--subtle)"
+                strokeWidth="3.5" strokeDasharray=".6 14.4" strokeDashoffset=".3" />
+            </svg>
             {indices.map((index, slot) => {
               const [label, logo] = tools[index];
               const step = dialStep(slot, position, indices.length);

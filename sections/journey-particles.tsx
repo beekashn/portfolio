@@ -45,11 +45,11 @@ const faces: Record<Milestone, [string, string]> = {
   ],
 };
 
-function sample(milestone: Milestone) {
+function sample(milestone: Milestone, displayWidth: number) {
   const mask = document.createElement("canvas");
   mask.width = width;
   mask.height = height;
-  const ctx = mask.getContext("2d");
+  const ctx = mask.getContext("2d", { willReadFrequently: true });
   if (!ctx) return [];
   const [ink, accent] = faces[milestone];
   if (milestone === "Higher Secondary") {
@@ -70,7 +70,10 @@ function sample(milestone: Milestone) {
   if (!occupied.length) return [];
   const random = Math.random;
   const depth = milestone === "Software Engineer" ? 23 : 10;
-  const points = Array.from({ length: 18000 }, () => {
+  // Keep similar ink coverage with fewer, slightly larger grains on small screens.
+  const density = Math.min(1, Math.max(.4, displayWidth / width));
+  const grainScale = 1 / Math.sqrt(density);
+  const points = Array.from({ length: Math.round(18000 * density) }, () => {
     const pixel = occupied[Math.floor(random() * occupied.length)];
     const z = random() ** 3;
     const x = pixel % width + (z - .35) * depth;
@@ -81,7 +84,7 @@ function sample(milestone: Milestone) {
     return {
       x: x - drift * 225 + (random() - .5) * spread,
       y: y + drift * 155 + (random() - .5) * spread,
-      size: (.95 + random() * 1.55) * (1 - z * .36),
+      size: (.95 + random() * 1.55) * (1 - z * .36) * grainScale,
       accent: pixels[pixel * 4] > 128,
       delay: random() * .2 + x / width * .12,
       dx: (random() - .5) * 185,
@@ -100,12 +103,27 @@ export function JourneyParticles({ milestone }: Pick<TimelineItem, "milestone">)
 
   useEffect(() => {
     const element = canvas.current;
-    const ctx = element?.getContext("2d");
-    if (!visible || !element || !ctx) return;
-    const changed = shape.current?.milestone !== milestone;
-    if (!shape.current || changed) shape.current = { milestone, points: sample(milestone) };
-    const points = shape.current.points;
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    if (!element) return;
+    const prepare = () => {
+      if (shape.current?.milestone !== milestone) {
+        shape.current = { milestone, points: sample(milestone, element.clientWidth) };
+      }
+      return shape.current.points;
+    };
+    if (!visible) {
+      if (!window.requestIdleCallback) return;
+      const idle = window.requestIdleCallback(prepare);
+      return () => window.cancelIdleCallback(idle);
+    }
+    const ctx = element.getContext("2d");
+    if (!ctx) return;
+    const changed = !current.current.length || shape.current?.milestone !== milestone;
+    const points = prepare();
+    const scale = Math.min(element.clientWidth / width, element.clientHeight / height) * devicePixelRatio;
+    const resolution = Math.max(1, Math.min(2, scale));
+    element.width = Math.round(width * resolution);
+    element.height = Math.round(height * resolution);
+    ctx.setTransform(resolution, 0, 0, resolution, 0, 0);
     // Snapshot the last rendered frame so fast selections can interrupt a morph.
     const from = current.current;
     const positions = points.map(({ x, y }) => ({ x, y, offsetX: 0, offsetY: 0, vx: 0, vy: 0 }));

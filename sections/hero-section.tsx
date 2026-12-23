@@ -52,7 +52,7 @@ export function HeroSection() {
         </div>
       </div>
 
-      <div className="hero-frame mx-auto flex min-h-svh max-w-(--container) flex-col px-(--gutter) pt-(--header-h)">
+      <div className="hero-frame mx-auto flex min-h-(--section-height) max-w-(--container) flex-col px-(--gutter) pt-(--header-h)">
         <div className="hero-intro">
           <h1 id="hero-title">
             Backend

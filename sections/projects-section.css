@@ -10,7 +10,7 @@
   --beam: .48;
   isolation: isolate;
   overflow: clip;
-  min-height: 100svh;
+  min-height: var(--section-height);
   display: flex;
   padding-block: calc(var(--header-h) + 1rem) clamp(4rem, 9svh, 6rem);
   scroll-margin-top: calc(-1 * var(--header-h));
@@ -123,13 +123,10 @@
   mask-image: radial-gradient(ellipse 49% 39% at 50% 57%, black 32%, #0009 60%, #0002 84%, transparent);
 }
 .project-light::before {
-  inset: 0 -11% -12% -14%;
-  background: conic-gradient(from 154deg at 56% 0%, transparent 12deg,
-    color-mix(in srgb, var(--accent) 6%, transparent) 27deg,
-    color-mix(in srgb, var(--shine) 29%, transparent) 39deg,
-    color-mix(in srgb, var(--accent) 7%, transparent) 41deg,
-    color-mix(in srgb, var(--accent) 22%, transparent) 47deg, transparent 63deg);
-  filter: blur(8px);
+  inset: 0;
+  background: radial-gradient(ellipse 10% 54% at 48% 47%, color-mix(in srgb, var(--shine) 21%, transparent), transparent),
+    radial-gradient(ellipse 16% 50% at 38% 49%, color-mix(in srgb, var(--accent) 22%, transparent), transparent);
+  rotate: 14deg;
   transform-origin: 56% 0;
 }
 .project-light::after {
@@ -316,7 +313,7 @@
 @keyframes project-fade { from { opacity: 0; } }
 @keyframes project-float { 50% { translate: 0 -9px; } }
 @keyframes payment-check { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
-@keyframes light-sweep { from { rotate: -6deg; } to { rotate: 7deg; } }
+@keyframes light-sweep { from { rotate: 8deg; } to { rotate: 21deg; } }
 @keyframes dust-drift { to { translate: 2% -8%; } }
 
 
@@ -341,8 +338,7 @@
   .project-tools svg { width: 1.125rem; height: 1.125rem; }
   .projects-layout a { font-size: .9375rem; }
   #projects[data-expanded="true"] {
-    padding-bottom: 2.75rem;
-    .projects-layout { grid-template-rows: auto 1fr auto auto; gap: .75rem; }
+    padding-bottom: var(--space-xl);
     .project-copy { width: min(100%, 32rem); justify-self: center; }
     .project-model { width: min(64%, max(9rem, 116cqh)); }
     .project-tools { gap: .3rem .875rem; margin-top: .625rem; }
@@ -357,7 +353,10 @@
   @keyframes project-reveal { from { opacity: 0; translate: 0 1rem; } }
 }
 @media (width < 36rem) {
-  .project-model { width: min(86cqw, max(11rem, 110cqh)); }
+  .project-model {
+    top: clamp(57%, 100% - 45cqw, 66%);
+    width: min(86cqw, max(11rem, 110cqh));
+  }
   .project-stage::after { inset: 14% -2% 9%; }
   .project-light { inset: -38% -40% -15%; }
 }
@@ -375,4 +374,10 @@
   .project-model > span span, .project-tools { display: none; }
   .project-intro h3 { font-size: 1.5rem; }
   .project-intro > p { font-size: .8125rem; max-width: none; min-height: 0; margin-top: .25rem; }
+}
+
+@media (width < 52rem) and (orientation: portrait) {
+  .projects-layout { gap: min(.75rem, 1.5svh); }
+  .project-stage { min-height: min(75vw, 50svh, 25rem); }
+  #projects[data-expanded="true"] .project-stage { min-height: min(52vw, 44svh, 18rem); }
 }

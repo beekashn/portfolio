@@ -352,15 +352,10 @@ export function ContactPaper({ phase, onFinish, onOpen, children }: ContactPaper
       <svg className="contact-drawing" viewBox="0 0 680 510" aria-hidden="true"
         stroke="#15243d" strokeWidth="1.6" strokeLinejoin="round" fill="none">
         <defs>
-          <linearGradient id="plane-moving-paper" gradientUnits="userSpaceOnUse" x1="-340" y1="-255" x2="272" y2="-76">
+          <linearGradient id="plane-paper" gradientUnits="userSpaceOnUse" x1="-340" y1="-255" x2="272" y2="-76">
             <stop stopColor="#e9ebee" /><stop offset=".16" stopColor="#fdfdfd" />
             <stop offset=".73" stopColor="#fafbfc" /><stop offset="1" stopColor="#f0f1f3" />
           </linearGradient>
-          <pattern id="plane-paper" patternUnits="userSpaceOnUse" x="-340" y="-255" width="680" height="510"
-            viewBox="56 47 536 444" preserveAspectRatio="none">
-            <rect width="640" height="530" fill="#fafbfc" stroke="none" />
-            <image href="/contact-stationery.svg" width="640" height="530" />
-          </pattern>
           <linearGradient id="plane-spine" x1="0" y1="0" x2="1" y2="1">
             <stop offset=".4" stopColor="#34455e" stopOpacity=".12" />
             <stop offset=".49" stopColor="#34455e" stopOpacity=".57" />

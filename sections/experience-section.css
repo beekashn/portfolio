@@ -1,5 +1,5 @@
 #journey {
-  height: 100svh;
+  height: var(--section-height);
   display: flex;
   padding-top: calc(var(--header-h) + 1.5rem);
   scroll-margin-top: calc(-1 * var(--header-h));
@@ -135,16 +135,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  mask:
-    repeating-linear-gradient(to right, black 0 2px, transparent 2px 25%) center / 100% 60% no-repeat,
-    repeating-linear-gradient(to right, black 0 1px, transparent 1px 3.125%),
-    linear-gradient(black 0 0) right center / 2px 60% no-repeat;
   background:
-    radial-gradient(ellipse 3.5rem .75rem, var(--foreground) 35%, transparent) calc(100% - var(--position)) center / 200% 100% no-repeat,
-    linear-gradient(var(--muted-foreground) 0 0) center / 100% 28% no-repeat,
     repeating-linear-gradient(to right, var(--subtle) 0 2px, transparent 2px 25%) center / 100% 60% no-repeat,
+    repeating-linear-gradient(to right, var(--muted-foreground) 0 1px, transparent 1px 3.125%) center / 100% 28% no-repeat,
     linear-gradient(var(--subtle) 0 0) right center / 2px 60% no-repeat;
-  transition: background-position .55s var(--ease-out);
 }
 .journey-rail::after {
   content: "";
@@ -263,6 +257,10 @@
   .journey-copy button { margin-top: 0; }
   .journey-copy ul { font-size: .8125rem; }
 }
+@media (width <= 48rem) and (orientation: portrait) {
+  #journey { height: auto; min-height: var(--section-height); }
+  .journey-stage { grid-template-rows: minmax(min(62vw, 32svh), 1fr) auto auto; }
+}
 @media (width > 48rem) and (height > 35rem) {
   .journey-story {
     align-self: safe center;
@@ -309,4 +307,8 @@
   .journey-copy button { min-height: 2.125rem; }
   .journey-copy ul { font-size: .75rem; gap: .125rem; padding-top: 0; }
   .journey-story:has([aria-expanded="true"]) article { grid-template-columns: 28% 1fr; gap: .5rem; }
+}
+@media (width <= 48rem) and (orientation: portrait) {
+  .journey-layout { padding-bottom: 2rem; }
+  .journey-timeline { margin-right: calc(5rem - var(--gutter)); }
 }

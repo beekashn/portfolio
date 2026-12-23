@@ -1,7 +1,7 @@
 .contact-section {
   display: grid;
   grid-template-rows: 1fr auto;
-  min-height: 100svh;
+  min-height: 100dvh;
   background: var(--secondary);
   color: var(--foreground);
 }
@@ -124,7 +124,6 @@
 .plane-body { filter: drop-shadow(0 2px 1px #101a2b40) drop-shadow(2px 13px 11px #0b14265c); }
 .contact-stage:is([data-phase="opening"], [data-phase="closing"]) {
   .plane-body { filter: none; }
-  .plane-face { fill: url("#plane-moving-paper"); }
   .contact-note { will-change: transform, opacity; }
 }
 .contact-loop { display: none; }
@@ -572,6 +571,7 @@
 .contact-section a:hover { color: var(--signal); }
 
 @media (max-width: 48rem) {
+  .contact-section { row-gap: 1.5rem; }
   .contact-layout {
     align-self: start;
     grid-template-columns: 1fr;

@@ -6,7 +6,7 @@ import "./about-section.css";
 
 export function AboutSection() {
   return (
-    <SectionReveal className="bg-secondary pb-8 md:pb-12">
+    <SectionReveal className="about-section bg-secondary">
       <section id="about" aria-labelledby="about-title" className="grid">
         <div className="about-layout mx-auto w-full max-w-(--container) px-(--gutter)">
           <p className="about-eyebrow" data-reveal>

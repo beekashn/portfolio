@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
-import { motion, MotionConfig, useInView } from "motion/react";
+import { inView } from "motion";
+import { motion, MotionConfig } from "motion/react";
 import { brandIcons } from "@/components/brand-icons";
 import { projects } from "@/lib/projects";
 import { githubUrl } from "@/lib/site-data";
@@ -56,7 +57,16 @@ export function ProjectsSection() {
   const section = useRef<HTMLElement>(null);
   const drag = useRef({ id: -1, startX: 0, startY: 0, offset: 0 });
   const audio = useRef<{ context: AudioContext; turn: AudioBuffer; reveal?: AudioBuffer; source?: AudioBufferSourceNode } | null>(null);
-  const visible = useInView(section);
+  // Only the CSS animations need visibility changes, not the illustration tree.
+  useEffect(() => {
+    const root = section.current;
+    if (!root) return;
+    return inView(root, () => {
+      root.dataset.visible = "true";
+      return () => { delete root.dataset.visible; };
+    });
+  }, []);
+
   useEffect(() => () => {
     void audio.current?.context.close();
     audio.current = null;
@@ -128,7 +138,7 @@ export function ProjectsSection() {
   return (
     <section id="projects" ref={section} className="bg-secondary" aria-labelledby="projects-title"
       style={{ "--project-light": project.color } as CSSProperties}
-      data-visible={visible} data-expanded={expanded} data-no-click-spark onKeyDown={navigate}>
+      data-expanded={expanded} data-no-click-spark onKeyDown={navigate}>
       <MotionConfig reducedMotion="user" transition={{ duration: .65, ease: [.22, 1, .36, 1] }}>
         <div className="projects-layout mx-auto w-full max-w-(--container) px-(--gutter)">
           <header>

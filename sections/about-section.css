@@ -1,5 +1,7 @@
+.about-section { padding-bottom: 3rem; }
+
 #about {
-  min-height: 100svh;
+  min-height: var(--section-height);
   padding-top: calc(var(--header-h) + 1.5rem);
   scroll-margin-top: calc(-1 * var(--header-h));
   overflow: clip;
@@ -166,6 +168,15 @@
     object-fit: contain;
     object-position: center bottom;
   }
+}
+
+@media (width < 52rem), (width < 62rem) and (height < 36rem) {
+  .about-section { padding-bottom: 0; }
+}
+
+@media (width < 52rem) and (max-aspect-ratio: 4/5), (width < 35rem) {
+  .about-layout { row-gap: 1.25rem; }
+  .about-portrait { min-height: clamp(14rem, 84vw, 24rem); }
 }
 
 @media (width >= 35rem) and (height <= 36rem) {

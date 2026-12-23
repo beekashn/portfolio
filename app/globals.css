@@ -67,6 +67,8 @@
   --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
 
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --header-h: 64px;
+  /* Reserve room for the browser bars without shifting sections on scroll. */
+  --section-height: max(100svh, calc(100lvh - var(--header-h)));
   --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500;
 
@@ -259,6 +261,14 @@
   --color-key-face: var(--color-panel-key);
   --color-key-border: var(--color-panel-rule-2);
   --shadow-key: var(--shadow-key-panel);
+}
+
+@media (width < 48rem) and (orientation: portrait) {
+  /* Use the next section's header inset for part of the space below the last row. */
+  #main :is(#skills, #projects[data-expanded="false"]) {
+    min-height: max(100svh - 2.5rem, 100lvh - var(--header-h));
+    padding-bottom: 1rem;
+  }
 }
 
 @layer base {
