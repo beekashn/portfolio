@@ -1,4 +1,4 @@
-type Preference = "muted" | "hidden";
+type Preference = "muted" | "hidden" | "visited";
 const preferences: Partial<Record<Preference, boolean>> = {};
 
 export function pingPreference(key: Preference): boolean {
@@ -28,6 +28,6 @@ export function subscribeToPingPreferences(refresh: () => void) {
   return () => window.removeEventListener("ping:preferences", refresh);
 }
 
-export function notifyPing(section: "skills" | "projects" | "contact") {
-  window.dispatchEvent(new Event(`ping:${section}`));
+export function notifyPing(action: "skills" | "projects" | "contact" | "email-copied") {
+  window.dispatchEvent(new Event(`ping:${action}`));
 }

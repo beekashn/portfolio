@@ -1,22 +1,30 @@
 "use client";
 
-import { ArrowRight, Bot, EyeOff, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowRight, Bot, EyeOff, RotateCcw, Terminal, Volume2, VolumeX, X } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { BackToTopButton } from "@/components/back-to-top-button";
 import ClickSpark from "@/components/click-spark";
+import { openTerminal } from "@/components/developer-tools";
 import { ContactGreeting, useContactGuide } from "@/components/contact-guide";
 import { PingLine } from "@/components/ping-line";
 import { followSection, onLeft } from "@/components/ping-placement";
-import { followScroll, traceLoop } from "@/components/ping-motion";
+import { followScroll, throwPath, traceLoop, trackThrow } from "@/components/ping-motion";
 import { gsap, REDUCED_MOTION } from "@/lib/gsap";
 import { pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
 import { githubUrl, navItems, sectionNumber } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./ping.css";
 
+function homeGreeting(hour: number, returning: boolean) {
+  if (hour < 5 || hour >= 22) {
+    return returning ? "Welcome back, night owl!" : "Up late? I’m Ping. Want a tour?";
+  }
+  const period = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+  return returning ? `Welcome back! How’s your ${period}?` : `Good ${period}! I’m Ping. Want a tour?`;
+}
+
 const tips: Record<string, React.ReactNode> = {
-  home: <PingLine>Namaste! I’m Ping. Want a tour?</PingLine>,
   about: <PingLine>Bikash builds reliable APIs.</PingLine>,
   skills: <PingLine>Pick a tool to see it in use.</PingLine>,
   projects: <PingLine>Tap the center project for details.</PingLine>,
@@ -61,6 +69,8 @@ function play(ping: HTMLDivElement, frames: Keyframe[], duration: number, iterat
 }
 
 if (process.env.NODE_ENV === "development") {
+  console.assert(new Set([0, 5, 12, 17, 22].map(hour => homeGreeting(hour, false))).size === 4,
+    "Ping has four local-time greetings.");
   console.assert(navItems.every(({ id }) => tips[id]), "Each stop needs a tip.");
   console.assert(boost.at(-1)?.backgroundPosition === "100% 100%", "Ping's flight ends on the last pose.");
 }
@@ -70,15 +80,39 @@ function center(element: Element) {
   return { left: left + width / 2, top: top + height / 2 };
 }
 
-function dance(ping: HTMLDivElement) {
-  if (!play(ping, wave, 1320)) return;
-  ping.querySelector(".ping-guide")!.animate([
+function reach(ping: HTMLDivElement, dx: number, dy: number, duration: number) {
+  const hand = dx > 0 ? mirroredWave : wave;
+  if (!play(ping, hand.slice(0, 13), duration / 2, 2)) return;
+  const angle = Math.atan2(dy, dx);
+  // Translate independently of the sprite's mirrored scale.
+  ping.querySelector(".ping-bot")!.animate([
+    { translate: "0 0", rotate: "0deg" },
+    { translate: `${Math.cos(angle) * 14}% ${Math.sin(angle) * 14}%`, rotate: dx > 0 ? "9deg" : "-9deg" },
+    { translate: "0 0", rotate: "0deg" },
+  ], { duration, easing: "ease-in-out", id: "ping-reach" });
+}
+
+function dance(ping: HTMLDivElement, secret = false) {
+  if (!play(ping, wave, 1320, secret ? 2 : 1)) return;
+  const guide = ping.querySelector(".ping-guide")!;
+  guide.getAnimations().find(animation => animation.id === "ping-dance")?.cancel();
+  guide.animate([
     { transform: "none" },
     { transform: "translate(-6%, -14%) rotate(-12deg)" },
     { transform: "translateY(3%) scale(1.04, .96)" },
     { transform: "translate(6%, -14%) rotate(12deg)" },
     { transform: "none" },
-  ], { duration: 660, iterations: 2, easing: "ease-in-out", id: "ping-dance" });
+  ], { duration: 660, iterations: secret ? 4 : 2, easing: "ease-in-out", id: "ping-dance" });
+  if (secret) {
+    guide.querySelector(".ping-bot")!.animate([
+      { transform: "none" },
+      { transform: "translateY(6%) scale(1.1, .9)", offset: .28 },
+      { transform: "translateY(-42%) rotate(180deg)", offset: .45 },
+      { transform: "translateY(4%) rotate(360deg) scale(1.08, .92)", offset: .62 },
+      { transform: "rotate(360deg)", offset: .72 },
+      { transform: "rotate(360deg)" },
+    ], { duration: 2640, easing: "ease-in-out", id: "ping-spin" });
+  }
 }
 
 function enterFromRight(ping: HTMLDivElement, greet: () => void) {
@@ -181,6 +215,7 @@ function greetConsole() {
 Hey, curious developer!%c
 I’m Ping, Bikash’s little assistant.
 You found my hiding spot in the console.
+Try ping.help() to see my commands.
 
 Explore Bikash’s projects on GitHub
 ${githubUrl}`,
@@ -223,6 +258,7 @@ export function Ping({ section }: { section: string }) {
 
 function PingGuide({ section }: { section: string }) {
   const [contactPrompt] = useContactGuide();
+  const [greeting] = useState(() => homeGreeting(new Date().getHours(), pingPreference("visited")));
   const { resolvedTheme } = useTheme();
   const previousTheme = useRef(resolvedTheme);
   const muted = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("muted"));
@@ -238,7 +274,8 @@ function PingGuide({ section }: { section: string }) {
   const lastTap = useRef(-Infinity);
   const taps = useRef(0);
   const refreshTip = useRef<(line?: string) => void>(() => {});
-  const drag = useRef({ id: -1, x: 0, y: 0, left: 0, top: 0, moved: false, trace: traceLoop(0, 0) });
+  const drag = useRef({ id: -1, x: 0, y: 0, left: 0, top: 0, moved: false, trace: traceLoop(0, 0), track: trackThrow(0, 0, 0) });
+  const toss = useRef<Animation | null>(null);
   const [position, setPosition] = useState<{ section: string; x: number; y: number } | null>(null);
   const flight = useRef<gsap.core.Timeline | null>(null);
   const audio = useRef<{ context: AudioContext; jet: AudioBuffer } | null>(null);
@@ -276,6 +313,7 @@ function PingGuide({ section }: { section: string }) {
     menu.current?.hidePopover();
     setTouring(true);
     setReply("");
+    toss.current?.cancel();
     setPosition(null);
     scrollToTop();
     if (section === "home") refreshTip.current();
@@ -284,10 +322,19 @@ function PingGuide({ section }: { section: string }) {
   function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0 || flight.current) return;
     event.currentTarget.getAnimations().find(animation => animation.id === "ping-dance")?.cancel();
+    event.currentTarget.querySelector(".ping-bot")!.getAnimations()
+      .filter(animation => animation.id === "ping-spin" || animation.id === "ping-reach")
+      .forEach(animation => animation.cancel());
+    const origin = center(event.currentTarget);
+    if (toss.current?.playState === "running") {
+      toss.current.cancel();
+      setPosition({ section, x: origin.left * 100 / document.documentElement.clientWidth, y: origin.top * 100 / window.innerHeight });
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
-      ...center(event.currentTarget), moved: false, trace: traceLoop(event.clientX, event.clientY),
+      ...origin, moved: false, trace: traceLoop(event.clientX, event.clientY),
+      track: trackThrow(event.clientX, event.clientY, event.timeStamp),
     };
     hold.current = window.setTimeout(openControls, 550);
   }
@@ -295,6 +342,7 @@ function PingGuide({ section }: { section: string }) {
   function movePing(event: ReactPointerEvent<HTMLButtonElement>) {
     const start = drag.current;
     if (start.id !== event.pointerId || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    start.track(event.clientX, event.clientY, event.timeStamp);
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (!start.moved) {
@@ -319,10 +367,28 @@ function PingGuide({ section }: { section: string }) {
     });
   }
 
+  function release(event: ReactPointerEvent<HTMLButtonElement>) {
+    window.clearTimeout(hold.current);
+    const start = drag.current;
+    if (start.id !== event.pointerId || !start.moved || window.matchMedia(REDUCED_MOTION).matches) return;
+    const { vx, vy } = start.track(event.clientX, event.clientY, event.timeStamp);
+    const guide = event.currentTarget;
+    const { left, top } = center(guide);
+    const width = document.documentElement.clientWidth, height = window.innerHeight;
+    const path = throwPath(left, top, vx, vy, width, height, guide.offsetWidth / 2 + 4);
+    const end = path.at(-1);
+    if (!end) return;
+    setPosition({ section, x: end.left * 100 / width, y: end.top * 100 / height });
+    toss.current = guide.animate(path.map(p => ({ left: `${p.left}px`, top: `${p.top}px` })), {
+      duration: (path.length - 1) * 16, id: "ping-throw",
+    });
+  }
+
   function drop(guide: HTMLButtonElement) {
     window.clearTimeout(hold.current);
     guide.removeAttribute("data-dragging");
     dragging.current?.cancel();
+    if (toss.current?.playState === "running") return;
     if (drag.current.moved && !window.matchMedia(REDUCED_MOTION).matches) {
       guide.animate({ translate: ["0 0", "0 4px", "0 -6px", "0 1px", "0 0"] }, { duration: 390, easing: "ease-out" });
     }
@@ -354,6 +420,7 @@ function PingGuide({ section }: { section: string }) {
 
   function launch() {
     if (flight.current) return;
+    toss.current?.cancel();
     const ping = root.current!;
     const pack = ping.querySelector<HTMLButtonElement>(".ping-pack")!;
     if (pack.disabled) return scrollToTop();
@@ -429,6 +496,7 @@ function PingGuide({ section }: { section: string }) {
   useEffect(() => {
     const ping = root.current!;
     const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
+    savePingPreference("visited", true);
     const reduced = window.matchMedia(REDUCED_MOTION);
     const stopScroll = followScroll(ping, reduced);
     let rest: number | undefined;
@@ -476,6 +544,8 @@ function PingGuide({ section }: { section: string }) {
     reduced.addEventListener("change", wake);
     wake();
     let idle: number | undefined;
+    let nearby = false;
+    let nextReach = 0;
     function faceTip() {
       window.clearTimeout(idle);
       ping.style.removeProperty("--col");
@@ -484,8 +554,18 @@ function PingGuide({ section }: { section: string }) {
     function look(event: PointerEvent) {
       if (event.pointerType !== "mouse" || reduced.matches || flight.current || guide.hasPointerCapture(event.pointerId)) return;
       const { left, top } = center(guide);
-      const dx = (event.clientX - left) / window.innerWidth;
-      const dy = (event.clientY - top) / window.innerHeight;
+      const x = event.clientX - left, y = event.clientY - top;
+      const dx = x / window.innerWidth;
+      const dy = y / window.innerHeight;
+      const distance = Math.hypot(x, y);
+      if (distance > 155) nearby = false;
+      if (!nearby && distance < 105 && !event.buttons && performance.now() > nextReach &&
+        ping.hasAttribute("data-ready") && !ping.hasAttribute("data-docked") && !ping.querySelector(":popover-open") &&
+        !guide.getAnimations().length && !guide.getAnimations({ subtree: true }).some(animation => animation.id === "ping-pose")) {
+        nearby = true;
+        nextReach = performance.now() + 10_000;
+        reach(ping, x, y, 640);
+      }
       ping.style.setProperty("--col", String(Math.round(4 + 4 * Math.tanh(dx * 2))));
       ping.style.setProperty("--row", String(Math.round(2 + 2 * Math.tanh(dy * 3))));
       window.clearTimeout(idle);
@@ -524,6 +604,7 @@ function PingGuide({ section }: { section: string }) {
     let fade: Animation | undefined;
     let timer: number | undefined;
     let cancelEntry: (() => void) | undefined;
+    let delivery: Animation | undefined;
     function showTip(line = "") {
       if (flight.current || panel.matches(":popover-open") ||
         document.querySelector('dialog[open], [data-menu-open="true"]')) return;
@@ -534,6 +615,11 @@ function PingGuide({ section }: { section: string }) {
       } else message.showPopover();
     }
     refreshTip.current = showTip;
+    function emailCopied() {
+      if (flight.current || ping.querySelector("[data-dragging]")) return;
+      showTip("Bikash’s email copied!");
+      play(ping, wave, 1200);
+    }
     function reactToSection() {
       if (section === "contact") {
         if (flight.current || ping.querySelector("[data-dragging]") || !play(ping, reaction("glow"), 300, 2)) return;
@@ -552,8 +638,31 @@ function PingGuide({ section }: { section: string }) {
       showTip(section === "skills" ? "Quite a toolbox, right?" : "Deploying my next adventure…");
     }
     function download(event: MouseEvent) {
-      if (!(event.target instanceof Element) || !event.target.closest('a[download][href$=".pdf"]')) return;
-      showTip("Taking a copy of Bikash’s CV?");
+      const link = event.target instanceof Element && event.target.closest('a[download][href$=".pdf"]');
+      if (!link || event.defaultPrevented || flight.current || ping.querySelector("[data-dragging]")) return;
+      const handedOver = () => showTip("Here’s Bikash’s CV!");
+      if (window.matchMedia(REDUCED_MOTION).matches) return handedOver();
+      delivery?.cancel();
+      cancelEntry?.();
+      ping.dataset.ready = "";
+      message.hidePopover();
+      window.clearTimeout(timer);
+      const bot = ping.querySelector(".ping-bot")!;
+      const from = center(bot);
+      const to = center(link);
+      const side = from.left < to.left ? 1 : -1;
+      const hand = from.left + side * bot.getBoundingClientRect().width * .47;
+      reach(ping, side, 0, 960);
+      delivery = ping.querySelector(".ping-cv")!.animate([
+        { left: from.left + "px", top: from.top + "px", opacity: 0, transform: "scale(.2)" },
+        { left: hand + "px", top: from.top + "px", opacity: 1, transform: `rotate(${side * 12}deg)`, offset: .23 },
+        { left: hand + "px", top: from.top - 7 + "px", opacity: 1, transform: "rotate(0deg)", offset: .42 },
+        { left: (hand + to.left) / 2 + "px", top: Math.max(24, (from.top + to.top) / 2 - 70) + "px",
+          opacity: 1, transform: `rotate(${side * 16}deg)`, offset: .7 },
+        { left: to.left + "px", top: to.top - 12 + "px", opacity: 1, transform: "scale(.95)", offset: .91 },
+        { left: to.left + "px", top: to.top + "px", opacity: 0, transform: "scale(.25)" },
+      ], { duration: 1220, easing: "ease-in-out" });
+      delivery.onfinish = handedOver;
     }
     function scheduleDismiss(event: ToggleEvent) {
       window.clearTimeout(timer);
@@ -573,16 +682,33 @@ function PingGuide({ section }: { section: string }) {
       });
       fade.onfinish = () => message.hidePopover();
     }
-    function dismiss(event: KeyboardEvent) {
+    let matched = 0, lastKey = 0;
+    function handleKey(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.isComposing && message.matches(":popover-open")) {
         message.hidePopover();
       }
+      if (event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+        event.defaultPrevented || (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.closest("input, textarea, select, [role=textbox]")))) {
+        matched = 0;
+        return;
+      }
+      if (event.timeStamp - lastKey > 1200) matched = 0;
+      lastKey = event.timeStamp;
+      const key = event.key.toLowerCase();
+      matched = key === "ping"[matched] ? matched + 1 : key === "p" ? 1 : 0;
+      if (matched !== 4) return;
+      matched = 0;
+      if (flight.current || panel.matches(":popover-open") || ping.querySelector("[data-dragging]")) return;
+      showTip("Dance mode unlocked!");
+      dance(ping, true);
     }
     // Opening a tip by hand counts as this section's introduction.
     message.addEventListener("beforetoggle", scheduleDismiss);
     window.addEventListener(`ping:${section}`, reactToSection, { once: section !== "contact" });
+    window.addEventListener("ping:email-copied", emailCopied);
     document.addEventListener("click", download);
-    window.addEventListener("keydown", dismiss);
+    window.addEventListener("keydown", handleKey);
     const stopFollowing = followSection(ping, section);
     if (!ping.hasAttribute("data-ready") && section === "home" && !window.scrollY && !reduced) {
       cancelEntry = enterFromRight(ping, showTip);
@@ -597,14 +723,17 @@ function PingGuide({ section }: { section: string }) {
     return () => {
       window.clearTimeout(hold.current);
       window.removeEventListener(`ping:${section}`, reactToSection);
+      window.removeEventListener("ping:email-copied", emailCopied);
       document.removeEventListener("click", download);
       if (panel.matches(":popover-open")) panel.hidePopover();
       setReply("");
       window.clearTimeout(timer);
       cancelEntry?.();
+      delivery?.cancel();
       fade?.cancel();
+      toss.current?.cancel();
       message.removeEventListener("beforetoggle", scheduleDismiss);
-      window.removeEventListener("keydown", dismiss);
+      window.removeEventListener("keydown", handleKey);
       stopFollowing();
     };
   }, [section]);
@@ -618,6 +747,7 @@ function PingGuide({ section }: { section: string }) {
       data-placed={position ? (position.y < 50 ? "top" : "bottom") : undefined}
       style={position ? { "--pin-x": `${position.x}%`, "--pin-y": `${position.y}dvh` } as CSSProperties : undefined}
       data-left={position ? position.x < 50 : onLeft(section)}>
+      <span className="ping-cv" aria-hidden="true">CV</span>
       {contact && (
         <ClickSpark ref={celebration} className="pointer-events-none fixed top-0 left-0"
           shape="star" sparkColor={["#ff995f", "#54ffec", "#ffcd83"]} sparkCount={7}
@@ -635,7 +765,7 @@ function PingGuide({ section }: { section: string }) {
           }
         }}
         onPointerDown={startDrag} onPointerMove={movePing}
-        onPointerUp={() => window.clearTimeout(hold.current)}
+        onPointerUp={release}
         onPointerCancel={() => window.clearTimeout(hold.current)}
         onLostPointerCapture={event => drop(event.currentTarget)}
         onClick={event => {
@@ -666,6 +796,7 @@ function PingGuide({ section }: { section: string }) {
         <p aria-live="polite">{progress && <span className="ping-progress">{progress}</span>}
           {reply ? <PingLine>{reply}</PingLine>
           : contact && contactPrompt ? <PingLine>{contactPrompt}</PingLine>
+          : section === "home" ? <PingLine>{greeting}</PingLine>
           : tips[section]}</p>
         <p className="ping-landing"><PingLine>Back at the top!</PingLine></p>
         <button type="button" className="ping-next" popoverTarget="ping-tip" popoverTargetAction="hide"
@@ -684,6 +815,11 @@ function PingGuide({ section }: { section: string }) {
         <button type="button" onClick={() => savePingPreference("muted", !muted)}>
           {muted ? <Volume2 /> : <VolumeX />} {muted ? "Unmute sounds" : "Mute sounds"}
         </button>
+        <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" onClick={() => {
+          menu.current?.hidePopover();
+          root.current?.querySelector<HTMLButtonElement>(".ping-guide")?.focus({ preventScroll: true });
+          openTerminal();
+        }}><Terminal /> Open terminal</button>
         <button type="button" onClick={restartTour}><RotateCcw /> Restart tour</button>
         <button type="button" onClick={() => savePingPreference("hidden", true)}><EyeOff /> Hide Ping</button>
       </div>

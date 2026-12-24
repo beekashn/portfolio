@@ -29,7 +29,7 @@
   color: var(--subtle);
 }
 #journey button { cursor: pointer; }
-.journey-layout :is(button, a):focus-visible { outline: 2px solid var(--foreground); outline-offset: 4px; }
+
 .journey-layout a, .journey-copy button {
   display: inline-flex;
   align-items: center;

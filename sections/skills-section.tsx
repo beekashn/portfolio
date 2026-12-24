@@ -5,39 +5,11 @@ import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Keyboard, Languages, 
 import Image from "next/image";
 import { notifyPing, pingPreference } from "@/lib/ping";
 import { sectionNumber } from "@/lib/site-data";
+import { tools } from "@/lib/skills";
 import "./skills-section.css";
 
 const letters = "QWERTYUIOPASDFGHJKLZXCVBN";
 const columns = ["QA", "WS", "EDZ", "RFX", "TGC", "YHV", "UJB", "IKN", "OL", "P"];
-const tools = [
-  ["Node.js", "nodejs", "I build APIs for search, login and account management.", "Backend"],
-  ["TypeScript", "typescript", "I define the data that API routes and services exchange.", "Backend"],
-  ["JavaScript", "javascript", "I handle browser events and asynchronous requests.", "Frontend"],
-  ["Express", "express", "I write middleware for authentication and error handling.", "Backend"],
-  ["React", "react", "I build interactive interfaces from reusable components.", "Frontend"],
-  ["Next.js", "nextjs", "I use API routes to connect the tenant portal to Stripe.", "Frontend"],
-  ["Tailwind CSS", "tailwindcss", "I style responsive layouts and support light and dark themes.", "Frontend"],
-  ["Vite", "vite", "I run local development servers and build frontend assets.", "Frontend"],
-
-  ["PostgreSQL", "postgresql", "I model property records and query them for search results.", "Data & caching"],
-  ["Redis", "redis", "I cache frequent queries and set expiry times for results.", "Data & caching"],
-  ["MongoDB", "mongodb", "I store and query records with nested document structures.", "Data & caching"],
-  ["MySQL", "mysql", "I use joins to retrieve related records across tables.", "Data & caching"],
-  ["Firebase", "firebase", "I keep payment records in Firestore as Stripe events arrive.", "Data & caching"],
-  ["Stripe", "stripe", "I start checkout sessions and process payment webhooks.", "Backend"],
-  ["SendGrid", "sendgrid", "I send email notifications when a payment changes status.", "Backend"],
-  ["JWT", "jwt", "I verify signed tokens to protect API routes.", "Backend"],
-
-  ["Docker", "docker", "I package services as images for repeatable deployments.", "DevOps"],
-  ["AWS", "aws", "I deploy images from ECR to EC2 and manage settings with SSM.", "DevOps"],
-  ["Git", "git", "I track changes and isolate work on branches.", "DevOps"],
-  ["GitHub", "github", "I manage repositories and review changes in pull requests.", "DevOps"],
-  ["GitHub Actions", "github-actions", "I automate image builds and releases to AWS.", "DevOps"],
-  ["Nginx", "nginx", "I handle HTTPS and proxy incoming requests to backend services.", "DevOps"],
-  ["Prometheus", "prometheus", "I collect request metrics from API services.", "DevOps"],
-  ["Grafana", "grafana", "I chart request rates, latency and errors from Prometheus.", "DevOps"],
-  ["Postman", "postman", "I test endpoints with different payloads and headers.", "Backend"],
-] as const;
 
 const categories = ["All tools", "Backend", "Frontend", "Data & caching", "DevOps"].map(name => ({
   name,

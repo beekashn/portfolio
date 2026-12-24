@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { notifyPing } from "@/lib/ping";
 
 export function ContactEmail({ email }: { email: string }) {
   const [feedback, setFeedback] = useState("");
@@ -16,6 +17,7 @@ export function ContactEmail({ email }: { email: string }) {
     try {
       await navigator.clipboard.writeText(email);
       setFeedback("Copied");
+      notifyPing("email-copied");
     } catch {
       setFeedback("Select the address to copy it.");
     }
@@ -23,7 +25,11 @@ export function ContactEmail({ email }: { email: string }) {
 
   return (
     <div className="contact-email">
-      <a href={`mailto:${email}`}>{email}</a>
+      <a href={`mailto:${email}`} onCopy={event => {
+        if (event.isTrusted && !event.defaultPrevented && window.getSelection()?.toString().trim() === email) {
+          notifyPing("email-copied");
+        }
+      }}>{email}</a>
       <button type="button" onClick={copyEmail} aria-label="Copy email address">
         {feedback === "Copied" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       </button>

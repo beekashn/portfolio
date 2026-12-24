@@ -11,7 +11,7 @@ function SelectTrigger({ children, ...props }: ComponentProps<typeof SelectPrimi
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
-      className="inline-flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg border border-border-strong bg-background px-2.5 text-sm text-foreground shadow-xs outline-none transition-colors hover:border-subtle focus-visible:ring-2 focus-visible:ring-foreground/40 data-[state=open]:border-subtle"
+      className="inline-flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg border border-border-strong bg-background px-2.5 text-sm text-foreground shadow-xs transition-colors hover:border-subtle data-[state=open]:border-subtle"
       {...props}
     >
       {children}

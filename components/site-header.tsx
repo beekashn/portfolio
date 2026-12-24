@@ -102,7 +102,7 @@ export function SiteHeader() {
           type="button"
           onClick={handleHomeClick}
           aria-label="Bikash Basaula, back to top"
-          className="inline-flex min-h-11 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 font-(family-name:--font-display) text-lg leading-none font-semibold tracking-[-.02em] whitespace-nowrap text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [&_img]:size-7 [&_img]:shrink-0 [&_img]:rounded-full [&_img]:object-cover"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 font-(family-name:--font-display) text-lg leading-none font-semibold tracking-[-.02em] whitespace-nowrap text-foreground focus-visible:outline-offset-4 [&_img]:size-7 [&_img]:shrink-0 [&_img]:rounded-full [&_img]:object-cover"
         >
           <Image src="/bikash-avatar.webp" alt="" width={28} height={28} priority />
           <span className="hidden min-[23rem]:inline">Bikash Basaula</span>
@@ -124,7 +124,7 @@ export function SiteHeader() {
                 type="button"
                 aria-current={active ? "true" : undefined}
                 onClick={() => scrollToSection(item.id)}
-                className="relative min-h-11 cursor-pointer border-0 bg-transparent px-3 font-(family-name:--font-display) text-[.9375rem] leading-none font-medium whitespace-nowrap text-subtle transition-colors hover:text-foreground active:text-subtle aria-current:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring after:absolute after:right-3 after:bottom-2 after:left-3 after:h-0.5 after:origin-left after:scale-x-0 after:bg-signal after:transition-transform after:content-[''] aria-current:after:scale-x-100"
+                className="relative min-h-11 cursor-pointer border-0 bg-transparent px-3 font-(family-name:--font-display) text-[.9375rem] leading-none font-medium whitespace-nowrap text-subtle transition-colors hover:text-foreground active:text-subtle aria-current:text-foreground focus-visible:-outline-offset-2 after:absolute after:right-3 after:bottom-2 after:left-3 after:h-0.5 after:origin-left after:scale-x-0 after:bg-signal after:transition-transform after:content-[''] aria-current:after:scale-x-100"
               >
                 {item.label}
               </button>
@@ -139,7 +139,7 @@ export function SiteHeader() {
             ref={menuButtonRef}
             type="button"
             onClick={() => setMobileOpen((open) => !open)}
-            className="inline-flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full border-0 bg-transparent p-0 text-foreground transition-colors duration-200 hover:bg-muted active:bg-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-4.5 [&_svg]:shrink-0 relative md:hidden"
+            className="inline-flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full border-0 bg-transparent p-0 text-foreground transition-colors duration-200 hover:bg-muted active:bg-border [&_svg]:size-4.5 [&_svg]:shrink-0 relative md:hidden"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
@@ -164,7 +164,7 @@ export function SiteHeader() {
                   setMobileOpen(false);
                   scrollToSection(item.id);
                 }}
-                className="flex min-h-14 cursor-pointer items-center border-0 border-t border-border bg-transparent p-0 text-left font-(family-name:--font-display) text-xl leading-none font-medium tracking-[-.02em] text-subtle transition-colors first:border-t-0 hover:text-foreground active:text-muted-foreground aria-current:text-signal-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="flex min-h-14 cursor-pointer items-center border-0 border-t border-border bg-transparent p-0 text-left font-(family-name:--font-display) text-xl leading-none font-medium tracking-[-.02em] text-subtle transition-colors first:border-t-0 hover:text-foreground active:text-muted-foreground aria-current:text-signal-foreground focus-visible:-outline-offset-2"
               >
                 {item.label}
               </button>

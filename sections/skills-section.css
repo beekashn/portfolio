@@ -134,9 +134,11 @@
 .skills-keys kbd { visibility: hidden; font: 500 1.3rem var(--font-code); }
 .skills-keys[data-shortcuts="true"] img { visibility: hidden; }
 .skills-keys[data-shortcuts="true"] kbd { visibility: visible; }
-.skills-keys label:has(:focus-visible) span {
-  outline: 2px solid var(--foreground);
-  outline-offset: 5px;
+@media (forced-colors: active), (prefers-contrast: more) {
+  .skills-keys label:has(:focus-visible) span {
+    outline: 2px solid var(--foreground);
+    outline-offset: 5px;
+  }
 }
 
 .dark .skills-workspace img:is([src$="/express.svg"], [src$="/github.svg"], [src$="/nextjs.svg"]) { filter: invert(1); }

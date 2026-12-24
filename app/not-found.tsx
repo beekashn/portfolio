@@ -13,9 +13,9 @@ export default function NotFound() {
             <h1 id="not-found-title" className="my-4 font-(family-name:--font-display) text-[clamp(2.8rem,6.2vw,6.5rem)] leading-[.99] font-semibold tracking-[-.055em] md:my-6">This route<br /><em className="text-muted-foreground not-italic">doesn’t exist.</em></h1>
             <p className="max-w-105 text-sm leading-relaxed text-subtle md:text-[17px]">The request reached the server, but there’s nothing at this address. Let’s get you back to a known route.</p>
             <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 md:mt-9">
-              <Link href="/" className="inline-flex min-h-12 items-center justify-center gap-2.5 bg-signal px-[19px] text-sm font-medium text-primary-foreground no-underline transition-colors hover:bg-signal-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:transition-none"><ArrowLeft size={17} aria-hidden="true" /> Back to home</Link>
+              <Link href="/" className="inline-flex min-h-12 items-center justify-center gap-2.5 bg-signal px-[19px] text-sm font-medium text-primary-foreground no-underline transition-colors hover:bg-signal-hover focus-visible:outline-offset-4 motion-reduce:transition-none"><ArrowLeft size={17} aria-hidden="true" /> Back to home</Link>
               {hasProjects && (
-                <Link href="/#projects" className="inline-flex min-h-12 items-center gap-2.5 text-sm font-medium text-foreground no-underline transition-colors hover:text-signal-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:transition-none">Explore projects <ArrowUpRight size={16} aria-hidden="true" /></Link>
+                <Link href="/#projects" className="inline-flex min-h-12 items-center gap-2.5 text-sm font-medium text-foreground no-underline transition-colors hover:text-signal-foreground focus-visible:outline-offset-4 motion-reduce:transition-none">Explore projects <ArrowUpRight size={16} aria-hidden="true" /></Link>
               )}
             </div>
           </section>

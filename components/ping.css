@@ -79,6 +79,35 @@
 }
 .ping-guide[data-dragging] { cursor: grabbing; }
 
+@media (forced-colors: none) {
+  .ping-guide:focus-visible { outline: none; }
+  .ping-guide:focus-visible .ping-bot { filter: drop-shadow(0 0 4px var(--system)); }
+}
+
+.ping-cv {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  translate: -50% -50%;
+  width: 28px;
+  height: 36px;
+  padding: 4px;
+  border-radius: 3px;
+  background: linear-gradient(225deg, transparent 5px, #ffad73 5px 10px, #fff 10px);
+  filter: drop-shadow(0 3px 5px #10172145);
+  color: #18212a;
+  font: 600 10px/1.1 var(--font-code);
+}
+.ping-cv::after {
+  content: "";
+  display: block;
+  margin-top: 4px;
+  height: 2px;
+  background: #e7854e;
+  box-shadow: 0 4px #97a2af, 0 8px #97a2af;
+}
+
 #ping-options {
   position: fixed;
   inset: auto;
