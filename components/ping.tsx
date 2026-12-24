@@ -4,13 +4,14 @@ import { ArrowRight, Bot, EyeOff, RotateCcw, Volume2, VolumeX, X } from "lucide-
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { BackToTopButton } from "@/components/back-to-top-button";
+import ClickSpark from "@/components/click-spark";
 import { ContactGreeting, useContactGuide } from "@/components/contact-guide";
 import { PingLine } from "@/components/ping-line";
 import { followSection, onLeft } from "@/components/ping-placement";
 import { followScroll, traceLoop } from "@/components/ping-motion";
 import { gsap, REDUCED_MOTION } from "@/lib/gsap";
 import { pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
-import { navItems, sectionNumber } from "@/lib/site-data";
+import { githubUrl, navItems, sectionNumber } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./ping.css";
 
@@ -168,7 +169,44 @@ function makeJetSound(context: AudioContext) {
   return buffer;
 }
 
+let consoleGreeted = false;
+
+function greetConsole() {
+  if (consoleGreeted) return;
+  consoleGreeted = true;
+
+  function greet(style = "") {
+    console.log(
+      `%c %c
+Hey, curious developer!%c
+I’m Ping, Bikash’s little assistant.
+You found my hiding spot in the console.
+
+Explore Bikash’s projects on GitHub
+${githubUrl}`,
+      style,
+      "color: #ff995f; font-family: monospace; font-weight: bold",
+      "",
+    );
+  }
+
+  // DevTools accepts data URLs for console backgrounds. Use one frame of Ping's wave.
+  const sheet = new Image();
+  sheet.onerror = () => greet();
+  sheet.onload = () => {
+    const size = sheet.naturalWidth / 9;
+    const frame = document.createElement("canvas");
+    frame.width = frame.height = size;
+    const ctx = frame.getContext("2d");
+    if (!ctx) return greet();
+    ctx.drawImage(sheet, 7 * size, 10 * size, size, size, 0, 0, size, size);
+    greet(`background: url("${frame.toDataURL()}") no-repeat center / contain; padding: 64px; font-size: 1px;`);
+  };
+  sheet.src = window.devicePixelRatio >= 1.5 ? "/ping@2x.webp" : "/ping.webp";
+}
+
 export function Ping({ section }: { section: string }) {
+  useEffect(greetConsole, []);
   const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
 
   if (hidden === null) return <div className="ping" />;
@@ -192,6 +230,7 @@ function PingGuide({ section }: { section: string }) {
   const [touring, setTouring] = useState(false);
   const contact = section === "contact";
   const root = useRef<HTMLDivElement>(null);
+  const celebration = useRef<React.ComponentRef<typeof ClickSpark>>(null);
   const tip = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const hold = useRef<number | undefined>(undefined);
@@ -495,7 +534,21 @@ function PingGuide({ section }: { section: string }) {
       } else message.showPopover();
     }
     refreshTip.current = showTip;
-    function reactToSelection() {
+    function reactToSection() {
+      if (section === "contact") {
+        if (flight.current || ping.querySelector("[data-dragging]") || !play(ping, reaction("glow"), 300, 2)) return;
+        const bot = ping.querySelector<HTMLElement>(".ping-bot")!;
+        const { left, top } = center(bot);
+        celebration.current?.spark(left, top);
+        bot.animate([
+          { transform: "none" },
+          { transform: "translateY(5%) scale(1.07, .92)", offset: .15, easing: "ease-out" },
+          { transform: "translateY(-32%) rotate(-7deg)", offset: .46, easing: "ease-in" },
+          { transform: "translateY(4%) scale(1.06, .94)", offset: .8, easing: "ease-out" },
+          { transform: "none" },
+        ], { duration: 600 });
+        return;
+      }
       showTip(section === "skills" ? "Quite a toolbox, right?" : "Deploying my next adventure…");
     }
     function download(event: MouseEvent) {
@@ -527,7 +580,7 @@ function PingGuide({ section }: { section: string }) {
     }
     // Opening a tip by hand counts as this section's introduction.
     message.addEventListener("beforetoggle", scheduleDismiss);
-    window.addEventListener(`ping:${section}`, reactToSelection, { once: true });
+    window.addEventListener(`ping:${section}`, reactToSection, { once: section !== "contact" });
     document.addEventListener("click", download);
     window.addEventListener("keydown", dismiss);
     const stopFollowing = followSection(ping, section);
@@ -543,7 +596,7 @@ function PingGuide({ section }: { section: string }) {
     }
     return () => {
       window.clearTimeout(hold.current);
-      window.removeEventListener(`ping:${section}`, reactToSelection);
+      window.removeEventListener(`ping:${section}`, reactToSection);
       document.removeEventListener("click", download);
       if (panel.matches(":popover-open")) panel.hidePopover();
       setReply("");
@@ -565,6 +618,13 @@ function PingGuide({ section }: { section: string }) {
       data-placed={position ? (position.y < 50 ? "top" : "bottom") : undefined}
       style={position ? { "--pin-x": `${position.x}%`, "--pin-y": `${position.y}dvh` } as CSSProperties : undefined}
       data-left={position ? position.x < 50 : onLeft(section)}>
+      {contact && (
+        <ClickSpark ref={celebration} className="pointer-events-none fixed top-0 left-0"
+          shape="star" sparkColor={["#ff995f", "#54ffec", "#ffcd83"]} sparkCount={7}
+          sparkRadius={76} sparkSize={10} duration={740} glow={1} spread={260} gravity={.2}>
+          {null}
+        </ClickSpark>
+      )}
       <button type="button" className="ping-guide" aria-label="Ping, portfolio guide. Press Down Arrow for options." popoverTarget="ping-tip"
         title="Tap for a tip. Hold or right-click for options." aria-keyshortcuts="ArrowDown Shift+F10"
         onContextMenu={event => { event.preventDefault(); openControls(); }}

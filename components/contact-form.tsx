@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowUpRight, CircleCheck, Undo2 } from "lucide-react";
+import { notifyPing } from "@/lib/ping";
 import { ContactEmail } from "./contact-email";
 import { useContactGuide } from "./contact-guide";
 import { ContactPaper, type PaperPhase } from "./contact-paper";
@@ -23,8 +24,8 @@ const prompts: Record<Exclude<Status, "writing">, string> = {
   opening: "Unfolding your letter…",
   closing: "Folding it back up!",
   submitting: "Sending your note…",
-  delivering: "Message queued successfully!",
-  success: "Delivered! 🚀",
+  delivering: "Your note is on its way…",
+  success: "Delivered!",
   error: "Couldn’t send. Try again?",
 };
 
@@ -148,6 +149,7 @@ export function ContactForm({ email }: { email: string }) {
   const previous = useRef(status);
   const formRef = useRef<HTMLFormElement>(null);
   const successHeadingRef = useRef<HTMLHeadingElement>(null);
+  const celebrateOnSuccess = useRef(false);
   const formspreeEndpoint = process.env.NEXT_PUBLIC_FORMSPREE_ENDPOINT;
   const phase = status === "error" || status === "submitting" ? "writing" : status;
   const writing = phase === "writing";
@@ -188,6 +190,10 @@ export function ContactForm({ email }: { email: string }) {
       formRef.current?.querySelector(".contact-lines")?.removeAttribute("data-message");
       formRef.current?.style.removeProperty("--message-height");
       successHeadingRef.current?.focus({ preventScroll: true });
+      if (celebrateOnSuccess.current) {
+        celebrateOnSuccess.current = false;
+        notifyPing("contact");
+      }
     }
   }, [status]);
 
@@ -325,6 +331,7 @@ export function ContactForm({ email }: { email: string }) {
         );
       }
 
+      celebrateOnSuccess.current = true;
       setReceipt(stamp());
       setStatus("delivering");
     } catch (error) {
