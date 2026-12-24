@@ -257,47 +257,24 @@
     /* Start the next glide near the header slot. */
     left: calc(100% - 9rem);
   }
-  /* Use the name slot for the tip when the section heading scrolls away. */
-  [data-site-header]:has(.ping[data-docked] #ping-tip:popover-open:not([data-reply], [data-tour])) img + span {
-    display: none;
-  }
-  .ping[data-docked] #ping-tip:popover-open {
-    inset: .875rem 10.25rem auto 3.625rem;
-    width: auto;
-    min-height: 3.25rem;
-    padding: 0;
-    translate: none;
-    background: none;
-    box-shadow: none;
-    border: none;
-    white-space: normal;
-    text-align: right;
-    font-size: clamp(.75rem, 3.6vw, .875rem);
-  }
-  .ping[data-docked] #ping-tip::before,
-  .ping[data-docked] #ping-tip button { display: none; }
-  .ping[data-docked] #ping-tip:is([data-reply], [data-tour]):not([data-landed]):popover-open {
-    inset: calc(var(--header-h) + .5rem) .75rem auto auto;
-    width: min(18rem, 100% - 1.5rem);
-    min-height: 0;
-    padding: .5rem 1.875rem .5rem .75rem;
-    background: var(--background);
-    border: 1px solid var(--border);
-    box-shadow: 0 6px 24px #10172124;
-    text-align: left;
-  }
-  .ping[data-docked] #ping-tip:is([data-reply], [data-tour]):not([data-landed]) button { display: inline-flex; }
+  .ping[data-docked] #ping-tip::before { display: none; }
   [data-menu-open="true"] .ping { visibility: hidden; }
-}
-
-@media (48rem <= width <= 60rem) {
   .ping[data-docked] #ping-tip:popover-open {
-    width: 7.5rem;
-    text-align: left;
+    inset: calc(var(--header-h) + .75rem) .75rem auto auto;
+    translate: none;
+    width: fit-content;
+    max-width: min(18rem, 100% - 1.5rem);
+    min-height: 2.5rem;
+    padding: .625rem 2.25rem .625rem .875rem;
+    white-space: normal;
+    line-height: 1.3;
   }
+  .ping[data-docked] #ping-tip button:last-child { min-height: 2.5rem; }
+  .ping[data-docked]:not([data-stop="home"]) #ping-tip:not([data-tour], [data-reply]) .ping-next { display: none; }
+  [data-menu-open="true"] #ping-tip:popover-open { display: none; }
 }
-
 @media (width < 48rem) {
+  .ping:not([data-docked]) { width: 0; }
   body:has(#contact-letter:not([inert])) .ping[data-stop="contact"] .ping-pack {
     visibility: hidden;
   }

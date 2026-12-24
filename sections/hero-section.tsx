@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRef } from "react";
 import { hasProjects } from "@/lib/projects";
+import { cvLink, profile } from "@/lib/site-data";
 import { ArrowDownRight, Download, MapPin } from "lucide-react";
 import { FULL_MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { scrollToSection } from "@/lib/scroll-to-section";
@@ -81,7 +82,7 @@ export function HeroSection() {
 
           <div className="hero-bio">
             <p className="text-balance">
-              I&rsquo;m <strong>Bikash Basaula</strong>. I build reliable backend systems that are easy to maintain.
+              I&rsquo;m <strong>{profile.name}</strong>. {profile.bio}
             </p>
             <div className="hero-actions">
               {hasProjects && (
@@ -90,7 +91,7 @@ export function HeroSection() {
                   View projects
                 </button>
               )}
-              <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf">
+              <a {...cvLink}>
                 <Download size={17} aria-hidden="true" />
                 Download CV
               </a>
@@ -105,7 +106,7 @@ export function HeroSection() {
           </div>
           <span className="inline-flex items-center gap-2">
             <MapPin size={17} className="text-signal" aria-hidden="true" />
-            Pokhara, Nepal
+            {profile.location}
           </span>
         </div>
       </div>

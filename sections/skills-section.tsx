@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Keyboard, Languages, MessagesSquare, MountainSnow } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Keyboard, MountainSnow } from "lucide-react";
 import Image from "next/image";
+import { SoftSkillsAndLanguages } from "@/components/soft-skills-and-languages";
 import { notifyPing, pingPreference } from "@/lib/ping";
 import { sectionNumber } from "@/lib/site-data";
 import { tools } from "@/lib/skills";
@@ -305,14 +306,7 @@ export function SkillsSection() {
         </div>
 
         <dl className="skills-profile">
-          <div>
-            <dt><MessagesSquare aria-hidden="true" /><span>Soft skills</span></dt>
-            <dd>Problem solving, communication and teamwork</dd>
-          </div>
-          <div>
-            <dt><Languages aria-hidden="true" /><span>Languages</span></dt>
-            <dd>Nepali&nbsp;<span>(native)</span> and English&nbsp;<span>(professional)</span></dd>
-          </div>
+          <SoftSkillsAndLanguages />
           <div>
             <dt><MountainSnow aria-hidden="true" /><span>Hobbies</span></dt>
             <dd>Chess, movies and travel</dd>

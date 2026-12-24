@@ -5,7 +5,7 @@ import { Download, Minus, Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import CountUp from "@/components/CountUp";
 import { SectionReveal } from "@/components/section-reveal";
-import { education, experience, sectionNumber } from "@/lib/site-data";
+import { cvLink, education, experience, sectionNumber } from "@/lib/site-data";
 import { pingPreference } from "@/lib/ping";
 import { JourneyParticles } from "./journey-particles";
 import "./experience-section.css";
@@ -103,7 +103,7 @@ export function ExperienceSection() {
         <div className="journey-layout mx-auto w-full max-w-(--container) px-(--gutter)" data-reveal>
           <header>
             <h2 id="journey-title"><span className="text-signal">{sectionNumber("journey")}</span> / Journey</h2>
-            <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf">
+            <a {...cvLink}>
               <Download size={17} aria-hidden="true" /> Download CV
             </a>
           </header>

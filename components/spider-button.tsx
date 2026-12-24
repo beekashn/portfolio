@@ -33,10 +33,10 @@ export function SpiderButton({ active, onClick }: { active: boolean; onClick: ()
       type="button"
       aria-current={active || undefined}
       onClick={onClick}
-      className="spider-button group relative mt-2 inline-flex cursor-pointer touch-manipulation justify-self-start rounded-full font-(family-name:--font-display) text-[.9375rem] leading-none font-medium whitespace-nowrap text-foreground focus-visible:outline-offset-3 md:mt-0"
+      className="spider-button group relative hidden cursor-pointer touch-manipulation rounded-full font-(family-name:--font-display) text-[.9375rem] leading-none font-semibold whitespace-nowrap text-primary-foreground focus-visible:outline-offset-3 md:inline-flex lg:ml-2"
     >
-      <span ref={faceRef} className="inline-flex h-11 items-center gap-2 rounded-full border border-border-strong pr-4 pl-1 transition-colors group-hover:border-primary group-aria-current:border-primary">
-        <Mail aria-hidden="true" className="size-[34px] rounded-full bg-primary p-2 text-primary-foreground" />
+      <span ref={faceRef} className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 transition-[background-color,box-shadow] group-hover:bg-signal-hover dark:group-hover:bg-signal-foreground group-aria-current:ring-2 group-aria-current:ring-signal/35 group-aria-current:ring-offset-2 group-aria-current:ring-offset-background">
+        <Mail aria-hidden="true" size={17} />
         Get in touch
       </span>
       <canvas

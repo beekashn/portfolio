@@ -1,7 +1,7 @@
 import Image from "next/image";
 import CountUp from "@/components/CountUp";
 import { SectionReveal } from "@/components/section-reveal";
-import { sectionNumber, stats } from "@/lib/site-data";
+import { profile, sectionNumber, stats } from "@/lib/site-data";
 import "./about-section.css";
 
 export function AboutSection() {
@@ -11,7 +11,7 @@ export function AboutSection() {
         <div className="about-layout mx-auto w-full max-w-(--container) px-(--gutter)">
           <p className="about-eyebrow" data-reveal>
             <span><span className="text-signal">{sectionNumber("about")}</span> / About</span>
-            <span>Pokhara, Nepal · 28.2°N 83.9°E</span>
+            <span>{profile.location} · 28.2°N 83.9°E</span>
           </p>
 
           <h2 id="about-title" data-reveal>

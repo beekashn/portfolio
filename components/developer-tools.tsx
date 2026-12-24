@@ -20,6 +20,7 @@ export function openTerminal() {
 }
 
 const components = {
+  ".focus-resume": "FocusMode",
   "#home": "HeroSection", "#about": "AboutSection", "#skills": "SkillsSection",
   "#projects": "ProjectsSection", "#journey": "ExperienceSection", "#contact": "ContactSection",
   ".contact-layout": "ContactForm", ".contact-footer": "SiteFooter",
@@ -76,7 +77,7 @@ function LayoutGrid({ close }: { close: () => void }) {
   );
 }
 
-export function DeveloperTools() {
+export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean; onModeChange: (focusMode: boolean) => void }) {
   const [inspect, setInspect] = useState(false);
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<{ line: string; output: string }[]>([]);
@@ -97,6 +98,7 @@ export function DeveloperTools() {
         "ping.projects()": "Browse projects and their tools",
         "ping.secret()": `Toggle developer mode (${overlayKey})`,
         "Ctrl / Cmd + K": "Open the portfolio terminal",
+        "focus": "Open Focus Mode in the terminal",
       }),
       skills: () => console.table(tools.map(([name, , use, area]) => ({ name, area, use }))),
       projects: () => console.table(projects.map(({ title, description, stack }) => ({
@@ -154,18 +156,25 @@ export function DeveloperTools() {
       output = [
         "ls            List sections",
         "cd <section>  Jump to a section, e.g. cd /projects",
+        "focus         Open Focus Mode",
+        "interactive   Return to the interactive portfolio",
         "grid          Toggle developer mode",
         "clear         Clear the screen",
         "exit          Close the terminal",
         "↑ / ↓         Recall commands",
       ].join("\n");
+    } else if (name === "focus" || name === "interactive") {
+      dialog.current?.close();
+      setInspect(false);
+      onModeChange(name === "focus");
     } else if (name === "grid" || name === "developer mode") {
       setInspect(value => !value);
       dialog.current?.close();
     } else if (name !== "ls") {
       if (section) {
         dialog.current?.close();
-        if (section.id === "home") scrollToTop();
+        if (focusMode) document.getElementById("focus-" + section.id)?.scrollIntoView();
+        else if (section.id === "home") scrollToTop();
         else scrollToSection(section.id);
       } else {
         output = `Unknown command or section: ${line}. Try help.`;
@@ -185,7 +194,7 @@ export function DeveloperTools() {
 
   return (
     <>
-      {inspect && <LayoutGrid close={() => setInspect(false)} />}
+      {inspect && <LayoutGrid key={String(focusMode)} close={() => setInspect(false)} />}
       <dialog id="portfolio-terminal" ref={dialog} aria-label="Portfolio terminal" data-lenis-prevent data-no-click-spark
         onClose={() => { setQuery(""); cursor.current = null; }}>
         <div className="terminal-title">

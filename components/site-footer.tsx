@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUpRight } from "lucide-react";
-import { githubUrl, linkedinUrl } from "@/lib/site-data";
+import { cvLink, githubUrl, linkedinUrl } from "@/lib/site-data";
 
 export function SiteFooter() {
   return (
@@ -12,7 +12,7 @@ export function SiteFooter() {
         <a href={linkedinUrl} target="_blank" rel="noreferrer">
           LinkedIn <ArrowUpRight aria-hidden="true" />
         </a>
-        <a href="/resume-Bikash-Basaula.pdf" download="Bikash_Basaula_Resume.pdf">
+        <a {...cvLink}>
           Download CV <ArrowDown aria-hidden="true" />
         </a>
       </nav>

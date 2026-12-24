@@ -39,6 +39,15 @@ export function sectionNumber(id: string) {
   return String(navItems.findIndex(item => item.id === id) + 1).padStart(2, "0");
 }
 
+export const profile = {
+  name: "Bikash Basaula",
+  role: "Backend Software Engineer",
+  location: "Pokhara, Nepal",
+  bio: "I build reliable backend systems that are easy to maintain.",
+};
+
+export const cvLink = { href: "/resume-Bikash-Basaula.pdf", download: "Bikash_Basaula_Resume.pdf" };
+
 export const stats = [
   { label: "Products shipped", value: 10 },
   { label: "Years building", value: 2 },
@@ -118,13 +127,18 @@ export const experience: TimelineItem[] = [
   },
 ];
 
-export const education: TimelineItem[] = [
+const engineeringPercentage = "78.53%";
+const higherSecondaryCGPA = "3.46";
+const schoolGPA = "3.85";
+
+export const education: (TimelineItem & { grade: string })[] = [
   {
     milestone: "Engineering",
     title: "Bachelor in Electronics, Communication and Information Engineering",
     meta: "WRC, Tribhuvan University",
     period: "2019 - 2024",
-    summary: "During my degree, I became interested in how software works across multiple computers. I graduated with 78.53% and pursued software engineering.",
+    grade: engineeringPercentage,
+    summary: `During my degree, I became interested in how software works across multiple computers. I graduated with ${engineeringPercentage} and pursued software engineering.`,
     bullets: ["Built engineering fundamentals while deepening practical interest in distributed systems and applied software work."],
   },
   {
@@ -132,7 +146,8 @@ export const education: TimelineItem[] = [
     title: "Higher Secondary (Science)",
     meta: "Shree Amarsingh Secondary School",
     period: "2017 - 2019",
-    summary: "I chose science for grades 11 and 12, building on my interest in maths as I prepared to study engineering. I finished with a CGPA of 3.46.",
+    grade: `CGPA ${higherSecondaryCGPA}`,
+    summary: `I chose science for grades 11 and 12, building on my interest in maths as I prepared to study engineering. I finished with a CGPA of ${higherSecondaryCGPA}.`,
     bullets: [],
   },
   {
@@ -140,7 +155,8 @@ export const education: TimelineItem[] = [
     title: "Secondary School",
     meta: "Bal Mandir Secondary School",
     period: "2017",
-    summary: "I enjoyed maths, especially working through tricky problems step by step. I finished secondary school with a GPA of 3.85.",
+    grade: `GPA ${schoolGPA}`,
+    summary: `I enjoyed maths, especially working through tricky problems step by step. I finished secondary school with a GPA of ${schoolGPA}.`,
     bullets: [],
   },
 ];
