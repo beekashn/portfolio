@@ -22,9 +22,7 @@
   flex: none;
   width: 90%;
   aspect-ratio: 1;
-  background: url("/images/ping/ping-guide.webp") no-repeat;
-  background-image: image-set(url("/images/ping/ping-guide.webp") 1x, url("/images/ping/ping-guide@2x.webp") 2x);
-  background-size: 900% 2000%;
+  background: var(--ping-sprite, url("/images/ping/ping-wave.webp") center / 100% 100%) no-repeat;
   background-position: calc(var(--col, 1) * 100% / 8) calc(var(--row, 2) * 100% / 19);
   filter: drop-shadow(0 2px 2px #16293936);
 }

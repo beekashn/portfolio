@@ -786,6 +786,13 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
   useEffect(() => {
     const ping = root.current!;
     const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
+    // Entry and reaction strips can finish before the larger guide atlas is usable.
+    const atlas = new Image();
+    atlas.srcset = "/images/ping/ping-guide@2x.webp 2x";
+    atlas.src = "/images/ping/ping-guide.webp";
+    atlas.decode().then(() => {
+      ping.style.setProperty("--ping-sprite", `url("${atlas.currentSrc}") 0 0 / 900% 2000%`);
+    }, () => { /* Keep the static wave if the atlas fails. */ });
     savePingPreference("visited", true);
     const reduced = window.matchMedia(REDUCED_MOTION);
     const stopScroll = followScroll(ping, reduced);
@@ -905,10 +912,6 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     if (process.env.NODE_ENV === "development") {
       console.assert(held || !ping.hasAttribute("data-placed"), "Only an active drag can carry Ping into another section.");
     }
-    function repositionMenu() {
-      if (panel.matches(":popover-open")) positionControls(ping, panel);
-    }
-    window.addEventListener("resize", repositionMenu);
     const reduced = window.matchMedia(REDUCED_MOTION).matches;
     let fade: Animation | undefined;
     let timer: number | undefined;
@@ -1036,6 +1039,16 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     document.addEventListener("click", download);
     window.addEventListener("keydown", handleKey);
     const stopFollowing = followSection(ping, section);
+    // On rotation, let followSection dock or undock Ping before measuring the toolbox.
+    let menuFrame = 0;
+    function repositionMenu() {
+      if (menuFrame || !panel.matches(":popover-open")) return;
+      menuFrame = requestAnimationFrame(() => {
+        menuFrame = 0;
+        if (panel.matches(":popover-open")) positionControls(ping, panel);
+      });
+    }
+    window.addEventListener("resize", repositionMenu);
     const rims = portals.current!;
     if (held) {
       guide.removeAttribute("data-sun");
@@ -1070,6 +1083,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       magnet.current = null;
       rims.getAnimations().forEach(animation => animation.cancel());
       setPower(null);
+      cancelAnimationFrame(menuFrame);
       window.removeEventListener("resize", repositionMenu);
       window.removeEventListener(`ping:${section}`, reactToSection);
       window.removeEventListener("ping:email-copied", emailCopied);
@@ -1106,10 +1120,10 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
           {null}
         </ClickSpark>
       )}
-      <button type="button" className="ping-guide" aria-label="Ping, portfolio guide. Press Down Arrow for options." popoverTarget="ping-tip"
+      <button type="button" className="ping-guide" aria-label="Ping, portfolio guide. Press Down Arrow for options." popoverTarget="ping-options"
         title="Tap for another tip. Hold or right-click for options."
         aria-keyshortcuts={section === "home" ? "ArrowDown Shift+F10 1 2 3" : "ArrowDown Shift+F10 2 3"}
-        aria-description="Press 1 on the home section for solar power, 2 for zero gravity, or 3 for mini Pings."
+        aria-controls="ping-tip" aria-describedby="ping-shortcuts"
         onContextMenu={event => { event.preventDefault(); openControls(); }}
         onKeyDown={event => {
           if (event.key === "ArrowDown" || (event.shiftKey && event.key === "F10")) {
@@ -1149,6 +1163,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
           else refreshTip.current();
           play(root.current!, wave, 1750);
         }}>
+        <span id="ping-shortcuts" className="sr-only">Press 1 on the home section for solar power, 2 for zero gravity, or 3 for mini Pings.</span>
         <span className="ping-hello" aria-hidden="true">Hello!</span>
         {power === "clones" && <span className="ping-twins" aria-hidden="true" />}
         {power === "solar" && <span className="ping-battery" aria-hidden="true" />}
