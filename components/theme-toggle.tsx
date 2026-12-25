@@ -60,6 +60,7 @@ export function ThemeToggle() {
   return (
     <button
       ref={buttonRef}
+      data-ping-theme
       type="button"
       onClick={handleToggle}
       className="inline-flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full border-0 bg-transparent p-0 text-foreground transition-colors duration-200 hover:bg-muted active:bg-border [&_svg]:size-4.5 [&_svg]:shrink-0"

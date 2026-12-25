@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRef } from "react";
+import { usePokharaWeather } from "@/components/ping-environment";
 import { hasProjects } from "@/lib/projects";
 import { cvLink, profile } from "@/lib/site-data";
 import { ArrowDownRight, Download, MapPin } from "lucide-react";
@@ -13,6 +14,7 @@ const bikashMorse = ["-...", "..", "-.-", ".-", "...", "...."];
 
 export function HeroSection() {
   const hero = useRef<HTMLElement>(null);
+  const weather = usePokharaWeather();
 
   useGSAP(() => {
     const media = gsap.matchMedia();
@@ -49,6 +51,7 @@ export function HeroSection() {
     >
       <div className="hero-sky pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
         <div className="hero-range">
+          <span className="hero-sun" />
           <Image src="/pokhara-range.webp" alt="" fill preload />
         </div>
       </div>
@@ -99,15 +102,28 @@ export function HeroSection() {
           </div>
         </div>
 
-        <div className="flex min-h-18 flex-wrap items-center justify-between gap-1 text-sm text-subtle md:min-h-24 md:text-[.95rem]">
-          <div className="flex gap-4 md:gap-8 [&_a]:py-3 [&_a:hover]:underline [&_a:hover]:decoration-signal">
+        <div className="flex min-h-18 flex-wrap items-center justify-between gap-1 text-sm text-subtle max-[26rem]:text-[clamp(.75rem,3.5vw,.875rem)] md:min-h-24 md:text-[.95rem]">
+          <div className="flex gap-4 max-[26rem]:gap-2 md:gap-8 [&_a]:py-3 [&_a:hover]:underline [&_a:hover]:decoration-signal">
             <a href="https://github.com/beekashn" target="_blank" rel="noreferrer">GitHub</a>
             <a href="https://linkedin.com/in/bikash-basaula-283854210" target="_blank" rel="noreferrer">LinkedIn</a>
           </div>
-          <span className="inline-flex items-center gap-2">
-            <MapPin size={17} className="text-signal" aria-hidden="true" />
-            {profile.location}
-          </span>
+          <div className="ml-auto flex items-center gap-3 max-[26rem]:gap-1.5 max-[26rem]:[&_svg]:size-3.5">
+            <span className="inline-flex items-center gap-2 whitespace-nowrap max-[26rem]:gap-1">
+              <MapPin size={17} className="text-signal" aria-hidden="true" />
+              {profile.location}
+            </span>
+            {weather && (
+              <a href="https://open-meteo.com/" target="_blank" rel="noreferrer"
+                title={`${weather.condition} in Pokhara · Open-Meteo`}
+                aria-label={`Pokhara weather, ${weather.temperature}°C, ${weather.condition}. Data from Open-Meteo`}
+                className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap tabular-nums hover:text-foreground max-[26rem]:gap-1">
+                <span aria-hidden="true" className="mr-1.5 h-3.5 w-px bg-border-strong max-[26rem]:mr-0.5" />
+                <weather.Icon size={17} className="text-signal" aria-hidden="true" />
+                {weather.temperature}°C
+                <span className="hidden sm:inline">{weather.condition}</span>
+              </a>
+            )}
+          </div>
         </div>
       </div>
     </section>

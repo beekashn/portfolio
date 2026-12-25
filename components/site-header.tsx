@@ -1,14 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SpiderButton } from "@/components/spider-button";
 import { Ping } from "@/components/ping";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
 import { navItems, sectionNumber } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
-import { ArrowUpRight, Bot, ChevronRight, Mail, Menu, ScanText, X } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Mail, Menu, ScanText, X } from "lucide-react";
 
 const mobileRow = "group flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-left font-(family-name:--font-display) text-[.9375rem] leading-tight font-medium text-subtle transition-colors hover:bg-muted hover:text-foreground active:bg-border focus-visible:-outline-offset-2";
 
@@ -16,7 +15,6 @@ export function SiteHeader({ onFocusMode }: { onFocusMode: () => void }) {
   const [activeSection, setActiveSection] = useState("home");
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const pingHidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
   const headerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -131,21 +129,7 @@ export function SiteHeader({ onFocusMode }: { onFocusMode: () => void }) {
             <ScanText size={18} aria-hidden="true" />
             <span>Focus Mode</span>
           </button>
-          <Ping section={activeSection} hidden={pingHidden} />
-          {pingHidden && (
-            <button
-              type="button"
-              className="show-ping inline-flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full hover:bg-muted active:bg-border md:hidden"
-              aria-label="Show Ping"
-              title="Show Ping"
-              onClick={() => {
-                setMobileOpen(false);
-                savePingPreference("hidden", false);
-              }}
-            >
-              <Bot size={18} aria-hidden="true" />
-            </button>
-          )}
+          <Ping section={activeSection} onShow={() => setMobileOpen(false)} />
           <span aria-hidden="true" className="hidden h-4 w-px bg-border-strong md:block" />
           <ThemeToggle />
           <SpiderButton active={activeSection === "contact"} onClick={() => navigate("contact")} />

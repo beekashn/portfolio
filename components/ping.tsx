@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowRight, Bot, EyeOff, RotateCcw, Terminal, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowRight, Bot, CloudSun, EyeOff, RotateCcw, Terminal, Volume2, VolumeX, X } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { BackToTopButton } from "@/components/back-to-top-button";
 import ClickSpark from "@/components/click-spark";
 import { openTerminal } from "@/components/developer-tools";
 import { useContactGuide } from "@/components/contact-guide";
 import { PingLine } from "@/components/ping-line";
+import { PingGear, usePokharaWeather } from "@/components/ping-environment";
 import { followSection, onLeft } from "@/components/ping-placement";
-import { followScroll, throwPath, traceLoop, trackThrow } from "@/components/ping-motion";
+import { followScroll, skillMagnet, throwPath, traceLoop, trackThrow, type Power } from "@/components/ping-motion";
 import { gsap, REDUCED_MOTION } from "@/lib/gsap";
 import { pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
 import { githubUrl, navItems, sectionNumber } from "@/lib/site-data";
@@ -28,33 +29,37 @@ let welcomed = false;
 const tips: Record<string, string[]> = {
   home: [
     "Double-tap me. I’ve got moves!",
+    "Drop me on the sun for a boost!",
+    "Drop me on the theme switch!",
     "Those dots and dashes spell Bikash.",
     "Hold me to open my toolbox.",
-    "Try dragging me in a circle!",
+    "Draw two circles to turn off gravity.",
   ],
   about: [
     "Bikash builds APIs from Pokhara.",
-    "See those coordinates? That’s Pokhara.",
+    "Fling me sideways through the edge!",
     "Curious how he builds it? Try Skills.",
   ],
   skills: [
     "Pick a tool. I’ll give you a clue.",
-    "Try Redis for a shortcut to search results.",
+    "Drag me near the logos. I’m magnetic!",
+    "Drop me on a key to pick a tool.",
     "Try Grafana for a peek at API health.",
   ],
   projects: [
     "Tap the middle project to peek inside.",
-    "Drag sideways to spin the projects.",
+    "Drop me on a project to pick it.",
+    "Trace an eight with me. Start in the middle!",
     "Find the API that remembers searches.",
   ],
   journey: [
     "Pick a year. I’ll wind back the clock.",
-    "Find the jump from intern to engineer.",
+    "Drop me on a year to jump there.",
     "Open Highlights under Internship.",
   ],
   contact: [
     "Tap the plane to write to Bikash.",
-    "Short on time? A quick hello works.",
+    "Drop me on the plane to unfold it.",
     "Prefer your inbox? Copy his email.",
   ],
 };
@@ -202,6 +207,92 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
   return stop;
 }
 
+type DropOrigin = ReturnType<typeof center>;
+
+// Frames 5 and 7 have a baked-in tilt. Let the flight path rotate the upright poses.
+const parachuteFrames = [
+  [0, 0], [1, .08], [2, .13], [3, .18], [4, .24], [6, .46],
+  [8, .68], [9, .81], [10, .88], [11, .94], [11, 1],
+].map(([i, offset]) => ({
+  offset,
+  backgroundPosition: `${(i % 4) * 100 / 3}% ${Math.floor(i / 4) * 50}%`,
+  easing: "step-end",
+}));
+
+function parachuteIn(ping: HTMLDivElement, origin: DropOrigin, land: () => void) {
+  const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
+  const sprite = guide.querySelector<HTMLElement>(".ping-parachute")!;
+  const target = center(guide);
+  const dx = origin.left - target.left;
+  const dy = origin.top - target.top;
+  // Leave enough room to open the canopy even when returning to a header dock.
+  const fall = Math.max(138, -dy);
+  const open = Math.max(94, fall * .32);
+  const size = ping.hasAttribute("data-docked") ? 1.5 : 1;
+  const width = document.documentElement.clientWidth;
+  const direction = origin.left > width / 2 ? -1 : 1;
+  const amplitude = Math.min(54, width * .085);
+  const margin = guide.offsetWidth * size * .7 + amplitude;
+  // Ease toward an inset route while the canopy is open, leaving room for both swings.
+  const inset = (x: number) => Math.max(0, margin - x) - Math.max(0, x + margin - width);
+  const startInset = inset(origin.left), endInset = inset(target.left);
+  const duration = 2450 + Math.min(650, Math.hypot(dx, dy) * .52);
+  // Sample once, then let the browser interpolate the transforms between samples.
+  const path = Array.from({ length: 101 }, (_, i) => {
+    const t = i / 100;
+    function ease(start: number, end: number) {
+      const p = Math.min(1, Math.max(0, (t - start) / (end - start)));
+      return p * p * (3 - 2 * p);
+    }
+    const glide = ease(0, .94);
+    const inflate = ease(0, .26);
+    const settle = ease(.64, .92);
+    const wind = inflate * (1 - settle);
+    const swing = direction * wind * Math.sin(4 * Math.PI * (t - .12));
+    const inward = startInset * (1 - glide) + endInset * glide;
+    const x = dx * (1 - glide) + inward * wind + amplitude * swing;
+    const bounce = Math.sin(2 * Math.PI * ease(.85, 1));
+    const y = dy + open * inflate + (fall - open) * glide - (dy + fall) * ease(.59, .94) + 3 * bounce;
+    const scale = .38 + (size - .38) * inflate + (1 - size) * settle - .025 * bounce;
+    return { transform: `translate(${x}px, ${y}px) rotate(${-9 * swing}deg) scale(${scale})` };
+  });
+  const travel = guide.animate(path, { duration });
+  travel.pause();
+  let poses: Animation | undefined;
+  const sheet = new Image();
+  sheet.src = "/ping-parachute.webp";
+  sheet.decode().then(() => {
+    if (travel.playState === "idle") return;
+    sprite.style.backgroundImage = `url("${sheet.src}")`;
+    ping.dataset.parachute = "open";
+    poses = sprite.animate(parachuteFrames, { duration, fill: "both" });
+    travel.play();
+  }, () => {
+    if (travel.playState !== "idle") stop();
+  });
+  if (process.env.NODE_ENV === "development") {
+    const start = center(guide);
+    console.assert(Math.hypot(start.left - origin.left, start.top - origin.top) < 1, "Ping drops from the Show Ping button.");
+  }
+  function stop() {
+    travel.onfinish = null;
+    travel.cancel();
+    poses?.cancel();
+    delete ping.dataset.parachute;
+    ping.removeEventListener("pointerdown", stop);
+    ping.removeEventListener("keydown", stop);
+    window.removeEventListener("resize", stop);
+  }
+  travel.onfinish = () => {
+    stop();
+    land();
+  };
+  ping.addEventListener("pointerdown", stop);
+  ping.addEventListener("keydown", stop);
+  window.addEventListener("resize", stop);
+  return stop;
+}
+
 function greetLanding(ping: HTMLDivElement, message: HTMLDivElement) {
   play(ping, wave, 1650);
   message.dataset.landed = "";
@@ -268,23 +359,39 @@ ${githubUrl}`,
   sheet.src = window.devicePixelRatio >= 1.5 ? "/ping@2x.webp" : "/ping.webp";
 }
 
-export function Ping({ section, hidden }: { section: string; hidden: boolean | null }) {
+export function Ping({ section, onShow }: { section: string; onShow: () => void }) {
+  const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
+  const [origin, setOrigin] = useState<DropOrigin | null>(null);
   useEffect(greetConsole, []);
+
+  function show({ currentTarget }: React.MouseEvent<HTMLButtonElement>) {
+    setOrigin(center(currentTarget));
+    onShow();
+    savePingPreference("hidden", false);
+  }
 
   if (hidden === null) return <div className="ping" />;
   if (hidden) return (
-    <div className="ping" data-no-click-spark>
-      <button type="button" className="max-md:hidden!" title="Show Ping" aria-label="Show Ping" onClick={() => savePingPreference("hidden", false)}>
-        <Bot size={19} aria-hidden="true" />
+    <>
+      <div className="ping" data-no-click-spark>
+        <button type="button" className="max-md:hidden!" title="Show Ping" aria-label="Show Ping" onClick={show}>
+          <Bot size={19} aria-hidden="true" />
+        </button>
+        <BackToTopButton onLaunch={() => scrollToTop()} />
+      </div>
+      <button type="button" title="Show Ping" aria-label="Show Ping" onClick={show}
+        className="show-ping inline-flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full hover:bg-muted active:bg-border md:hidden">
+        <Bot size={18} aria-hidden="true" />
       </button>
-      <BackToTopButton onLaunch={() => scrollToTop()} />
-    </div>
+    </>
   );
-  return <PingGuide section={section} />;
+  return <PingGuide section={section} origin={origin} />;
 }
 
-function PingGuide({ section }: { section: string }) {
+function PingGuide({ section, origin }: { section: string; origin: DropOrigin | null }) {
   const [contactPrompt] = useContactGuide();
+  const weather = usePokharaWeather();
+  const weatherShown = useRef(false);
   const [greeting] = useState(() => homeGreeting(new Date().getHours(), pingPreference("visited")));
   const { resolvedTheme } = useTheme();
   const previousTheme = useRef(resolvedTheme);
@@ -302,7 +409,15 @@ function PingGuide({ section }: { section: string }) {
   const taps = useRef(0);
   const refreshTip = useRef<(...lines: string[]) => void>(() => {});
   const turns = useRef(new Map<string, number>());
-  const drag = useRef({ id: -1, x: 0, y: 0, left: 0, top: 0, moved: false, spun: false, trace: traceLoop(0, 0), track: trackThrow(0, 0, 0) });
+  const [power, setPower] = useState<Power | null>(null);
+  const gear = weather?.line === reply ? weather.gear
+    : power === "solar" ? "shades"
+    : section === "journey" ? "cap" : null;
+  const powerTimer = useRef<number | undefined>(undefined);
+  const portals = useRef<HTMLSpanElement>(null);
+  const magnet = useRef<ReturnType<typeof skillMagnet> | null>(null);
+  const target = useRef<HTMLElement | null>(null);
+  const drag = useRef({ id: -1, x: 0, y: 0, left: 0, top: 0, moved: false, turn: 0, spell: null as Power | null, trace: traceLoop(0, 0), track: trackThrow(0, 0, 0) });
   const toss = useRef<Animation | null>(null);
   const [position, setPosition] = useState<{ section: string; x: number; y: number } | null>(null);
   const flight = useRef<gsap.core.Timeline | null>(null);
@@ -315,6 +430,18 @@ function PingGuide({ section }: { section: string }) {
 
   // A drop only overrides the route for this visit to the section.
   if (position && position.section !== section) setPosition(null);
+
+  function powerUp(nextPower: Power) {
+    window.clearTimeout(powerTimer.current);
+    setPower(nextPower);
+    powerTimer.current = window.setTimeout(() => setPower(null), 10_000);
+    if (nextPower === "solar") {
+      root.current?.querySelector(".ping-battery")?.getAnimations({ subtree: true }).forEach(animation => animation.currentTime = 0);
+      refreshTip.current(matchMedia(REDUCED_MOTION).matches ? "Solar panels fully charged!" : "Solar boost! Try a throw.");
+    }
+    if (nextPower === "float") refreshTip.current("Zero gravity for ten seconds!");
+    if (nextPower === "clones") refreshTip.current("Who turned on autoscaling?", "Three Pings. One very small team.");
+  }
 
   function openControls() {
     const panel = menu.current!;
@@ -361,7 +488,7 @@ function PingGuide({ section }: { section: string }) {
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
-      ...origin, moved: false, spun: false, trace: traceLoop(event.clientX, event.clientY),
+      ...origin, moved: false, turn: 0, spell: null, trace: traceLoop(event.clientX, event.clientY),
       track: trackThrow(event.clientX, event.clientY, event.timeStamp),
     };
     hold.current = window.setTimeout(openControls, 550);
@@ -383,16 +510,35 @@ function PingGuide({ section }: { section: string }) {
       dragging.current = play(root.current!, reaction("surprised"), 320, Infinity);
       event.currentTarget.dataset.dragging = "";
       root.current!.removeAttribute("data-docked");
+      if (section === "skills" && !matchMedia(REDUCED_MOTION).matches) magnet.current = skillMagnet();
+    }
+    const left = start.left + dx, top = start.top + dy;
+    if (section === "home") {
+      const sun = document.querySelector(".hero-sun")?.getBoundingClientRect();
+      const overSun = sun && Math.hypot(left - sun.left - sun.width / 2, top - sun.top - sun.height / 2) < sun.width / 2;
+      event.currentTarget.toggleAttribute("data-sun", !!overSun);
+    }
+    if (magnet.current) event.currentTarget.toggleAttribute("data-magnetic", magnet.current.move(left, top));
+    const hit = document.elementsFromPoint(event.clientX, event.clientY).find(element => element.matches(
+      "[data-ping-theme], .hero-portrait, .skills-keys label, .project-model, .journey-stop, .contact-plane",
+    ));
+    if (hit !== target.current) {
+      target.current?.removeAttribute("data-ping-target");
+      target.current = hit instanceof HTMLElement && !hit.closest("[inert], :disabled") ? hit : null;
+      target.current?.setAttribute("data-ping-target", "");
     }
     const spin = start.trace(event.clientX, event.clientY);
-    if (spin) start.spun = true;
+    if (spin) {
+      if (start.turn) start.spell = start.turn === spin ? "float" : "clones";
+      start.turn = spin;
+    }
     if (spin && !window.matchMedia(REDUCED_MOTION).matches) {
       event.currentTarget.animate({ rotate: ["0deg", `${spin}turn`] }, { duration: 620, easing: "ease-in-out" });
     }
     setPosition({
       section,
-      x: (start.left + dx) * 100 / document.documentElement.clientWidth,
-      y: (start.top + dy) * 100 / window.innerHeight,
+      x: left * 100 / document.documentElement.clientWidth,
+      y: top * 100 / window.innerHeight,
     });
   }
 
@@ -400,29 +546,68 @@ function PingGuide({ section }: { section: string }) {
     window.clearTimeout(hold.current);
     const start = drag.current;
     if (start.id !== event.pointerId || !start.moved) return;
+    const guide = event.currentTarget;
+    if (start.spell) return powerUp(start.spell);
+    if (guide.hasAttribute("data-sun")) return powerUp("solar");
+    const { vx, vy } = start.track(event.clientX, event.clientY, event.timeStamp);
+    const hit = target.current;
+    if (!start.turn && hit?.isConnected && Math.hypot(vx, vy) < .65) {
+      setPosition(null);
+      if (hit.matches(".hero-portrait")) {
+        if (!matchMedia(REDUCED_MOTION).matches) {
+          hit.animate({ rotate: ["0deg", "-6deg", "5deg", "0deg"] }, { duration: 560, easing: "ease-out" });
+        }
+        refreshTip.current("Photobomb! Hi, Bikash.", "We should frame this one.");
+      } else {
+        hit.click();
+      }
+      play(root.current!, wave, 1000);
+      return;
+    }
     const landed = (thrown: boolean) => {
-      if (start.spun) refreshTip.current("Full circle! Where’s north?", "One more spin and I’m a fan.");
+      if (start.turn) refreshTip.current("Full circle! Where’s north?", "One more spin and I’m a fan.");
+      else if (!thrown && guide.hasAttribute("data-magnetic")) refreshTip.current("I’ve attracted some dependencies!", "Look at my little solar system!");
       else if (thrown) refreshTip.current("Whee! Stuck the landing.", "Air Ping, cleared to land!", "No jetpack needed!");
       else refreshTip.current("Nice spot. I’ll hover here.", "New desk, same robot.", "I like the view from here.");
     };
     if (window.matchMedia(REDUCED_MOTION).matches) return landed(false);
-    const { vx, vy } = start.track(event.clientX, event.clientY, event.timeStamp);
-    const guide = event.currentTarget;
     const { left, top } = center(guide);
     const width = document.documentElement.clientWidth, height = window.innerHeight;
-    const path = throwPath(left, top, vx, vy, width, height, guide.offsetWidth / 2 + 4);
+    const path = throwPath(left, top, vx, vy, width, height, guide.offsetWidth / 2 + 4, power);
     const end = path.at(-1);
     if (!end) return landed(false);
     setPosition({ section, x: end.left * 100 / width, y: end.top * 100 / height });
-    toss.current = guide.animate(path.map(p => ({ left: `${p.left}px`, top: `${p.top}px` })), {
+    const warp = path.findIndex(p => p.portal);
+    if (warp >= 0) {
+      const rims = portals.current!;
+      rims.style.top = `${path[warp].top}px`;
+      rims.getAnimations().forEach(animation => animation.cancel());
+      rims.animate([
+        { opacity: 0, scale: "1 0" }, { opacity: 1, scale: "1 1", offset: .2 },
+        { opacity: 1, offset: .6 }, { opacity: 0, scale: "1 0" },
+      ], { delay: Math.max(0, warp * 16 - 150), duration: 720, easing: "ease-out" });
+    }
+    toss.current = guide.animate(path.map((p, i) => ({
+      left: `${p.left}px`, top: `${p.top}px`, opacity: p.portal ? 0 : 1,
+      scale: warp < 0 || i === 0 ? 1 : Math.min(1, Math.abs(i - warp - .5) / 3),
+    })), {
       duration: (path.length - 1) * 16, id: "ping-throw",
     });
-    toss.current.onfinish = () => landed(true);
+    toss.current.onfinish = () => {
+      if (warp >= 0) refreshTip.current("Shortcut!", "I call that horizontal scaling.");
+      else landed(true);
+    };
   }
 
   function drop(guide: HTMLButtonElement) {
     window.clearTimeout(hold.current);
     guide.removeAttribute("data-dragging");
+    guide.removeAttribute("data-sun");
+    guide.removeAttribute("data-magnetic");
+    target.current?.removeAttribute("data-ping-target");
+    target.current = null;
+    magnet.current?.release();
+    magnet.current = null;
     dragging.current?.cancel();
     if (toss.current?.playState === "running") return;
     if (drag.current.moved && !window.matchMedia(REDUCED_MOTION).matches) {
@@ -631,7 +816,11 @@ function PingGuide({ section }: { section: string }) {
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (origin) root.current!.dataset.parachute = "";
+  }, [origin]);
+
+  useLayoutEffect(() => {
     const ping = root.current!;
     const message = tip.current!;
     const panel = menu.current!;
@@ -763,7 +952,19 @@ function PingGuide({ section }: { section: string }) {
     document.addEventListener("click", download);
     window.addEventListener("keydown", handleKey);
     const stopFollowing = followSection(ping, section);
-    if (!ping.hasAttribute("data-ready") && section === "home" && !window.scrollY && !reduced) {
+    const rims = portals.current!;
+    if (origin && ping.hasAttribute("data-parachute")) {
+      ping.dataset.ready = "";
+      if (reduced) {
+        delete ping.dataset.parachute;
+        timer = window.setTimeout(() => showTip("Back on duty!"), 0);
+      } else {
+        cancelEntry = parachuteIn(ping, origin, () => {
+          play(ping, wave, 1000);
+          showTip("Touchdown! Miss me?");
+        });
+      }
+    } else if (!ping.hasAttribute("data-ready") && section === "home" && !window.scrollY && !reduced) {
       cancelEntry = enterFromRight(ping, introduce);
     } else if (pendingLanding.current && section === "home") {
       pendingLanding.current = false;
@@ -775,6 +976,13 @@ function PingGuide({ section }: { section: string }) {
     }
     return () => {
       window.clearTimeout(hold.current);
+      window.clearTimeout(powerTimer.current);
+      target.current?.removeAttribute("data-ping-target");
+      target.current = null;
+      magnet.current?.release();
+      magnet.current = null;
+      rims.getAnimations().forEach(animation => animation.cancel());
+      setPower(null);
       window.removeEventListener(`ping:${section}`, reactToSection);
       window.removeEventListener("ping:email-copied", emailCopied);
       document.removeEventListener("click", download);
@@ -789,18 +997,19 @@ function PingGuide({ section }: { section: string }) {
       window.removeEventListener("keydown", handleKey);
       stopFollowing();
     };
-  }, [section, greeting]);
+  }, [section, greeting, origin]);
 
   useEffect(() => {
-    if (contact && contactPrompt) refreshTip.current(contactPrompt);
+    if (contact && contactPrompt && !root.current?.hasAttribute("data-parachute")) refreshTip.current(contactPrompt);
   }, [contact, contactPrompt]);
 
   return (
-    <div ref={root} className="ping" data-stop={section} data-no-click-spark
+    <div ref={root} className="ping" data-stop={section} data-power={power ?? undefined} data-no-click-spark
       data-placed={position ? (position.y < 50 ? "top" : "bottom") : undefined}
       style={position ? { "--pin-x": `${position.x}%`, "--pin-y": `${position.y}dvh` } as CSSProperties : undefined}
       data-left={position ? position.x < 50 : onLeft(section)}>
       <span className="ping-cv" aria-hidden="true">CV</span>
+      <span className="ping-portals" ref={portals} aria-hidden="true" />
       {contact && (
         <ClickSpark ref={celebration} className="pointer-events-none fixed top-0 left-0"
           shape="star" sparkColor={["#ff995f", "#54ffec", "#ffcd83"]} sparkCount={7}
@@ -809,12 +1018,18 @@ function PingGuide({ section }: { section: string }) {
         </ClickSpark>
       )}
       <button type="button" className="ping-guide" aria-label="Ping, portfolio guide. Press Down Arrow for options." popoverTarget="ping-tip"
-        title="Tap for another tip. Hold or right-click for options." aria-keyshortcuts="ArrowDown Shift+F10"
+        title="Tap for another tip. Hold or right-click for options."
+        aria-keyshortcuts={section === "home" ? "ArrowDown Shift+F10 1 2 3" : "ArrowDown Shift+F10 2 3"}
+        aria-description="Press 1 on the home section for solar power, 2 for zero gravity, or 3 for mini Pings."
         onContextMenu={event => { event.preventDefault(); openControls(); }}
         onKeyDown={event => {
           if (event.key === "ArrowDown" || (event.shiftKey && event.key === "F10")) {
             event.preventDefault();
             openControls();
+          } else if (!event.repeat && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+            if (event.key === "1" && section === "home") powerUp("solar");
+            if (event.key === "2") powerUp("float");
+            if (event.key === "3") powerUp("clones");
           }
         }}
         onPointerDown={startDrag} onPointerMove={movePing}
@@ -837,12 +1052,19 @@ function PingGuide({ section }: { section: string }) {
             }
             return;
           }
-          if (contact && contactPrompt) refreshTip.current(contactPrompt);
+          if (section === "home" && weather && !weatherShown.current) {
+            weatherShown.current = true;
+            refreshTip.current(weather.line);
+          } else if (contact && contactPrompt) refreshTip.current(contactPrompt);
           else refreshTip.current();
           play(root.current!, wave, 1750);
         }}>
         <span className="ping-hello" aria-hidden="true">Hello!</span>
+        {power === "clones" && <span className="ping-twins" aria-hidden="true" />}
+        {power === "solar" && <span className="ping-battery" aria-hidden="true" />}
+        {origin && <span className="ping-parachute" aria-hidden="true" />}
         <span className="ping-bot" aria-hidden="true">
+          <PingGear gear={gear} />
           <span className="ping-jets"><PingLine>Going up!</PingLine></span>
         </span>
       </button>
@@ -851,7 +1073,9 @@ function PingGuide({ section }: { section: string }) {
           if (event.newState === "closed") delete event.currentTarget.dataset.landed;
         }}>
         <p aria-live="polite">{progress && <span className="ping-progress">{progress}</span>}
-          <PingLine>{reply}</PingLine></p>
+          <PingLine>{reply}</PingLine>
+          {weather?.line === reply && <a className="ping-credit" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>}
+        </p>
         <p className="ping-landing"><PingLine>Back at the top!</PingLine></p>
         <button type="button" className="ping-next" popoverTarget="ping-tip" popoverTargetAction="hide"
           onClick={advanceTour}>
@@ -869,6 +1093,11 @@ function PingGuide({ section }: { section: string }) {
         <button type="button" onClick={() => savePingPreference("muted", !muted)}>
           {muted ? <Volume2 /> : <VolumeX />} {muted ? "Unmute sounds" : "Mute sounds"}
         </button>
+        <button type="button" onClick={() => {
+          menu.current?.hidePopover();
+          weatherShown.current = !!weather;
+          refreshTip.current(weather?.line ?? "No weather update from Pokhara yet.");
+        }}><CloudSun /> Pokhara weather</button>
         <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" onClick={() => {
           menu.current?.hidePopover();
           root.current?.querySelector<HTMLButtonElement>(".ping-guide")?.focus({ preventScroll: true });

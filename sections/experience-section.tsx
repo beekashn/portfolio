@@ -106,7 +106,7 @@ export function ExperienceSection() {
 
   return (
     <SectionReveal>
-      <section id="journey" aria-labelledby="journey-title" data-no-click-spark
+      <section id="journey" aria-labelledby="journey-title" data-no-click-spark data-education={category === "Education"}
         onKeyDown={navigate}>
         <div className="journey-layout mx-auto w-full max-w-(--container) px-(--gutter)" data-reveal>
           <header>

@@ -169,6 +169,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .skills-keys label span { transition: translate .16s ease, box-shadow .16s ease; }
+  .skills-keys img { transition: translate .38s cubic-bezier(.22, 1.45, .38, 1); }
+  .skills-keys img[style*="translate"] { transition: translate .12s ease-out; }
+  .skills-keys label:has(img[style*="translate"]) { z-index: 2; }
+  .skills-keys:has(img[style*="translate"]) { overflow: visible; }
   .skills-display > div { animation: appear .25s ease-out; }
 }
 

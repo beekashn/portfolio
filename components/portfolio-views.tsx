@@ -7,6 +7,7 @@ import { ScrollProgress } from "./scroll-progress";
 import { SmoothScroll } from "./smooth-scroll";
 import { SiteHeader } from "./site-header";
 import { FocusMode } from "./focus-mode";
+import { PokharaWeatherProvider } from "./ping-environment";
 import "./focus-mode.css";
 
 export function PortfolioViews({ initialFocusMode, children }: { initialFocusMode: boolean; children: ReactNode }) {
@@ -67,7 +68,7 @@ export function PortfolioViews({ initialFocusMode, children }: { initialFocusMod
   }
 
   return (
-    <>
+    <PokharaWeatherProvider active={!focusMode}>
       {!focusMode && (
         <>
           <SmoothScroll />
@@ -83,6 +84,6 @@ export function PortfolioViews({ initialFocusMode, children }: { initialFocusMod
         {(focusMode || printing) && <FocusMode onExit={() => switchView(false)} />}
       </main>
       <DeveloperTools focusMode={focusMode} onModeChange={switchView} />
-    </>
+    </PokharaWeatherProvider>
   );
 }

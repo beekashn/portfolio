@@ -33,8 +33,7 @@
   translate: 0 -40%;
 }
 
-.hero-range::before {
-  content: "";
+.hero-sun {
   position: absolute;
   left: 74.65%;
   top: 22.2%;
@@ -233,7 +232,7 @@
     transform: translateY(calc(16% * var(--parallax)));
   }
 
-  .hero-range::before {
+  .hero-sun {
     transform: translateY(calc(100% * var(--parallax)));
     translate: var(--sun-x, 0) var(--sun-y, 0);
     transition: translate 650ms var(--ease-out);

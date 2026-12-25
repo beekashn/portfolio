@@ -17,7 +17,7 @@
   cursor: pointer;
 }
 
-.ping-bot {
+.ping-bot, .ping-twins::before, .ping-twins::after {
   display: block;
   flex: none;
   width: 90%;
@@ -78,6 +78,181 @@
   margin: calc(var(--size) / -2);
 }
 .ping-guide[data-dragging] { cursor: grabbing; }
+
+.ping-parachute { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ping[data-parachute] .ping-guide {
+    transition: none;
+    z-index: 2;
+  }
+  .ping[data-parachute] .ping-bot { animation: none; }
+  .ping[data-parachute="open"] .ping-bot { visibility: hidden; }
+  .ping[data-parachute="open"] .ping-parachute {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    /* The visor is two thirds down the frame. Keep it centered on the guide. */
+    inset: -58% -30% -2%;
+    background-size: 400% 300%;
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 2px 2px #16293945);
+  }
+}
+
+[data-ping-target] {
+  outline: 2px dashed var(--signal);
+  outline-offset: 4px;
+}
+.ping-bot { position: relative; }
+/* Each sheet contains the entire robot. Hide the original atlas even during a wave. */
+.ping:not([data-flight], [data-asleep]) .ping-bot:has(.ping-gear:not([data-gear="cap"])),
+body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-flight], [data-asleep]) .ping-bot:has(.ping-gear[data-gear="cap"]) {
+  background-image: none !important;
+  scale: 1 1 !important;
+  .ping-gear { display: block; }
+}
+
+.ping-gear {
+  display: none;
+  position: absolute;
+  inset: -10%;
+  pointer-events: none;
+  background-size: 300% 200%;
+  background-repeat: no-repeat;
+  /* Bottom row holds the resting, left and right poses. */
+  --look-left: clamp(0, 3 - var(--col, 4), 1);
+  --look-right: clamp(0, var(--col, 4) - 5, 1);
+  background-position: calc(50% * var(--look-left) + 100% * var(--look-right)) 100%;
+}
+.ping-gear[data-gear="umbrella"] {
+  /* Ping keeps the handle in the same hand and tilts toward the canopy. */
+  background-position-x: clamp(0%, (var(--col, 4) - 5) * 50%, 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ping-gear { animation: ping-equip .64s steps(1, end), ping-settle .68s ease-in-out; }
+  .ping-gear[data-removing] { animation: ping-stow .36s steps(1, end) forwards; }
+}
+@keyframes ping-equip {
+  0% { background-position: 0 0; }
+  26% { background-position: 50% 0; }
+  49% { background-position: 100% 0; }
+  74%, 100% { background-position: 0 100%; }
+}
+@keyframes ping-settle {
+  0%, 100% { translate: 0 0; }
+  22% { translate: 0 2%; }
+  55% { translate: 0 -3%; }
+  80% { translate: 0 1%; }
+}
+@keyframes ping-stow {
+  0% { background-position: 0 100%; }
+  18% { background-position: 100% 0; }
+  50% { background-position: 50% 0; }
+  78%, 100% { background-position: 0 0; }
+}
+
+.ping-credit {
+  display: block;
+  width: fit-content;
+  margin-top: .25rem;
+  color: var(--subtle);
+  font: 500 .75rem/1.3 var(--font-display);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.ping-portals {
+  position: fixed;
+  inset-inline: 0;
+  height: calc(var(--size) * 1.55);
+  translate: 0 -50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.ping-portals::before, .ping-portals::after {
+  content: "";
+  position: absolute;
+  height: 100%;
+  width: calc(var(--size) * .45);
+  left: -.5rem;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #10152b 24%, currentColor 78%);
+  color: #2ac9ff;
+  box-shadow: 0 0 6px 2px currentColor, 0 0 24px currentColor, inset 0 0 9px currentColor;
+}
+.ping-portals::after { left: auto; right: -.5rem; color: #ff893e; }
+
+.ping-guide:is([data-sun], [data-magnetic])::before,
+.ping[data-power="float"] .ping-guide::before {
+  content: "";
+  position: absolute;
+  inset: -5%;
+  border: 2px dashed #28c9e4;
+  border-radius: 50%;
+  box-shadow: 0 0 12px #28c9e480;
+  pointer-events: none;
+}
+.ping .ping-guide[data-sun]::before {
+  border-color: #ffdf75;
+  box-shadow: 0 0 16px #ffb035, inset 0 0 12px #ffde75;
+}
+.ping[data-power="solar"] .ping-bot { filter: drop-shadow(0 0 8px #ffab2e); }
+.ping-battery {
+  position: absolute;
+  top: 90%;
+  width: 42%;
+  height: .5rem;
+  padding: 1px;
+  border-radius: .2rem;
+  background: #272222;
+  border: 1px solid #ffd377;
+}
+.ping-battery::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff9c27, #ffe575);
+  transform-origin: left;
+}
+.ping-twins { position: absolute; inset: 0; pointer-events: none; }
+.ping-twins::before, .ping-twins::after {
+  content: "";
+  position: absolute;
+  width: 44%;
+  top: 0;
+  left: -31%;
+  rotate: -15deg;
+  --col: 7;
+}
+.ping-twins::after {
+  left: 87%;
+  top: 56%;
+  rotate: 15deg;
+  --col: 1;
+}
+.ping:is([data-docked], [data-flight]) :is(.ping-twins, .ping-battery),
+.ping:is([data-docked], [data-flight]) .ping-guide::before { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ping-battery::before { animation: ping-charge 10s linear forwards; }
+  .ping-guide:is([data-sun], [data-magnetic])::before,
+  .ping[data-power="float"] .ping-guide::before { animation: ping-field 5s linear infinite; }
+  .ping[data-power="float"]:not([data-flight]) .ping-guide:not([data-dragging]) .ping-bot {
+    animation: ping-weightless 3.2s ease-in-out infinite;
+  }
+  .ping-twins::before, .ping-twins::after { animation: ping-weightless 2s ease-in-out infinite; }
+  .ping-twins::after { animation-delay: -1s; }
+}
+@keyframes ping-charge {
+  from, to { scale: 0 1; }
+  7%, 14% { scale: 1 1; }
+}
+@keyframes ping-field { to { rotate: 1turn; } }
+@keyframes ping-weightless {
+  25% { translate: 5% -16%; }
+  75% { translate: -5% 16%; }
+}
 
 @media (forced-colors: none) {
   .ping-guide:focus-visible { outline: none; }

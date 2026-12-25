@@ -39,26 +39,77 @@ export function trackThrow(x: number, y: number, time: number) {
   };
 }
 
-export function throwPath(x: number, y: number, vx: number, vy: number, width: number, height: number, edge: number) {
+export type Power = "solar" | "float" | "clones";
+
+export function skillMagnet() {
+  // Keep the keys in place so their hit areas and keyboard focus never move.
+  const icons = Array.from(document.querySelectorAll<HTMLImageElement>(".skills-keys img"))
+    .filter(image => Number(getComputedStyle(image.closest("label")!).opacity) > .35)
+    .map(image => {
+      const box = image.parentElement!.getBoundingClientRect();
+      return { image, x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    });
+  let orbit: typeof icons = [];
+  let x = 0, y = 0, frame = 0;
+  function spin(now: number) {
+    const radius = Math.min(84, innerWidth * .16);
+    orbit.forEach((icon, i) => {
+      const angle = now / 900 + i * 2 * Math.PI / orbit.length;
+      icon.image.style.translate = `${x - icon.x + radius * Math.cos(angle)}px ${y - icon.y + radius * Math.sin(angle)}px`;
+    });
+    frame = requestAnimationFrame(spin);
+  }
+  function release() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    for (const { image } of orbit) image.style.removeProperty("translate");
+    orbit = [];
+  }
+  return {
+    move(left: number, top: number) {
+      x = left;
+      y = top;
+      if (orbit.length && orbit.some(icon => Math.hypot(x - icon.x, y - icon.y) < 170)) return true;
+      release();
+      const distance = (icon: typeof icons[number]) => Math.hypot(x - icon.x, y - icon.y);
+      orbit = icons.filter(icon => distance(icon) < 135).sort((a, b) => distance(a) - distance(b)).slice(0, 4);
+      if (orbit.length) frame = requestAnimationFrame(spin);
+      return !!orbit.length;
+    },
+    release,
+  };
+}
+
+export function throwPath(x: number, y: number, vx: number, vy: number, width: number, height: number, edge: number, power: Power | null = null) {
   const speed = Math.hypot(vx, vy);
   if (speed < .65 || Math.min(width, height) <= edge * 2) return [];
-  const limit = Math.min(1, 2.8 / speed);
+  const limit = Math.min(1, 2.8 / speed) * (power === "solar" ? 1.4 : 1);
   vx *= limit;
   vy *= limit;
-  const frames = [{ left: x, top: y }];
+  const frames: { left: number; top: number; portal?: boolean }[] = [{ left: x, top: y }];
+  const floating = power === "float";
+  const friction = floating ? .967 : .946;
+  let canWarp = Math.abs(vx) > 1.35;
   // Integrate at fixed 16ms steps. Gravity eases off as Ping resumes hovering.
-  for (let i = 0; i < 75; i++) {
-    vx *= .946;
-    vy = vy * .946 + .013 * (1 - i / 75) ** 2;
+  for (let i = 0; i < (floating ? 125 : 75); i++) {
+    vx *= friction;
+    vy = vy * friction + (floating ? 0 : .013 * (1 - i / 75) ** 2);
     x += vx * 16;
     y += vy * 16;
-    if (x < edge || x > width - edge) {
-      x = Math.max(edge, Math.min(width - edge, x));
-      vx *= -.55;
-    }
     if (y < edge || y > height - edge) {
       y = Math.max(edge, Math.min(height - edge, y));
       vy *= -.55;
+    }
+    if (x < edge || x > width - edge) {
+      x = Math.max(edge, Math.min(width - edge, x));
+      if (canWarp) {
+        // Hide the crossing between the two rims, preserving momentum at the exit.
+        frames.push({ left: x, top: y, portal: true }, { left: width - x, top: y, portal: true });
+        x = width - x;
+        canWarp = false;
+        continue;
+      }
+      vx *= -.55;
     }
     frames.push({ left: x, top: y });
     if (Math.hypot(vx, vy) < .035) break;
@@ -75,9 +126,11 @@ if (process.env.NODE_ENV === "development") {
   const release = trackThrow(0, 0, 0);
   release(80, 0, 30);
   console.assert(release(80, 0, 200).vx < .65, "Pausing cancels a throw.");
-  const bounce = throwPath(255, 80, 2, -1, 320, 480, 40);
+  const bounce = throwPath(270, 80, 1, -1, 320, 480, 40);
   console.assert(bounce[2].left < bounce[1].left && bounce.every(({ left, top }) =>
     left >= 40 && left <= 280 && top >= 40 && top <= 440), "Ping rebounds inside the viewport.");
+  const rims = throwPath(255, 80, 2, -1, 320, 480, 40).filter(frame => frame.portal);
+  console.assert(rims.length === 2 && rims[0].left === 280 && rims[1].left === 40, "A fast throw crosses one portal pair.");
 }
 
 export function followScroll(ping: HTMLElement, reduced: MediaQueryList) {
