@@ -3,6 +3,7 @@
 import { ArrowRight, Bot, CloudSun, EyeOff, RotateCcw, Terminal, Volume2, VolumeX, X } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { preload } from "react-dom";
 import { BackToTopButton } from "@/components/back-to-top-button";
 import ClickSpark from "@/components/click-spark";
 import { openTerminal } from "@/components/developer-tools";
@@ -208,6 +209,17 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
 }
 
 type DropOrigin = ReturnType<typeof center>;
+const parachuteSheet = "/ping-parachute.webp";
+
+// Mobile browser controls resize the viewport without changing its usable width.
+function dropWidthChanged(start: number, current: number) {
+  return Math.abs(start - current) >= 48;
+}
+
+if (process.env.NODE_ENV === "development") {
+  console.assert(!dropWidthChanged(390, 390) && !dropWidthChanged(390, 375) && dropWidthChanged(390, 844),
+    "Keep Ping airborne through toolbar changes and stop on large width changes.");
+}
 
 // Frames 5 and 7 have a baked-in tilt. Let the flight path rotate the upright poses.
 const parachuteFrames = [
@@ -258,38 +270,42 @@ function parachuteIn(ping: HTMLDivElement, origin: DropOrigin, land: () => void)
   });
   const travel = guide.animate(path, { duration });
   travel.pause();
+  const events = new AbortController();
+  const { signal } = events;
   let poses: Animation | undefined;
   const sheet = new Image();
-  sheet.src = "/ping-parachute.webp";
+  sheet.src = parachuteSheet;
   sheet.decode().then(() => {
-    if (travel.playState === "idle") return;
+    if (signal.aborted) return;
     sprite.style.backgroundImage = `url("${sheet.src}")`;
     ping.dataset.parachute = "open";
     poses = sprite.animate(parachuteFrames, { duration, fill: "both" });
     travel.play();
   }, () => {
-    if (travel.playState !== "idle") stop();
+    // The regular Ping sprite can still glide down and greet the visitor.
+    if (!signal.aborted) travel.play();
   });
   if (process.env.NODE_ENV === "development") {
     const start = center(guide);
     console.assert(Math.hypot(start.left - origin.left, start.top - origin.top) < 1, "Ping drops from the Show Ping button.");
   }
   function stop() {
+    events.abort();
     travel.onfinish = null;
     travel.cancel();
     poses?.cancel();
     delete ping.dataset.parachute;
-    ping.removeEventListener("pointerdown", stop);
-    ping.removeEventListener("keydown", stop);
-    window.removeEventListener("resize", stop);
   }
   travel.onfinish = () => {
     stop();
     land();
   };
-  ping.addEventListener("pointerdown", stop);
-  ping.addEventListener("keydown", stop);
-  window.addEventListener("resize", stop);
+  ping.addEventListener("pointerdown", stop, { signal });
+  ping.addEventListener("keydown", stop, { signal });
+  screen.orientation?.addEventListener("change", stop, { signal });
+  window.addEventListener("resize", () => {
+    if (dropWidthChanged(width, document.documentElement.clientWidth)) stop();
+  }, { signal });
   return stop;
 }
 
@@ -371,6 +387,7 @@ export function Ping({ section, onShow }: { section: string; onShow: () => void 
   }
 
   if (hidden === null) return <div className="ping" />;
+  if (hidden && !matchMedia(REDUCED_MOTION).matches) preload(parachuteSheet, { as: "image" });
   if (hidden) return (
     <>
       <div className="ping" data-no-click-spark>
