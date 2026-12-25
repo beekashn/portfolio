@@ -1,8 +1,7 @@
 "use client";
 
-import { ArrowRight, Bot, CloudSun, EyeOff, RotateCcw, Terminal, Volume2, VolumeX, X } from "lucide-react";
-import { useTheme } from "next-themes";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { ArrowRight, Bot, Camera, CloudSun, Coffee, EyeOff, RotateCcw, Telescope, Terminal, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { preload } from "react-dom";
 import { BackToTopButton } from "@/components/back-to-top-button";
 import ClickSpark from "@/components/click-spark";
@@ -10,6 +9,7 @@ import { openTerminal } from "@/components/developer-tools";
 import { useContactGuide } from "@/components/contact-guide";
 import { PingLine } from "@/components/ping-line";
 import { PingGear, usePokharaWeather } from "@/components/ping-environment";
+import { usePokharaSky } from "@/components/theme-provider";
 import { followSection, onLeft } from "@/components/ping-placement";
 import { followScroll, skillMagnet, throwPath, traceLoop, trackThrow, type Power } from "@/components/ping-motion";
 import { gsap, REDUCED_MOTION } from "@/lib/gsap";
@@ -30,6 +30,7 @@ const tips: Record<string, string[]> = {
   home: [
     "Double-tap me. I’ve got moves!",
     "Drag the sun or moon up or down!",
+    "Drag sideways across the sky to time travel!",
     "Drop me on the sun or moon for a boost!",
     "Drop me on the theme switch!",
     "Those dots and dashes spell Bikash.",
@@ -426,6 +427,7 @@ function ridePlane(ping: HTMLDivElement, land: () => void) {
 
 function greetLanding(ping: HTMLDivElement, message: HTMLDivElement) {
   play(ping, wave, 1650);
+  if (document.querySelector('#sky-info[data-open="true"]')) return;
   message.dataset.landed = "";
   message.showPopover();
 }
@@ -523,9 +525,12 @@ export function Ping({ section, onShow }: { section: string; onShow: () => void 
 function PingGuide({ section, origin }: { section: string; origin: DropOrigin | null }) {
   const [contactPrompt] = useContactGuide();
   const weather = usePokharaWeather();
+  const { sky, preview } = usePokharaSky();
+  const exploring = preview !== null;
+  const moon = sky?.moon;
   const weatherShown = useRef(false);
   const [greeting] = useState(() => homeGreeting(new Date().getHours(), pingPreference("visited")));
-  const { resolvedTheme } = useTheme();
+  const resolvedTheme = sky ? sky.night ? "dark" : "light" : undefined;
   const previousTheme = useRef(resolvedTheme);
   const muted = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("muted"));
   const [reply, setReply] = useState("");
@@ -543,8 +548,11 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
   const refreshTip = useRef<(...lines: string[]) => void>(() => {});
   const turns = useRef(new Map<string, number>());
   const [power, setPower] = useState<Power | null>(null);
-  const gear = weather?.line === reply ? weather.gear
+  const moment = section === "home" && (exploring || reply === sky?.line) ? sky?.moment : null;
+  const Prop = moment === "camera" ? Camera : moment === "coffee" ? Coffee : moment === "telescope" ? Telescope : null;
+  const gear = weather?.line === reply && !exploring ? weather.gear
     : power === "solar" ? "shades"
+    : moment === "shades" || moment === "lamp" ? moment
     : section === "journey" ? "cap" : null;
   const powerTimer = useRef<number | undefined>(undefined);
   const portals = useRef<HTMLSpanElement>(null);
@@ -564,13 +572,13 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
   // Only a completed drop belongs to a section. A drag can cross section boundaries.
   if (position?.section && position.section !== section) setPosition(null);
 
-  function powerUp(nextPower: Power) {
+  function powerUp(nextPower: Power, lunar = resolvedTheme === "dark") {
     window.clearTimeout(powerTimer.current);
     setPower(nextPower);
     powerTimer.current = window.setTimeout(() => setPower(null), 10_000);
     if (nextPower === "solar") {
       root.current?.querySelector(".ping-battery")?.getAnimations({ subtree: true }).forEach(animation => animation.currentTime = 0);
-      const boost = resolvedTheme === "dark" ? "Moonlight boost!" : "Solar boost!";
+      const boost = lunar ? (moon?.line ?? "Moonlight boost!") : "Solar boost!";
       refreshTip.current(matchMedia(REDUCED_MOTION).matches ? boost : `${boost} Try a throw.`);
     }
     if (nextPower === "float") refreshTip.current("Zero gravity for ten seconds!");
@@ -649,9 +657,12 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     if (!magnet.current && section === "skills" && !matchMedia(REDUCED_MOTION).matches) magnet.current = skillMagnet();
     const left = start.left + dx, top = start.top + dy;
     if (section === "home") {
-      const sun = document.querySelector(".hero-sun")?.getBoundingClientRect();
-      const overSun = sun && Math.hypot(left - sun.left - sun.width / 2, top - sun.top - sun.height / 2) < sun.width / 2;
-      event.currentTarget.toggleAttribute("data-sun", !!overSun);
+      const body = Array.from(document.querySelectorAll<HTMLElement>('.hero-sun[data-visible="true"]')).find(node => {
+        const rect = node.getBoundingClientRect();
+        return Math.hypot(left - rect.left - rect.width / 2, top - rect.top - rect.height / 2) < rect.width / 2;
+      });
+      if (body) event.currentTarget.dataset.sun = body.dataset.body;
+      else delete event.currentTarget.dataset.sun;
     }
     if (magnet.current) event.currentTarget.toggleAttribute("data-magnetic", magnet.current.move(left, top));
     const hit = document.elementsFromPoint(event.clientX, event.clientY).find(element => element.matches(
@@ -684,7 +695,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     if (!start.moved) return;
     const guide = event.currentTarget;
     if (start.spell) return powerUp(start.spell);
-    if (guide.hasAttribute("data-sun")) return powerUp("solar");
+    if (guide.hasAttribute("data-sun")) return powerUp("solar", guide.dataset.sun === "moon");
     const { vx, vy } = start.track(event.clientX, event.clientY, event.timeStamp);
     const hit = target.current;
     if (!start.turn && hit?.isConnected && Math.hypot(vx, vy) < .65) {
@@ -853,7 +864,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
   useEffect(() => {
     const previous = previousTheme.current;
     previousTheme.current = resolvedTheme;
-    if (!previous || !resolvedTheme || previous === resolvedTheme) return;
+    if (exploring || (section === "home" && sky?.moment) || !previous || !resolvedTheme || previous === resolvedTheme) return;
     const timer = window.setTimeout(() => {
       if (!flight.current && !root.current?.querySelector("[data-dragging]")) {
         const dark = resolvedTheme === "dark";
@@ -863,7 +874,28 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       }
     }, "startViewTransition" in document ? 600 : 0);
     return () => window.clearTimeout(timer);
-  }, [resolvedTheme]);
+  }, [resolvedTheme, exploring, section, sky?.moment]);
+
+  const reactToSky = useEffectEvent(() => {
+    const ping = root.current;
+    if (!ping || !sky?.line || document.hidden || flight.current || touring || drag.current.id !== -1 ||
+      (!exploring && tip.current?.matches(":popover-open"))) return;
+    if (document.querySelector('#sky-info[data-open="true"]')) return;
+    refreshTip.current(sky.line);
+    const pose = sky.moment === "both" ? "puzzled" : sky.moment === "coffee" ? "stretch" : "glow";
+    play(ping, reaction(pose), 600, 2);
+  });
+  const lastMoment = useRef<string | null>(null);
+  useEffect(() => {
+    if (section !== "home" || !sky?.moment) return;
+    const event = sky.moment;
+    if (!exploring && lastMoment.current === event) return;
+    const timer = window.setTimeout(() => {
+      if (!exploring) lastMoment.current = event;
+      reactToSky();
+    }, exploring ? 650 : lastMoment.current ? 1000 : 8500);
+    return () => window.clearTimeout(timer);
+  }, [section, sky?.moment, preview, exploring]);
 
   useEffect(() => {
     const ping = root.current!;
@@ -1000,7 +1032,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     let delivery: Animation | undefined;
     function showTip(...lines: string[]) {
       if (flight.current || panel.matches(":popover-open") ||
-        document.querySelector('dialog[open], [data-menu-open="true"]')) return;
+        document.querySelector('dialog[open], [data-menu-open="true"], #sky-info[data-open="true"]')) return;
       window.clearTimeout(timer);
       if (message.hasAttribute("data-landed")) message.hidePopover();
       if (section === "home") savePingPreference("welcomed", true);
@@ -1189,8 +1221,13 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
 
   return (
     <div ref={root} className="ping" data-stop={section} data-power={power ?? undefined} data-no-click-spark
+      data-sky-moment={moment ?? undefined}
       data-placed={position ? (position.y < 50 ? "top" : "bottom") : undefined}
-      style={position ? { "--pin-x": `${position.x}%`, "--pin-y": `${position.y}dvh` } as CSSProperties : undefined}
+      style={{
+        ...(position && { "--pin-x": `${position.x}%`, "--pin-y": `${position.y}dvh` }),
+        "--shadow-x": sky?.shadowX ?? 0, "--shadow-length": sky?.shadowLength ?? 0,
+        "--shadow-opacity": sky?.night ? .12 + .26 * sky.moonlight : .22,
+      } as CSSProperties}
       data-left={position ? position.x < 50 : onLeft(section)}>
       <span className="ping-cv" aria-hidden="true">CV</span>
       <span className="ping-portals" ref={portals} aria-hidden="true" />
@@ -1237,7 +1274,9 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
             }
             return;
           }
-          if (section === "home" && weather && !weatherShown.current) {
+          if (section === "home" && sky?.line && reply !== sky.line && (exploring || weatherShown.current)) {
+            refreshTip.current(sky.line);
+          } else if (section === "home" && weather && !weatherShown.current) {
             weatherShown.current = true;
             refreshTip.current(weather.line);
           } else if (contact && contactPrompt) refreshTip.current(contactPrompt);
@@ -1246,6 +1285,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         }}>
         <span id="ping-shortcuts" className="sr-only">Press 1 on the home section for solar power, 2 for zero gravity, or 3 for mini Pings.</span>
         <span className="ping-hello" aria-hidden="true">Hello!</span>
+        {section === "home" && <span className="ping-shadow" aria-hidden="true" />}
         {power === "clones" && <span className="ping-twins" aria-hidden="true" />}
         {power === "solar" && <span className="ping-battery" aria-hidden="true" />}
         {(origin || contact) && <span className="ping-parachute" aria-hidden="true" />}
@@ -1259,6 +1299,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         )}
         <span className="ping-bot" aria-hidden="true">
           <PingGear gear={gear} />
+          {Prop && !gear && <Prop className="ping-sky-prop" />}
           <span className="ping-jets"><PingLine>Going up!</PingLine></span>
         </span>
       </button>

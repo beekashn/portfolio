@@ -4,6 +4,7 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { usePokharaSky } from "./theme-provider";
 
 function subscribe() {
   return () => {};
@@ -11,13 +12,15 @@ function subscribe() {
 
 export function useThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
+  const { sky, seek } = usePokharaSky();
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
-  const isDark = mounted && resolvedTheme === "dark";
+  const isDark = mounted && (sky?.night ?? resolvedTheme === "dark");
 
   async function toggleTheme(button: HTMLButtonElement, beforeChange?: () => void) {
     function update() {
       beforeChange?.();
-      setTheme(isDark ? "light" : "dark");
+      seek(null);
+      setTheme(sky && sky.naturalNight !== isDark ? "system" : isDark ? "light" : "dark");
     }
 
     if (

@@ -15,6 +15,23 @@
   mask-image: linear-gradient(to top, transparent, black 29%);
 }
 
+.hero-range::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 78% 41%, var(--horizon-color, transparent), transparent 52%);
+  opacity: calc(.24 * var(--horizon, 0));
+  pointer-events: none;
+}
+
+.hero-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(165deg, #142350 20%, #4966a8 74%, #af95c8);
+  opacity: calc(var(--blue-hour, 0) * .82);
+}
+
 .hero-sky::after {
   content: "";
   position: absolute;
@@ -42,8 +59,9 @@
   --sky-progress: 0;
   --sky-arc: 74deg;
   position: absolute;
-  left: 74.65%;
-  top: 22.2%;
+  left: var(--sky-x);
+  top: max(var(--sky-y), 51.6% - 40cqh + var(--header-h) + 8px);
+  translate: -50% -50%;
   width: 13.2%;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -64,8 +82,7 @@
 .hero-frame :is(h1, .hero-bio, a, button, .hero-intro + div) { pointer-events: auto; }
 .hero-intro h1 { width: fit-content; }
 
-.hero-sun::before, .hero-sun::after {
-  content: "";
+.hero-sun::before, .hero-moon {
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -80,24 +97,41 @@
 }
 
 .hero-sun::before {
+  content: "";
   --radius: 135%;
   --offset: var(--sky-progress);
   background-image: url("/images/scenery/sun.svg");
   box-shadow: 0 0 12vw 4vw color-mix(in srgb, var(--sunset) 28%, transparent);
 }
 
-.hero-sun::after {
-  --radius: calc(135% / .62);
+.hero-moon {
+  --diameter: calc(.62 * var(--moon-size, 1));
+  --radius: calc(135% / var(--diameter));
   --offset: calc(var(--sky-progress) - 1);
-  inset: 0 19% 38%;
+  left: calc(50% - 50% * var(--diameter));
+  width: calc(100% * var(--diameter));
+  height: calc(100% * var(--diameter));
+  overflow: hidden;
   background-image: url("/images/scenery/moon.svg");
 }
+
+.hero-companion {
+  width: max(44px, 6.8%);
+  left: max(var(--sky-x), 100% - 88cqw);
+  top: max(var(--sky-y), 46% - 40cqh + var(--header-h) + 6px);
+  opacity: .6;
+}
+.hero-companion::before { content: none; }
+.hero-companion .hero-moon { --diameter: var(--moon-size, 1); --offset: var(--sky-progress); }
+.hero-sun[data-visible="false"]:not([data-dragging]) { visibility: hidden; pointer-events: none; }
+.hero-sun[data-visible="false"][data-dragging] { opacity: 0; }
 
 .hero-range::before {
   content: "";
   position: absolute;
   inset: 0;
   opacity: 0;
+  pointer-events: none;
   background:
     radial-gradient(1px 1px at 63% 22%, white, transparent),
     radial-gradient(2px 2px at 69% 14%, #daeeff, transparent),
@@ -107,14 +141,225 @@
     radial-gradient(1px 1px at 92% 32%, white, transparent),
     radial-gradient(1.5px 1.5px at 96% 18%, white, transparent);
 }
-.dark .hero-range::before { opacity: 1; }
+.dark .hero-range::before { opacity: var(--star-light, 1); }
 
 .hero-range img {
-  filter: contrast(.76) brightness(1.15);
+  filter: contrast(.76) brightness(var(--ridge-light, 1.15))
+    sepia(calc(.64 * var(--ridge-warmth, 0))) saturate(calc(1 + .85 * var(--ridge-warmth, 0)))
+    hue-rotate(calc(var(--ridge-hue, 0) * 1deg));
 }
 
 .dark .hero-range img {
-  filter: saturate(.46) hue-rotate(205deg) brightness(.88);
+  filter: sepia(.22) saturate(.8) hue-rotate(calc(var(--ridge-hue, 205) * 1deg)) brightness(var(--ridge-light, .88));
+}
+
+.sky-clock, .sky-clock button {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sky-clock button { min-height: 2.75rem; cursor: pointer; }
+.sky-clock button:hover { color: var(--foreground); }
+.sky-clock > button[aria-expanded="true"] { color: var(--signal-foreground); }
+.sky-live { text-decoration: underline var(--signal); text-underline-offset: .24em; padding-inline: .375rem; }
+#sky-info {
+  --inset: clamp(.875rem, 4vw, 1.25rem);
+  display: none;
+  position: absolute;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  right: max(1rem, (100% - var(--container)) / 2 + var(--gutter));
+  bottom: 5.5rem;
+  width: min(26rem, 100% - 2rem);
+  padding: 0 var(--inset);
+  border-radius: 1rem;
+  background: var(--background);
+  box-shadow: 0 10px 32px -10px rgb(5 12 24 / .38);
+  color: var(--subtle);
+  white-space: normal;
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+/* Both views size the same grid row, so switching keeps the panel anchored. */
+#sky-info[open] { display: grid; grid-template-columns: minmax(0, 1fr); pointer-events: auto; z-index: 2; }
+.sky-grip { display: none; }
+.sky-view { grid-area: 2 / 1; }
+.sky-view[inert] { visibility: hidden; }
+.weather-view { display: flex; flex-direction: column; }
+.weather-view .sky-facts {
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.sky-heading, .sky-caption, .sky-body {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.sky-heading {
+  min-height: 3.375rem;
+  border-bottom: 1px solid var(--border);
+}
+.sky-heading h3 { font: 500 1.25rem/1.2 var(--font-display); margin-right: auto; }
+.sky-heading button { justify-content: center; min-width: 2.75rem; font-size: .875rem; }
+.sky-heading button[aria-pressed] { align-self: stretch; }
+.sky-heading button[aria-pressed="true"] {
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--signal);
+}
+.sky-close { margin-right: calc(.5rem - var(--inset)); }
+.sky-heading h3, #sky-info h4, .sky-reading, .sky-data dd { color: var(--foreground); }
+#sky-info h4 { font: 500 1rem/1.35 var(--font-display); letter-spacing: normal; }
+.sky-summary {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  align-content: center;
+  align-items: center;
+  text-align: left;
+  gap: .25rem 1rem;
+  min-height: 6rem;
+  padding-block: 1rem .75rem;
+}
+.sky-summary > :nth-last-child(-n + 2) { text-align: right; }
+.sky-summary::before {
+  content: "";
+  position: absolute;
+  inset: 24% auto 24% 50%;
+  width: 1px;
+  background: var(--border);
+}
+#sky-info .sky-summary h4 { font-size: 1.5rem; line-height: 1.1; }
+.sky-reading { font: 500 2.5rem/1 var(--font-display); letter-spacing: -.03em; white-space: nowrap; }
+.sky-reading small { font-size: .5em; letter-spacing: 0; }
+.weather-view .sky-reading small { vertical-align: top; line-height: 1.6; }
+.sky-caption { justify-content: space-between; min-height: 2.75rem; flex-wrap: wrap; gap: .25rem .75rem; }
+.sky-caption span { display: flex; align-items: center; min-height: 2.75rem; font-weight: 500; white-space: nowrap; }
+.sky-caption button { color: var(--signal-foreground); text-decoration: underline; text-underline-offset: .2em; }
+.sky-body, .weather-data { border-top: 1px solid var(--border); padding-top: .875rem; }
+.sky-body { gap: .625rem; }
+.sky-body > span { margin-left: auto; }
+.sky-phase {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: url("/images/scenery/moon.svg") center / cover;
+}
+.sky-data {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem .5rem;
+  margin-block: .625rem 1rem;
+}
+.sky-data dt, .weather-credit { font-size: .75rem; }
+.sky-data dd { font: 500 1rem/1.45 var(--font-body); }
+.sky-data > :nth-child(3n + 2) { text-align: center; }
+.sky-data > :nth-child(3n) { text-align: right; }
+.sky-data.weather-data { margin-top: 0; align-content: space-evenly; }
+.weather-data dd { font-size: 1.125rem; }
+.weather-credit { border-top: 1px solid var(--border); padding-block: .75rem; }
+
+.sky-timeline {
+  position: relative;
+  margin: .25rem 0 1rem;
+  user-select: none;
+  font-size: .75rem;
+  line-height: 1.25;
+}
+.sky-track {
+  position: relative;
+  height: 2.5rem;
+  border-radius: .375rem;
+  background: linear-gradient(to right,
+    #121c3a, #293f75 calc(var(--rise) - 6%), #ffac87 var(--rise),
+    #91c5ef calc(var(--rise) + 9%), #4287c5 var(--noon),
+    #93bbde calc(var(--set) - 10%), #ff9a56 var(--set),
+    #524779 calc(var(--set) + 5%), #121c3a calc(var(--set) + 12%));
+}
+.sky-track::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: url("/images/scenery/pokhara-range.webp") center 20% / 100% 155% no-repeat;
+  filter: brightness(.35) saturate(.5);
+  opacity: .8;
+}
+.sky-track svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky-crossing {
+  position: absolute;
+  top: 75%;
+  translate: -50% -50%;
+  width: .45rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fffbdb;
+  box-shadow: 0 0 0 1px #48200666;
+}
+.sky-playhead {
+  position: absolute;
+  left: var(--playhead);
+  inset-block: -3px;
+  width: 2px;
+  translate: -50% 0;
+  background: white;
+  box-shadow: 0 0 0 1px #1017288c;
+}
+.weather-curve { position: relative; height: 4.25rem; border-radius: .375rem; }
+.weather-curve svg { width: 100%; height: 100%; border-radius: inherit; }
+.weather-point {
+  position: absolute;
+  left: var(--playhead);
+  translate: -50% -50%;
+  width: .875rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #df692d;
+  border: 2px solid white;
+  box-shadow: 0 1px 4px #0006;
+}
+.weather-value {
+  position: absolute;
+  left: clamp(1.4rem, var(--playhead), 100% - 1.4rem);
+  translate: -50% 0;
+  padding: .125rem .375rem;
+  background: #101a30;
+  color: white;
+  font-weight: 600;
+  border-radius: var(--radius-chip);
+}
+.sky-hours { display: flex; justify-content: space-between; margin-top: .375rem; height: 1.625rem; }
+.sky-hours > span { position: relative; width: 1px; height: 3px; background: var(--border-strong); }
+.sky-hours > span:nth-child(6n + 1) { height: 7px; background: currentColor; }
+.sky-hours span span { position: absolute; top: 10px; translate: -50% 0; white-space: nowrap; }
+.sky-hours > :first-child span { translate: none; }
+.sky-hours > :last-child span { translate: -100% 0; }
+/* The native input handles touch, mouse and keyboard across the entire time scale. */
+.sky-timeline input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.sky-timeline input::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; }
+.sky-timeline input::-moz-range-thumb { width: 1px; border: 0; }
+.sky-timeline:has(input:focus-visible) :is(.sky-track, .weather-curve) { outline: 2px solid var(--ring); outline-offset: 3px; }
+@media (min-width: 61rem) {
+  #sky-info { right: max(16vw, (100% - var(--container)) / 2 + var(--gutter)); }
 }
 
 .hero-intro {
@@ -255,6 +500,9 @@
     width: max(100cqw, 105.37cqh);
     mask-image: linear-gradient(transparent, black 20%);
   }
+  .hero-sun { top: var(--sky-y); }
+  .hero-sky::before { mask-image: linear-gradient(transparent 40%, black 80%); }
+  #sky-info:not(:modal) { position: fixed; bottom: auto; top: calc(var(--header-h) + 1rem); }
 
   .hero-sky {
     mask-image: linear-gradient(to top, transparent 1.25rem, black 10rem);
@@ -274,12 +522,95 @@
   .hero-sky::after { content: none; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .hero-sun:not([data-dragging]) {
-    transition: --sky-progress .85s cubic-bezier(.25, .65, .25, 1);
+@media (max-width: 30rem), (max-height: 45rem) {
+  #sky-info { --inset: .875rem; font-size: .75rem; }
+  .sky-heading { gap: .375rem; min-height: 2.75rem; }
+  .sky-summary { min-height: 4.375rem; padding-block: .5rem .25rem; gap: .125rem .75rem; }
+  .sky-reading { font-size: 2rem; }
+  #sky-info .sky-summary h4 { font-size: 1.25rem; }
+  #sky-info .sky-caption h4 { font-size: .875rem; }
+  .sky-caption { gap: .25rem; }
+  .sky-caption, .sky-caption span, .sky-clock .sky-caption button { min-height: 2.25rem; }
+  .sky-timeline { margin-block: .25rem .5rem; }
+  .sky-body, .weather-data { padding-top: .5rem; }
+  .sky-data { gap: .5rem .25rem; margin-block: .25rem .5rem; }
+  .sky-data dd { font-size: .875rem; }
+  .weather-data dd { font-size: 1rem; }
+  .weather-credit { padding-block: .5rem; }
+}
+@media (max-width: 22rem), (max-width: 38rem) and (max-height: 36rem) {
+  #sky-info { --inset: .75rem; }
+  .sky-reading { font-size: 1.625rem; }
+  .sky-summary { column-gap: .5rem; }
+  #sky-info .sky-summary h4 { font-size: 1rem; }
+  #sky-info .sky-body h4 { font-size: .9375rem; }
+  .sky-body { gap: .375rem; }
+  .sky-phase { width: 1.75rem; height: 1.75rem; }
+}
+@media (max-height: 36rem) {
+  #sky-info:not(:modal) { position: fixed; top: calc(var(--header-h) + .25rem); bottom: auto; }
+  .sky-track { height: 2rem; }
+  .weather-curve { height: 3.625rem; }
+  .sky-summary { min-height: 4rem; padding-top: .25rem; }
+  .sky-facts { line-height: 1.25; }
+  .sky-data { margin-block: .25rem .375rem; }
+  .sky-data dd { line-height: 1.3; }
+  .sky-body, .weather-data { padding-top: .375rem; }
+}
+@media (max-height: 36rem) and (min-width: 30rem) {
+  #sky-info:not(:modal) { width: min(42rem, 100% - 1rem); right: 50%; translate: 50% 0; }
+  .sky-view {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1rem;
+    align-content: stretch;
   }
-  .hero-range::before { transition: opacity .7s ease; }
-  .hero-range img { transition: filter .6s ease; }
+  .sky-facts { grid-area: 1 / 2 / 4 / 3; align-self: center; }
+  .sky-facts > :first-child { border-top: 0; }
+  .sky-timeline { margin-top: 0; }
+}
+
+html:has(#sky-info:modal) { overflow: hidden; }
+#sky-info:modal {
+  --inset: clamp(1rem, 5vmin, 1.5rem);
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  padding-top: clamp(1.5rem, 4dvh, 2rem);
+  padding-inline: max(var(--inset), env(safe-area-inset-left)) max(var(--inset), env(safe-area-inset-right));
+  padding-bottom: max(clamp(.5rem, 2dvh, 1rem), env(safe-area-inset-bottom));
+  border-radius: 1.25rem 1.25rem 0 0;
+  box-shadow: 0 -8px 28px rgb(5 12 24 / .16);
+  overscroll-behavior: contain;
+}
+#sky-info::backdrop { background: rgb(5 12 24 / .42); }
+#sky-info:modal .sky-grip {
+  display: grid;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.5rem;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+}
+.sky-grip::before {
+  content: "";
+  width: 2.5rem;
+  height: .25rem;
+  border-radius: 1rem;
+  background: var(--border-strong);
+}
+@keyframes sky-sheet-in { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: no-preference) {
+  #sky-info:modal { animation: sky-sheet-in .28s var(--ease-out); }
+  .hero:not([data-preview]) .hero-sun:not([data-dragging]) {
+    transition: --sky-progress .85s cubic-bezier(.25, .65, .25, 1), left .65s ease, top .65s ease;
+  }
+  .hero:not([data-preview]) :is(.hero-sky, .hero-range)::before,
+  .hero:not([data-preview]) .hero-range::after { transition: opacity .7s ease; }
+  .hero:not([data-preview]) .hero-range img { transition: filter .6s ease; }
 
   .hero-portrait img {
     animation: portrait-rise 1200ms cubic-bezier(.22, 1, .36, 1) 300ms backwards;

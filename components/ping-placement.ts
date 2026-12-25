@@ -24,6 +24,7 @@ export function followSection(ping: HTMLElement, section: string) {
   const stop = stops[section];
   const container = document.getElementById(section)!;
   const landmark = container.querySelector(stop.landmark);
+  const skyPanel = container.querySelector("#sky-info");
   const compact = matchMedia("(max-width: 60rem)");
   let frame = 0;
 
@@ -43,7 +44,7 @@ export function followSection(ping: HTMLElement, section: string) {
     }
     const obstacles = Array.from(container.querySelectorAll(
       "h1,h2,h3,p,dl,a,button,input,textarea,.skills-keys label[data-near=true],.contact-note,.project-details",
-    )).filter(node => !node.closest("[inert],.sr-only")).map(node => node.getBoundingClientRect());
+    )).filter(node => !node.closest('[inert],.sr-only,#sky-info,.hero-sun[data-visible="false"]')).map(node => node.getBoundingClientRect());
     const pack = ping.querySelector(".ping-pack:enabled");
     if (pack) obstacles.push(pack.getBoundingClientRect());
     if (section === "contact") {
@@ -52,6 +53,7 @@ export function followSection(ping: HTMLElement, section: string) {
     }
     if (mobileY !== undefined) {
       const y = mobileY;
+      if (skyPanel?.matches('[data-open="true"]')) obstacles.push(skyPanel.getBoundingClientRect());
       ping.style.setProperty("--mobile-y", `${y}px`);
       ping.toggleAttribute("data-docked", obstacles.some(rect => overlaps(rect, 8, width - 8, y, 34)));
       return;
@@ -92,6 +94,7 @@ export function followSection(ping: HTMLElement, section: string) {
   const observer = new ResizeObserver(schedule);
   observer.observe(container);
   if (landmark) observer.observe(landmark);
+  if (skyPanel) observer.observe(skyPanel);
   place();
   document.addEventListener("visibilitychange", schedule);
   const events = ["scroll", "resize", "focusin", "focusout", "click"];

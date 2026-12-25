@@ -3,11 +3,15 @@ import { Cloud, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, Moon, 
 
 type Gear = "shades" | "lamp" | "scarf" | "umbrella" | "cap";
 
-type Conditions = { temperature: number; code: number; day: boolean; wind: number };
+type Conditions = {
+  temperature: number; code: number; day: boolean; wind: number;
+  time?: number; feelsLike?: number; humidity?: number; clouds?: number; low?: number; high?: number;
+  visibility?: number; uv?: number; precipitation?: number;
+};
 
-function report({ temperature, code, day, wind }: Conditions) {
+export function report({ temperature, code, day, wind, ...details }: Conditions & { hours?: (Conditions & { time: number })[] }) {
   const describe = (condition: string, Icon: LucideIcon, gear: Gear | null, message: string) => ({
-    temperature, condition, Icon, gear, line: `Pokhara, ${temperature}°C. ${message}`,
+    ...details, temperature, day, wind, condition, Icon, gear, line: `Pokhara, ${temperature}°C. ${message}`,
   });
   if (code >= 95) return describe("Thunderstorms", CloudLightning, "umbrella", "Thunder! Unplug my charger.");
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return describe("Snow", Snowflake, "scarf", "Snow! Scarf time.");
@@ -26,33 +30,49 @@ if (process.env.NODE_ENV === "development") {
     "Rain takes priority over night gear.");
 }
 
-const PokharaWeather = createContext<ReturnType<typeof report> | null>(null);
-
+type Weather = ReturnType<typeof report>;
+const PokharaWeather = createContext<Weather | null>(null);
 export function usePokharaWeather() {
   return useContext(PokharaWeather);
 }
 
 export function PokharaWeatherProvider({ children, active }: { children: ReactNode; active: boolean }) {
-  const [weather, setWeather] = useState<ReturnType<typeof report> | null>(null);
+  const [weather, setWeather] = useState<Weather | null>(null);
   useEffect(() => {
     if (!active) return;
-    const controller = new AbortController();
+    let request: AbortController | undefined;
+    let timer: number | undefined;
     async function refresh() {
+      window.clearTimeout(timer);
+      request?.abort();
       if (document.hidden) return;
+      request = new AbortController();
+      const { signal } = request;
+      const quarter = 15 * 60_000;
+      const now = Date.now();
+      const boundary = now - now % quarter;
+      timer = window.setTimeout(refresh, boundary + quarter - now);
       try {
-        const response = await fetch("/api/pokhara", { signal: controller.signal });
-        setWeather(response.ok ? report(await response.json()) : null);
+        const response = await fetch("/api/pokhara", { signal });
+        if (!response.ok) throw new Error("Weather unavailable");
+        const data = await response.json();
+        if (signal.aborted) return;
+        setWeather(report(data));
+        // A new model reading can arrive shortly after the quarter-hour.
+        if (data.time < boundary && Date.now() + 60_000 < boundary + quarter) {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(refresh, 60_000);
+        }
       } catch {
-        if (!controller.signal.aborted) setWeather(null);
+        if (!signal.aborted) setWeather(null);
       }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 900_000);
     window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
-      controller.abort();
-      window.clearInterval(timer);
+      request?.abort();
+      window.clearTimeout(timer);
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };

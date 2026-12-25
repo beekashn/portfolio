@@ -77,6 +77,51 @@
 }
 .ping-guide[data-dragging] { cursor: grabbing; }
 
+.ping-shadow {
+  position: absolute;
+  bottom: 1%;
+  width: calc(36% + 48% * var(--shadow-length));
+  height: 10%;
+  left: calc(50% + 32% * var(--shadow-x));
+  translate: -50% 0;
+  background: radial-gradient(ellipse, #0a1625, transparent 72%);
+  opacity: var(--shadow-opacity);
+  pointer-events: none;
+}
+.dark .ping-shadow { background: radial-gradient(ellipse, black, transparent 72%); }
+.ping-sky-prop {
+  position: absolute;
+  bottom: 15%;
+  left: 16%;
+  width: 37%;
+  height: 37%;
+  color: #14243a;
+  fill: #ffae67;
+  stroke-width: 1.7;
+  filter: drop-shadow(0 1px 1px #ffffff91);
+}
+.ping[data-sky-moment="telescope"] .ping-sky-prop { scale: -1 1; fill: #bcd6fb; width: 52%; height: 52%; left: -3%; }
+.ping[data-sky-moment="camera"] .ping-sky-prop { left: 31%; bottom: 21%; }
+.ping:is([data-docked], [data-flight], [data-parachute]) .ping-shadow,
+.ping:is([data-flight], [data-asleep]) .ping-sky-prop,
+.ping-guide[data-dragging] :is(.ping-shadow, .ping-sky-prop) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ping[data-sky-moment="coffee"] .ping-sky-prop { animation: ping-sip 2.5s ease-in-out; }
+  .ping[data-sky-moment="camera"] .ping-sky-prop { animation: ping-photo 1.6s ease-in-out; }
+  .ping[data-sky-moment="howl"] .ping-bot { animation: ping-howl 1.8s ease-in-out; }
+}
+@keyframes ping-sip {
+  40%, 65% { translate: 20% -36%; rotate: 20deg; }
+}
+@keyframes ping-photo {
+  45%, 75% { translate: 0 -52%; }
+  58% { filter: drop-shadow(0 0 7px #fff) brightness(1.8); }
+}
+@keyframes ping-howl {
+  25%, 75% { rotate: 18deg; translate: 0 -12%; }
+  40%, 60% { rotate: 23deg; translate: 0 -15%; }
+}
+
 .ping-parachute, .ping-plane { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .ping[data-parachute] .ping-guide {
@@ -206,7 +251,7 @@ body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-f
   box-shadow: 0 0 16px #ffb035, inset 0 0 12px #ffde75;
 }
 .ping[data-power="solar"] .ping-bot { filter: drop-shadow(0 0 8px #ffab2e); }
-.dark .ping .ping-guide[data-sun]::before {
+.ping .ping-guide[data-sun="moon"]::before {
   border-color: #e7f6ff;
   box-shadow: 0 0 16px #84baff, inset 0 0 12px #bcddff;
 }
