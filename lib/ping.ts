@@ -1,8 +1,8 @@
-type Preference = "muted" | "hidden" | "visited" | "welcomed";
+type Preference = "muted" | "hidden" | "visited" | "welcomed" | `tip:${string}`;
 const preferences: Partial<Record<Preference, boolean>> = {};
 
 function storageFor(key: Preference) {
-  return key === "welcomed" ? sessionStorage : localStorage;
+  return key === "welcomed" || key.startsWith("tip:") ? sessionStorage : localStorage;
 }
 
 export function pingPreference(key: Preference): boolean {

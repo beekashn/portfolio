@@ -105,8 +105,8 @@
 }
 .ping-bot { position: relative; }
 /* Each sheet contains the entire robot. Hide the original atlas even during a wave. */
-.ping:not([data-flight], [data-asleep]) .ping-bot:has(.ping-gear:not([data-gear="cap"])),
-body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-flight], [data-asleep]) .ping-bot:has(.ping-gear[data-gear="cap"]) {
+.ping:not([data-flight], [data-asleep]) .ping-guide:not([data-dragging]) .ping-bot:has(.ping-gear:not([data-gear="cap"])),
+body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-flight], [data-asleep]) .ping-guide:not([data-dragging]) .ping-bot:has(.ping-gear[data-gear="cap"]) {
   background-image: none !important;
   scale: 1 1 !important;
   .ping-gear { display: block; }
