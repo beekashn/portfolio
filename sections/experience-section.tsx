@@ -6,11 +6,18 @@ import { motion, useReducedMotion } from "motion/react";
 import CountUp from "@/components/CountUp";
 import { SectionReveal } from "@/components/section-reveal";
 import { cvLink, education, experience, sectionNumber } from "@/lib/site-data";
-import { pingPreference } from "@/lib/ping";
+import { notifyPing, pingPreference } from "@/lib/ping";
 import { JourneyParticles } from "./journey-particles";
 import "./experience-section.css";
 
 const stops = [...experience, ...education].reverse();
+const milestoneTips = {
+  School: "Rewind to Pokhara, 2017!",
+  "Higher Secondary": "Next up, two years of science.",
+  Engineering: "From circuits to distributed systems!",
+  Internship: "Bug hunting at DataInsight!",
+  "Software Engineer": "From intern to engineer at DataInsight!",
+};
 
 function Period({ period }: { period: string }) {
   const dates = period.split(" - ");
@@ -44,6 +51,7 @@ export function ExperienceSection() {
     if (index === active) return;
     setExpanded(false);
     setActive(index);
+    notifyPing("journey", milestoneTips[stops[index].milestone]);
 
     if (pingPreference("muted")) return;
     try {

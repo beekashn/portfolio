@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { BackToTopButton } from "@/components/back-to-top-button";
 import ClickSpark from "@/components/click-spark";
 import { openTerminal } from "@/components/developer-tools";
-import { ContactGreeting, useContactGuide } from "@/components/contact-guide";
+import { useContactGuide } from "@/components/contact-guide";
 import { PingLine } from "@/components/ping-line";
 import { followSection, onLeft } from "@/components/ping-placement";
 import { followScroll, throwPath, traceLoop, trackThrow } from "@/components/ping-motion";
@@ -18,18 +18,45 @@ import "./ping.css";
 
 function homeGreeting(hour: number, returning: boolean) {
   if (hour < 5 || hour >= 22) {
-    return returning ? "Welcome back, night owl!" : "Up late? I’m Ping. Want a tour?";
+    return returning ? "Hey, night owl! One more tour?" : "Up late? I’m Ping. Want a tour?";
   }
   const period = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
-  return returning ? `Welcome back! How’s your ${period}?` : `Good ${period}! I’m Ping. Want a tour?`;
+  return returning ? `Good ${period}! Another lap?` : `Good ${period}! I’m Ping. Want a tour?`;
 }
 
-const tips: Record<string, React.ReactNode> = {
-  about: <PingLine>Bikash builds reliable APIs.</PingLine>,
-  skills: <PingLine>Pick a tool to see it in use.</PingLine>,
-  projects: <PingLine>Tap the center project for details.</PingLine>,
-  journey: <PingLine>Pick a milestone on the timeline.</PingLine>,
-  contact: <ContactGreeting />,
+let welcomed = false;
+const tips: Record<string, string[]> = {
+  home: [
+    "Double-tap me. I’ve got moves!",
+    "Those dots and dashes spell Bikash.",
+    "Hold me to open my toolbox.",
+    "Try dragging me in a circle!",
+  ],
+  about: [
+    "Bikash builds APIs from Pokhara.",
+    "See those coordinates? That’s Pokhara.",
+    "Curious how he builds it? Try Skills.",
+  ],
+  skills: [
+    "Pick a tool. I’ll give you a clue.",
+    "Try Redis for a shortcut to search results.",
+    "Try Grafana for a peek at API health.",
+  ],
+  projects: [
+    "Tap the middle project to peek inside.",
+    "Drag sideways to spin the projects.",
+    "Find the API that remembers searches.",
+  ],
+  journey: [
+    "Pick a year. I’ll wind back the clock.",
+    "Find the jump from intern to engineer.",
+    "Open Highlights under Internship.",
+  ],
+  contact: [
+    "Tap the plane to write to Bikash.",
+    "Short on time? A quick hello works.",
+    "Prefer your inbox? Copy his email.",
+  ],
 };
 
 // 9 × 20 atlas. The first five rows track the pointer, the next five blink.
@@ -71,7 +98,8 @@ function play(ping: HTMLDivElement, frames: Keyframe[], duration: number, iterat
 if (process.env.NODE_ENV === "development") {
   console.assert(new Set([0, 5, 12, 17, 22].map(hour => homeGreeting(hour, false))).size === 4,
     "Ping has four local-time greetings.");
-  console.assert(navItems.every(({ id }) => tips[id]), "Each stop needs a tip.");
+  console.assert(["home", ...navItems.map(item => item.id)].every(id => new Set(tips[id]).size > 1),
+    "Each stop needs different tips for repeat visits.");
   console.assert(boost.at(-1)?.backgroundPosition === "100% 100%", "Ping's flight ends on the last pose.");
 }
 
@@ -240,14 +268,13 @@ ${githubUrl}`,
   sheet.src = window.devicePixelRatio >= 1.5 ? "/ping@2x.webp" : "/ping.webp";
 }
 
-export function Ping({ section }: { section: string }) {
+export function Ping({ section, hidden }: { section: string; hidden: boolean | null }) {
   useEffect(greetConsole, []);
-  const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
 
   if (hidden === null) return <div className="ping" />;
   if (hidden) return (
     <div className="ping" data-no-click-spark>
-      <button type="button" title="Show Ping" aria-label="Show Ping" onClick={() => savePingPreference("hidden", false)}>
+      <button type="button" className="max-md:hidden!" title="Show Ping" aria-label="Show Ping" onClick={() => savePingPreference("hidden", false)}>
         <Bot size={19} aria-hidden="true" />
       </button>
       <BackToTopButton onLaunch={() => scrollToTop()} />
@@ -273,8 +300,9 @@ function PingGuide({ section }: { section: string }) {
   const dragging = useRef<Animation | undefined>(undefined);
   const lastTap = useRef(-Infinity);
   const taps = useRef(0);
-  const refreshTip = useRef<(line?: string) => void>(() => {});
-  const drag = useRef({ id: -1, x: 0, y: 0, left: 0, top: 0, moved: false, trace: traceLoop(0, 0), track: trackThrow(0, 0, 0) });
+  const refreshTip = useRef<(...lines: string[]) => void>(() => {});
+  const turns = useRef(new Map<string, number>());
+  const drag = useRef({ id: -1, x: 0, y: 0, left: 0, top: 0, moved: false, spun: false, trace: traceLoop(0, 0), track: trackThrow(0, 0, 0) });
   const toss = useRef<Animation | null>(null);
   const [position, setPosition] = useState<{ section: string; x: number; y: number } | null>(null);
   const flight = useRef<gsap.core.Timeline | null>(null);
@@ -316,7 +344,7 @@ function PingGuide({ section }: { section: string }) {
     toss.current?.cancel();
     setPosition(null);
     scrollToTop();
-    if (section === "home") refreshTip.current();
+    if (section === "home") refreshTip.current("Tour reset. First stop, About!");
   }
 
   function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -333,7 +361,7 @@ function PingGuide({ section }: { section: string }) {
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
-      ...origin, moved: false, trace: traceLoop(event.clientX, event.clientY),
+      ...origin, moved: false, spun: false, trace: traceLoop(event.clientX, event.clientY),
       track: trackThrow(event.clientX, event.clientY, event.timeStamp),
     };
     hold.current = window.setTimeout(openControls, 550);
@@ -357,6 +385,7 @@ function PingGuide({ section }: { section: string }) {
       root.current!.removeAttribute("data-docked");
     }
     const spin = start.trace(event.clientX, event.clientY);
+    if (spin) start.spun = true;
     if (spin && !window.matchMedia(REDUCED_MOTION).matches) {
       event.currentTarget.animate({ rotate: ["0deg", `${spin}turn`] }, { duration: 620, easing: "ease-in-out" });
     }
@@ -370,18 +399,25 @@ function PingGuide({ section }: { section: string }) {
   function release(event: ReactPointerEvent<HTMLButtonElement>) {
     window.clearTimeout(hold.current);
     const start = drag.current;
-    if (start.id !== event.pointerId || !start.moved || window.matchMedia(REDUCED_MOTION).matches) return;
+    if (start.id !== event.pointerId || !start.moved) return;
+    const landed = (thrown: boolean) => {
+      if (start.spun) refreshTip.current("Full circle! Where’s north?", "One more spin and I’m a fan.");
+      else if (thrown) refreshTip.current("Whee! Stuck the landing.", "Air Ping, cleared to land!", "No jetpack needed!");
+      else refreshTip.current("Nice spot. I’ll hover here.", "New desk, same robot.", "I like the view from here.");
+    };
+    if (window.matchMedia(REDUCED_MOTION).matches) return landed(false);
     const { vx, vy } = start.track(event.clientX, event.clientY, event.timeStamp);
     const guide = event.currentTarget;
     const { left, top } = center(guide);
     const width = document.documentElement.clientWidth, height = window.innerHeight;
     const path = throwPath(left, top, vx, vy, width, height, guide.offsetWidth / 2 + 4);
     const end = path.at(-1);
-    if (!end) return;
+    if (!end) return landed(false);
     setPosition({ section, x: end.left * 100 / width, y: end.top * 100 / height });
     toss.current = guide.animate(path.map(p => ({ left: `${p.left}px`, top: `${p.top}px` })), {
       duration: (path.length - 1) * 16, id: "ping-throw",
     });
+    toss.current.onfinish = () => landed(true);
   }
 
   function drop(guide: HTMLButtonElement) {
@@ -487,7 +523,10 @@ function PingGuide({ section }: { section: string }) {
     if (!previous || !resolvedTheme || previous === resolvedTheme) return;
     const timer = window.setTimeout(() => {
       if (!flight.current && !root.current?.querySelector("[data-dragging]")) {
-        play(root.current!, reaction(resolvedTheme === "dark" ? "glow" : "squint"), 420, 2);
+        const dark = resolvedTheme === "dark";
+        play(root.current!, reaction(dark ? "glow" : "squint"), 420, 2);
+        if (dark) refreshTip.current("Lights out. I’ll glow!", "Dark mode. My night shift begins.");
+        else refreshTip.current("Bright! Where are my shades?", "Lights on. Hello, sunshine!");
       }
     }, "startViewTransition" in document ? 600 : 0);
     return () => window.clearTimeout(timer);
@@ -599,28 +638,37 @@ function PingGuide({ section }: { section: string }) {
     if (process.env.NODE_ENV === "development") {
       console.assert(!ping.hasAttribute("data-placed"), "Ping should start each section at its default position.");
     }
-    // Each visit gets one introduction. Moving into the header keeps the same tip.
     const reduced = window.matchMedia(REDUCED_MOTION).matches;
     let fade: Animation | undefined;
     let timer: number | undefined;
     let cancelEntry: (() => void) | undefined;
     let delivery: Animation | undefined;
-    function showTip(line = "") {
+    function showTip(...lines: string[]) {
       if (flight.current || panel.matches(":popover-open") ||
         document.querySelector('dialog[open], [data-menu-open="true"]')) return;
+      window.clearTimeout(timer);
       if (message.hasAttribute("data-landed")) message.hidePopover();
-      setReply(line);
+      if (section === "home") welcomed = true;
+      if (!lines.length) lines = tips[section];
+      const turn = turns.current.get(lines[0]) ?? 0;
+      setReply(lines[turn % lines.length]);
+      if (lines.length > 1) turns.current.set(lines[0], turn + 1);
       if (message.matches(":popover-open")) {
         if (fade) fade.currentTime = 0;
       } else message.showPopover();
     }
+    function introduce() {
+      if (ping.querySelector("[data-dragging]") || toss.current?.playState === "running") return;
+      if (section === "home" && !welcomed) showTip(greeting);
+      else showTip();
+    }
     refreshTip.current = showTip;
     function emailCopied() {
       if (flight.current || ping.querySelector("[data-dragging]")) return;
-      showTip("Bikash’s email copied!");
+      showTip("Email copied. Ready to paste!", "Got it! Check your clipboard.");
       play(ping, wave, 1200);
     }
-    function reactToSection() {
+    function reactToSection(event: Event) {
       if (section === "contact") {
         if (flight.current || ping.querySelector("[data-dragging]") || !play(ping, reaction("glow"), 300, 2)) return;
         const bot = ping.querySelector<HTMLElement>(".ping-bot")!;
@@ -635,12 +683,17 @@ function PingGuide({ section }: { section: string }) {
         ], { duration: 600 });
         return;
       }
-      showTip(section === "skills" ? "Quite a toolbox, right?" : "Deploying my next adventure…");
+      if (!(event instanceof CustomEvent) || typeof event.detail !== "string") return;
+      // Let rapid swipes settle before announcing the final selection.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (!ping.querySelector("[data-dragging]")) showTip(event.detail);
+      }, 200);
     }
     function download(event: MouseEvent) {
       const link = event.target instanceof Element && event.target.closest('a[download][href$=".pdf"]');
       if (!link || event.defaultPrevented || flight.current || ping.querySelector("[data-dragging]")) return;
-      const handedOver = () => showTip("Here’s Bikash’s CV!");
+      const handedOver = () => showTip("One CV, hand-delivered!", "Another copy, fresh off the press!");
       if (window.matchMedia(REDUCED_MOTION).matches) return handedOver();
       delivery?.cancel();
       cancelEntry?.();
@@ -700,24 +753,24 @@ function PingGuide({ section }: { section: string }) {
       if (matched !== 4) return;
       matched = 0;
       if (flight.current || panel.matches(":popover-open") || ping.querySelector("[data-dragging]")) return;
-      showTip("Dance mode unlocked!");
+      showTip("You spelled my name! Dance break!", "P-I-N-G! Encore time!");
       dance(ping, true);
     }
     // Opening a tip by hand counts as this section's introduction.
     message.addEventListener("beforetoggle", scheduleDismiss);
-    window.addEventListener(`ping:${section}`, reactToSection, { once: section !== "contact" });
+    window.addEventListener(`ping:${section}`, reactToSection);
     window.addEventListener("ping:email-copied", emailCopied);
     document.addEventListener("click", download);
     window.addEventListener("keydown", handleKey);
     const stopFollowing = followSection(ping, section);
     if (!ping.hasAttribute("data-ready") && section === "home" && !window.scrollY && !reduced) {
-      cancelEntry = enterFromRight(ping, showTip);
+      cancelEntry = enterFromRight(ping, introduce);
     } else if (pendingLanding.current && section === "home") {
       pendingLanding.current = false;
       greetLanding(ping, message);
     } else {
       ping.dataset.ready = "";
-      timer = window.setTimeout(showTip, reduced ? 0 : 450);
+      timer = window.setTimeout(introduce, reduced ? 0 : 450);
       if (!flight.current) play(ping, glide, 720);
     }
     return () => {
@@ -736,10 +789,10 @@ function PingGuide({ section }: { section: string }) {
       window.removeEventListener("keydown", handleKey);
       stopFollowing();
     };
-  }, [section]);
+  }, [section, greeting]);
 
   useEffect(() => {
-    if (contact && contactPrompt) refreshTip.current();
+    if (contact && contactPrompt) refreshTip.current(contactPrompt);
   }, [contact, contactPrompt]);
 
   return (
@@ -756,7 +809,7 @@ function PingGuide({ section }: { section: string }) {
         </ClickSpark>
       )}
       <button type="button" className="ping-guide" aria-label="Ping, portfolio guide. Press Down Arrow for options." popoverTarget="ping-tip"
-        title="Tap for a tip. Hold or right-click for options." aria-keyshortcuts="ArrowDown Shift+F10"
+        title="Tap for another tip. Hold or right-click for options." aria-keyshortcuts="ArrowDown Shift+F10"
         onContextMenu={event => { event.preventDefault(); openControls(); }}
         onKeyDown={event => {
           if (event.key === "ArrowDown" || (event.shiftKey && event.key === "F10")) {
@@ -769,19 +822,23 @@ function PingGuide({ section }: { section: string }) {
         onPointerCancel={() => window.clearTimeout(hold.current)}
         onLostPointerCapture={event => drop(event.currentTarget)}
         onClick={event => {
-          if ((drag.current.moved && event.detail) || menu.current?.matches(":popover-open")) return event.preventDefault();
+          event.preventDefault();
+          if ((drag.current.moved && event.detail) || menu.current?.matches(":popover-open")) return;
           taps.current = event.timeStamp - lastTap.current < 420 ? taps.current + 1 : 1;
           lastTap.current = event.timeStamp;
           if (taps.current > 1) {
-            event.preventDefault();
-            if (taps.current === 2) dance(root.current!);
-            else {
+            if (taps.current === 2) {
+              dance(root.current!);
+              refreshTip.current("Two taps, two steps!", "You found my dance button!", "Encore? You got it!");
+            } else {
               play(root.current!, reaction("puzzled"), 450, 2);
-              if (taps.current === 3) refreshTip.current("404: Coffee not found.");
+              if (taps.current === 3) refreshTip.current("Triple tap! I felt that.", "Three taps. Are we doing Morse?");
+              if (taps.current === 5) refreshTip.current("Too many requests! I need a snack.", "Tiny robot. Very busy button.");
             }
             return;
           }
-          if (tip.current?.hasAttribute("data-landed")) tip.current.hidePopover();
+          if (contact && contactPrompt) refreshTip.current(contactPrompt);
+          else refreshTip.current();
           play(root.current!, wave, 1750);
         }}>
         <span className="ping-hello" aria-hidden="true">Hello!</span>
@@ -789,15 +846,12 @@ function PingGuide({ section }: { section: string }) {
           <span className="ping-jets"><PingLine>Going up!</PingLine></span>
         </span>
       </button>
-      <div ref={tip} id="ping-tip" key={section} popover="manual" data-reply={reply ? "" : undefined} data-tour={touring ? "" : undefined}
+      <div ref={tip} id="ping-tip" key={section} popover="manual" data-reply={tips[section].includes(reply) ? undefined : ""} data-tour={touring ? "" : undefined}
         onBeforeToggle={event => {
           if (event.newState === "closed") delete event.currentTarget.dataset.landed;
         }}>
         <p aria-live="polite">{progress && <span className="ping-progress">{progress}</span>}
-          {reply ? <PingLine>{reply}</PingLine>
-          : contact && contactPrompt ? <PingLine>{contactPrompt}</PingLine>
-          : section === "home" ? <PingLine>{greeting}</PingLine>
-          : tips[section]}</p>
+          <PingLine>{reply}</PingLine></p>
         <p className="ping-landing"><PingLine>Back at the top!</PingLine></p>
         <button type="button" className="ping-next" popoverTarget="ping-tip" popoverTargetAction="hide"
           onClick={advanceTour}>

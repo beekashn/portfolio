@@ -152,11 +152,7 @@
   border-radius: 1.125rem;
   box-shadow: 0 6px 24px #10172124;
   font: 500 1rem/1.3 var(--font-display);
-}
-.ping[data-stop="about"] #ping-tip:not([data-reply]) { white-space: nowrap; }
-#ping-tip[data-reply] { overflow-wrap: anywhere; }
-@media (width > 60rem) {
-  .ping[data-stop="about"] #ping-tip:not([data-reply]) { width: max-content; }
+  overflow-wrap: anywhere;
 }
 #ping-tip:not([data-landed]) .ping-landing,
 #ping-tip[data-landed] button,
@@ -242,12 +238,6 @@
     line-height: 1.15;
   }
   #ping-tip p { flex: 1; }
-  .ping[data-stop="about"] #ping-tip:popover-open {
-    flex-wrap: wrap;
-    row-gap: 0;
-    padding-block: .25rem;
-    font-size: clamp(.8125rem, 3.7vw, .875rem);
-  }
   #ping-tip .ping-next svg { display: none; }
   .ping[data-docked] .ping-guide {
     position: static;

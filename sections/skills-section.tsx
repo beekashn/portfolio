@@ -19,6 +19,34 @@ const categories = ["All tools", "Backend", "Frontend", "Data & caching", "DevOp
 
 const compactLayout = "(width < 62rem), (height < 36rem)";
 
+const toolTips: Record<typeof tools[number][0], string> = {
+  "Node.js": "Node.js runs the Properties API.",
+  TypeScript: "TypeScript checks my lines too!",
+  JavaScript: "JavaScript catches your taps.",
+  Express: "Express checks who gets in.",
+  React: "I’m a React component. Hi!",
+  "Next.js": "Next.js connects tenants to Stripe.",
+  "Tailwind CSS": "Tailwind helps me fit your screen.",
+  Vite: "Save a file. Vite refreshes the view.",
+  PostgreSQL: "Property search starts with SQL.",
+  Redis: "Same search twice? Redis remembers.",
+  MongoDB: "Nested data? MongoDB likes that.",
+  MySQL: "Two tables meet in a JOIN.",
+  Firebase: "Firestore keeps the payment records.",
+  Stripe: "Stripe pings the portal after checkout.",
+  SendGrid: "SendGrid delivers payment updates.",
+  JWT: "Signed token? Let’s check it first.",
+  Docker: "Docker packs an app for the trip.",
+  AWS: "EC2 runs the image from ECR.",
+  Git: "A branch for every experiment!",
+  GitHub: "Pull requests get a second pair of eyes.",
+  "GitHub Actions": "Push code. Watch the build run.",
+  Nginx: "Nginx points requests to the API.",
+  Prometheus: "Prometheus counts API requests.",
+  Grafana: "Slow request? Check the charts.",
+  Postman: "Send a request. See what comes back.",
+};
+
 function wrap(turn: number, length: number) {
   return ((turn % length) + length) % length;
 }
@@ -114,14 +142,23 @@ export function SkillsSection() {
   }, []);
 
   const moveCategory = useCallback((step: number, tool = selected, notify = true) => {
-    if (step && notify) notifyPing("skills");
     const index = wrap(category + step, categories.length);
+    if (step && notify) {
+      const group = categories[index];
+      const hint = tool === selected
+        ? `${group.name} · ${group.indices.length} tools to explore.`
+        : toolTips[tools[tool][0]];
+      notifyPing("skills", hint);
+    }
     setCategoryTurn(turn => turn + step);
     setToolTurn(Math.max(0, categories[index].indices.indexOf(tool)));
   }, [category, selected]);
 
   function moveTool(steps: number) {
-    if (steps) notifyPing("skills");
+    if (steps) {
+      const index = indices[wrap(position + steps, indices.length)];
+      notifyPing("skills", toolTips[tools[index][0]]);
+    }
     setToolTurn(turn => turn + steps);
   }
 

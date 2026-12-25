@@ -41,6 +41,7 @@
     background: var(--secondary);
     pointer-events: none;
   }
+  .header-actions:has(> .show-ping)::before { width: 100%; }
   .header-actions > button {
     position: relative;
     width: 2.25rem;

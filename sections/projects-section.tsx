@@ -13,6 +13,12 @@ import "./projects-section.css";
 
 const count = projects.length;
 
+const projectTips = {
+  properties: ["How does a search get faster?", "Redis saves a second database trip."],
+  pipeline: ["From a Git push to EC2!", "Docker packs it. ECR stores it."],
+  payments: ["Follow a tenant’s payment.", "Stripe pings. SendGrid emails."],
+};
+
 function makeTurnSound(context: AudioContext) {
   const { sampleRate } = context;
   const buffer = context.createBuffer(1, Math.ceil(sampleRate * .22), sampleRate);
@@ -89,6 +95,7 @@ export function ProjectsSection() {
   function toggleDetails() {
     focusCurrent();
     setExpanded(!expanded);
+    notifyPing("projects", expanded ? "Back in orbit. Pick another!" : projectTips[project.illustration][1]);
     if (!expanded) playSound("reveal");
   }
 
@@ -96,7 +103,8 @@ export function ProjectsSection() {
     const step = count === 2 ? 1 - 2 * active : direction;
     const follow = section.current?.querySelector(".project-model:focus");
     setTurn(current => current + step);
-    notifyPing("projects");
+    const next = projects[wrap(turn + step)];
+    notifyPing("projects", projectTips[next.illustration][expanded ? 1 : 0]);
     if (follow) requestAnimationFrame(focusCurrent);
     playSound("turn");
   }

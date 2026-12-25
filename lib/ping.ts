@@ -28,6 +28,6 @@ export function subscribeToPingPreferences(refresh: () => void) {
   return () => window.removeEventListener("ping:preferences", refresh);
 }
 
-export function notifyPing(action: "skills" | "projects" | "contact" | "email-copied") {
-  window.dispatchEvent(new Event(`ping:${action}`));
+export function notifyPing(...[action, detail]: ["skills" | "projects" | "journey", string] | ["contact" | "email-copied"]) {
+  window.dispatchEvent(new CustomEvent(`ping:${action}`, { detail }));
 }

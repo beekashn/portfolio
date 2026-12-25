@@ -25,16 +25,18 @@ const prompts: Record<Exclude<Status, "writing">, string> = {
   closing: "Folding it back up!",
   submitting: "Sending your note…",
   delivering: "Your note is on its way…",
-  success: "Delivered!",
+  success: "Your note made it to Bikash!",
   error: "Couldn’t send. Try again?",
 };
 
 function writingPrompt(input: Pick<HTMLInputElement, "name" | "value">) {
-  if (input.name === "name") return "Who’s the note from?";
-  if (input.name === "email") return "Where can Bikash reply?";
   const length = input.value.trim().length;
+  if (input.name === "name") return length < 2 ? "Who’s the note from?" : "Nice to meet you!";
+  if (input.name === "email") {
+    return EMAIL_PATTERN.test(input.value.trim()) ? "Reply address ready!" : "Where can Bikash reply?";
+  }
   if (!length) return "What are you working on?";
-  if (length < MESSAGE_MIN) return "I’m all ears…";
+  if (length < MESSAGE_MIN) return `Keep going! Aim for ${MESSAGE_MIN}+ characters.`;
   if (input.value.length >= MESSAGE_MAX - 50) return "Almost out of room!";
   if (length < 60) return "What would you like help with?";
   return "Ready when you are!";
