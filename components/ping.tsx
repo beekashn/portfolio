@@ -225,14 +225,12 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
       { backgroundPosition: `${peek}% 0%`, offset: walkStart, easing: "steps(20)" },
       { backgroundPosition: "100% 0%" },
     ], timing);
-    if (!pingPreference("welcomed")) {
-      hello = guide.querySelector(".ping-hello")!.animate([
-        { opacity: 0, offset: .16 },
-        { opacity: 1, offset: .22 },
-        { opacity: 1, offset: .53 },
-        { opacity: 0, offset: walkStart },
-      ], timing);
-    }
+    hello = guide.querySelector(".ping-hello")!.animate([
+      { opacity: 0, offset: .16 },
+      { opacity: 1, offset: .22 },
+      { opacity: 1, offset: .53 },
+      { opacity: 0, offset: walkStart },
+    ], timing);
     travel = guide.animate([
       { transform: edge },
       { transform: edge, offset: walkStart, easing: "ease-in-out" },
