@@ -1,7 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { useRef, type PointerEvent } from "react";
 import { usePokharaWeather } from "@/components/ping-environment";
+import { SpiderButton } from "@/components/spider-button";
+import { useThemeToggle } from "@/components/theme-toggle";
 import { hasProjects } from "@/lib/projects";
 import { cvLink, profile } from "@/lib/site-data";
 import { ArrowDownRight, Download, MapPin } from "lucide-react";
@@ -10,14 +13,69 @@ import "./hero-section.css";
 
 const bikashMorse = ["-...", "..", "-.-", ".-", "...", "...."];
 
+function SkyToggle() {
+  const { isDark: night, toggleTheme } = useThemeToggle();
+  const drag = useRef({ id: -1, x: 0, y: 0, distance: 1, moved: false });
+  const hint = "Drag the sun or moon up or down to switch themes";
+
+  function pull(event: PointerEvent<HTMLButtonElement>) {
+    const start = drag.current;
+    const dy = event.clientY - start.y;
+    if (Math.hypot(event.clientX - start.x, dy) > 5) start.moved = true;
+    // The same sweep plays backwards when going from night to day.
+    if (dy) event.currentTarget.toggleAttribute("data-reverse", (dy < 0) !== night);
+    return Math.min(1, Math.abs(dy) / start.distance);
+  }
+
+  function finish(event: PointerEvent<HTMLButtonElement>) {
+    if (event.pointerId !== drag.current.id) return;
+    const commit = event.type === "pointerup" && pull(event) >= 1 / 3;
+    drag.current.id = -1;
+    const button = event.currentTarget;
+    delete button.dataset.dragging;
+    // Keep the dragged position until the browser captures the outgoing theme.
+    const release = () => button.style.removeProperty("--sky-progress");
+    if (commit) void toggleTheme(button, release);
+    else release();
+  }
+
+  return (
+    <button type="button" className="hero-sun" title={hint} aria-label={`Switch theme. ${hint}`}
+      data-no-click-spark data-lenis-prevent-touch
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0 || drag.current.id !== -1) return;
+        const button = event.currentTarget;
+        button.setPointerCapture(event.pointerId);
+        button.dataset.dragging = "";
+        drag.current = {
+          id: event.pointerId, x: event.clientX, y: event.clientY,
+          distance: button.offsetWidth * 1.5, moved: false,
+        };
+      }}
+      onPointerMove={event => {
+        if (event.pointerId !== drag.current.id) return;
+        const progress = pull(event);
+        if (drag.current.moved) event.currentTarget.style.setProperty("--sky-progress", String(night ? 1 - progress : progress));
+      }}
+      onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
+      onClick={event => {
+        // A captured drag can also produce a click. Keyboard activation has no click count.
+        if (event.detail && drag.current.moved) return;
+        event.currentTarget.removeAttribute("data-reverse");
+        void toggleTheme(event.currentTarget);
+      }}
+    />
+  );
+}
+
 export function HeroSection() {
   const weather = usePokharaWeather();
 
   return (
     <section id="home" aria-labelledby="hero-title" className="hero relative isolate overflow-clip">
-      <div className="hero-sky pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+      <div className="hero-sky pointer-events-none absolute inset-0 -z-10">
         <div className="hero-range">
-          <span className="hero-sun" />
+          <SkyToggle />
           <Image
             src="/images/scenery/pokhara-range.webp" alt="" fill preload
             sizes="(max-width: 48rem) max(100vw, 38.64rem, 80.78svh), (max-aspect-ratio: 6/5) max(100vw, 105.37svh), max(100vw, 175.61svh)"
@@ -61,10 +119,10 @@ export function HeroSection() {
             </p>
             <div className="hero-actions">
               {hasProjects && (
-                <button type="button" onClick={() => scrollToSection("projects")}>
+                <SpiderButton onClick={() => scrollToSection("projects")}>
                   <ArrowDownRight aria-hidden="true" />
                   View projects
-                </button>
+                </SpiderButton>
               )}
               <a {...cvLink}>
                 <Download size={17} aria-hidden="true" />

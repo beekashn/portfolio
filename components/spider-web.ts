@@ -17,7 +17,7 @@ export function attachSpiderWeb(btn: HTMLButtonElement, face: HTMLSpanElement, c
   const pull = { x: 0, y: 0, vx: 0, vy: 0 }
   let scale = 1
 
-  // Work in the source button's 64px coordinate system, scaled to the header.
+  // Work in the source button's 64px coordinate system, scaled to the visible button.
   const pill = { x: PAD, y: PAD, w: 0, h: 64, r: 32, ls: 0, P: 1 }
   const fit = () => {
     scale = btn.offsetHeight / pill.h
@@ -334,7 +334,8 @@ export function attachSpiderWeb(btn: HTMLButtonElement, face: HTMLSpanElement, c
     if (!btn.contains(target) && target.closest("button, a, input, select, textarea, [role=button]")) return leave()
     const rect = btn.getBoundingClientRect()
     const range = mode === "hold" || mode === "grow" ? RELEASE : SENSE
-    if (!rect.width || event.clientY > rect.bottom + range || event.clientY < rect.top - range ||
+    if (!rect.width || rect.bottom <= 0 || rect.top >= window.innerHeight ||
+      event.clientY > rect.bottom + range || event.clientY < rect.top - range ||
       event.clientX < rect.left - range || event.clientX > rect.right + range) return leave()
     if (!raf) fit()
     pointer.x = PAD + (event.clientX - rect.left) * pill.w / rect.width

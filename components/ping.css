@@ -77,13 +77,23 @@
 }
 .ping-guide[data-dragging] { cursor: grabbing; }
 
-.ping-parachute { display: none; }
+.ping-parachute, .ping-plane { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .ping[data-parachute] .ping-guide {
     transition: none;
     z-index: 2;
   }
   .ping[data-parachute] .ping-bot { animation: none; }
+  .ping[data-parachute="plane"] .ping-plane {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    left: -35%;
+    top: 58%;
+    width: 170%;
+  }
+  /* Keep the plane attached while Ping is docked in the header. */
+  .ping[data-parachute="plane"][data-docked] .ping-guide { position: relative; inset: auto; }
   .ping[data-parachute="open"] .ping-bot { visibility: hidden; }
   .ping[data-parachute="open"] .ping-parachute {
     display: block;
@@ -196,6 +206,11 @@ body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-f
   box-shadow: 0 0 16px #ffb035, inset 0 0 12px #ffde75;
 }
 .ping[data-power="solar"] .ping-bot { filter: drop-shadow(0 0 8px #ffab2e); }
+.dark .ping .ping-guide[data-sun]::before {
+  border-color: #e7f6ff;
+  box-shadow: 0 0 16px #84baff, inset 0 0 12px #bcddff;
+}
+.dark .ping[data-power="solar"] .ping-bot { filter: drop-shadow(0 0 8px #84baff); }
 .ping-battery {
   position: absolute;
   top: 90%;

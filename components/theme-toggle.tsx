@@ -2,39 +2,43 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 
 function subscribe() {
   return () => {};
 }
 
-export function ThemeToggle() {
+export function useThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const isDark = mounted && resolvedTheme === "dark";
 
-  const handleToggle = async () => {
-    const nextTheme = isDark ? "light" : "dark";
+  async function toggleTheme(button: HTMLButtonElement, beforeChange?: () => void) {
+    function update() {
+      beforeChange?.();
+      setTheme(isDark ? "light" : "dark");
+    }
 
     if (
       !mounted ||
       !document.startViewTransition ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      setTheme(nextTheme);
+      update();
       return;
     }
 
-    const transition = document.startViewTransition(() => {
-      setTheme(nextTheme);
-    });
-
-    await transition.ready;
-
-    const rect = buttonRef.current?.getBoundingClientRect();
-    const originX = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-    const originY = rect ? rect.top + rect.height / 2 : 0;
+    const rect = button.getBoundingClientRect();
+    const originX = rect.left + rect.width / 2;
+    const originY = rect.top + rect.height / 2;
+    const transition = document.startViewTransition(() => flushSync(update));
+    try {
+      await transition.ready;
+    } catch {
+      // A second transition can skip the reveal while the theme update still runs.
+      return;
+    }
     const endRadius = Math.hypot(
       Math.max(originX, window.innerWidth - originX),
       Math.max(originY, window.innerHeight - originY),
@@ -55,14 +59,19 @@ export function ThemeToggle() {
         pseudoElement: "::view-transition-new(root)",
       },
     );
-  };
+  }
+
+  return { mounted, isDark, toggleTheme };
+}
+
+export function ThemeToggle() {
+  const { mounted, isDark, toggleTheme } = useThemeToggle();
 
   return (
     <button
-      ref={buttonRef}
       data-ping-theme
       type="button"
-      onClick={handleToggle}
+      onClick={event => void toggleTheme(event.currentTarget)}
       className="inline-flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full border-0 bg-transparent p-0 text-foreground transition-colors duration-200 hover:bg-muted active:bg-border [&_svg]:size-4.5 [&_svg]:shrink-0"
       aria-label={mounted ? (isDark ? "Switch to light theme" : "Switch to dark theme") : "Toggle theme"}
     >

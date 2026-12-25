@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { SpiderButton } from "@/components/spider-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { navItems, sectionNumber } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
@@ -137,7 +136,15 @@ export function SiteHeader({ onFocusMode }: { onFocusMode: () => void }) {
           <Ping section={activeSection} onShow={() => setMobileOpen(false)} />
           <span aria-hidden="true" className="hidden h-4 w-px bg-border-strong md:block" />
           <ThemeToggle />
-          <SpiderButton active={activeSection === "contact"} onClick={() => navigate("contact")} />
+          <button
+            type="button"
+            aria-current={activeSection === "contact" || undefined}
+            onClick={() => navigate("contact")}
+            className="hidden h-10 cursor-pointer touch-manipulation items-center gap-2 rounded-full bg-primary px-4 font-(family-name:--font-display) text-[.9375rem] leading-none font-semibold whitespace-nowrap text-primary-foreground transition-[background-color,box-shadow] hover:bg-signal-hover dark:hover:bg-signal-foreground aria-current:ring-2 aria-current:ring-signal/35 aria-current:ring-offset-2 aria-current:ring-offset-background focus-visible:outline-offset-3 md:inline-flex lg:ml-2"
+          >
+            <Mail aria-hidden="true" size={17} />
+            Get in touch
+          </button>
           <button
             ref={menuButtonRef}
             type="button"

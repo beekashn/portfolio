@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 274 274">
+  <defs>
+    <clipPath id="disc"><circle cx="137" cy="137" r="137" /></clipPath>
+    <radialGradient id="highlands" cx=".57" cy=".63" r=".66">
+      <stop stop-color="#f6f3ea" />
+      <stop offset=".54" stop-color="#d5d3cc" />
+      <stop offset="1" stop-color="#aaa9a5" />
+    </radialGradient>
+    <radialGradient id="lunar-rim" cx=".53" cy=".51" r=".535">
+      <stop offset=".64" stop-color="#211f20" stop-opacity="0" />
+      <stop offset=".89" stop-color="#211f20" stop-opacity=".13" />
+      <stop offset="1" stop-color="#211f20" stop-opacity=".57" />
+    </radialGradient>
+    <radialGradient id="ejecta">
+      <stop stop-color="#fffef4" />
+      <stop offset=".15" stop-color="#fffcf4" stop-opacity=".76" />
+      <stop offset="1" stop-color="#fffcf4" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="basalt" cx=".42" cy=".48" r=".6">
+      <stop stop-color="#717173" />
+      <stop offset=".73" stop-color="#898989" />
+      <stop offset="1" stop-color="#aaa8a2" />
+    </radialGradient>
+    <linearGradient id="crater-floor" x1=".25" y1="0" x2=".7" y2="1">
+      <stop stop-color="#535357" />
+      <stop offset=".52" stop-color="#9b9b99" />
+      <stop offset="1" stop-color="#eeeae0" />
+    </linearGradient>
+    <g id="crater">
+      <circle r="7.5" fill="url(#ejecta)" />
+      <circle r="3.6" fill="url(#crater-floor)" stroke="#f5f1e7" stroke-width=".85" />
+      <path d="M-3 2Q0 5 3 2" fill="none" stroke="#777677" stroke-opacity=".65" />
+    </g>
+    <filter id="lunar-terrain" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".065" numOctaves="4" seed="11" result="relief" />
+      <feDisplacementMap in="SourceGraphic" in2="relief" scale="16" xChannelSelector="R" yChannelSelector="G" />
+      <feGaussianBlur stdDeviation=".75" result="surface" />
+      <feTurbulence type="fractalNoise" baseFrequency=".36" numOctaves="2" seed="23" />
+      <feComposite in2="relief" operator="arithmetic" k2=".55" k3=".45" />
+      <feColorMatrix values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" />
+      <feComposite in2="surface" operator="arithmetic" k2=".68" k3="1" k4="-.34" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#disc)">
+    <g filter="url(#lunar-terrain)">
+      <rect x="-12" y="-12" width="298" height="298" fill="url(#highlands)" />
+      <!-- The western plains wrap around the bright Copernicus crater. -->
+      <path fill="url(#basalt)" d="M6 119Q15 79 44 63Q57 51 61 38Q76 27 92 39C108 33 128 45 118 61Q113 70 102 70Q96 95 82 97C68 97 64 87 54 100Q39 114 61 124Q74 132 88 121Q111 124 99 145Q86 147 87 169Q72 192 57 174Q53 153 38 153L23 132Q11 148 6 119Z" />
+      <path fill="#56575a" opacity=".42" d="M17 95Q23 72 45 72Q60 81 48 101L30 121Q13 119 17 95ZM51 65Q60 40 83 39Q98 45 81 58T51 65ZM54 144Q70 153 77 169L59 162Z" />
+      <path fill="#a9a59e" d="M82 14 106 5 119 14 140 10 154 20 126 33 102 26 93 30ZM25 165 44 157 53 181 79 195 70 209 42 194ZM94 98 108 79 135 72 143 92 123 106 102 110Z" />
+      <g fill="url(#basalt)">
+        <path d="M128 52C129 33 156 31 169 44S183 69 167 74C148 83 125 72 128 52Z" />
+        <path d="M160 86Q164 80 178 70T200 71Q215 63 218 83Q217 97 197 94Q194 113 179 111Q166 106 160 86Z" />
+        <path d="M198 109Q211 85 225 89C241 91 253 119 232 126Q222 117 213 124Q198 124 198 109Z" />
+        <ellipse cx="172" cy="120" rx="12" ry="14" />
+        <ellipse cx="229" cy="64" rx="17" ry="10" transform="rotate(46 229 64)" />
+        <ellipse cx="255" cy="110" rx="9" ry="23" transform="rotate(-15 255 110)" />
+      </g>
+      <path fill="#858485" d="M107 94Q117 79 131 88Q120 101 107 94ZM85 114Q90 103 100 104L103 114Z" />
+      <path d="M104 78Q99 104 77 104M123 48Q117 31 94 32M127 68Q132 80 151 81M215 49Q231 40 244 63" fill="none" stroke="#fffaf0" stroke-width="3" opacity=".6" />
+      <path fill="#f6f1e9" opacity=".56" d="M96 113 118 101 151 106 158 122 147 135 160 160 140 156 133 138 111 145 117 127ZM168 164 205 142 222 154 214 181 183 193 151 184Z" />
+      <path fill="#fffdf6" opacity=".35" d="M133 224 28 119 135 220 98 67 136 220 216 104 137 224 243 191 137 226 171 266 134 226 69 234ZM76 114 52 54 78 111 122 67 80 115 115 162 75 118 32 135Z" />
+      <g fill="url(#ejecta)">
+        <circle cx="76" cy="114" r="25" />
+        <circle cx="133" cy="223" r="29" />
+        <circle cx="111" cy="122" r="14" />
+        <circle cx="209" cy="136" r="13" />
+        <circle cx="27" cy="99" r="10" />
+      </g>
+    </g>
+  </g>
+
+  <g stroke="#fffdf5" fill="none" stroke-opacity=".4" stroke-linecap="round">
+    <path d="M76 114L51 100M76 114L59 132M76 114L89 79M76 114L113 96M76 114L94 120" />
+    <path d="M133 223L81 145M133 223L120 182M133 223L170 136M133 223L198 176M133 223L154 247M133 223L63 213" />
+  </g>
+  <use href="#crater" transform="translate(102 28) rotate(-17) scale(1.28 .65)" />
+  <use href="#crater" transform="translate(55 73) rotate(35) scale(.74 .9)" opacity=".65" />
+  <use href="#crater" transform="translate(133 223) scale(1.2 .9)" />
+  <use href="#crater" transform="translate(76 114) scale(.93)" />
+  <use href="#crater" transform="translate(54 177) scale(.68)" />
+  <g opacity=".74">
+    <use href="#crater" transform="translate(121 46) scale(.54)" />
+    <use href="#crater" transform="translate(146 82) scale(.45)" />
+    <use href="#crater" transform="translate(194 47) scale(.61 .45)" />
+    <use href="#crater" transform="translate(209 136) scale(.76)" />
+    <use href="#crater" transform="translate(161 158) scale(.55)" />
+    <use href="#crater" transform="translate(200 188) scale(.5)" />
+  </g>
+  <circle cx="137" cy="137" r="137" fill="url(#lunar-rim)" />
+</svg>

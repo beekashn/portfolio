@@ -29,7 +29,8 @@ function homeGreeting(hour: number, returning: boolean) {
 const tips: Record<string, string[]> = {
   home: [
     "Double-tap me. I’ve got moves!",
-    "Drop me on the sun for a boost!",
+    "Drag the sun or moon up or down!",
+    "Drop me on the sun or moon for a boost!",
     "Drop me on the theme switch!",
     "Those dots and dashes spell Bikash.",
     "Hold me to open my toolbox.",
@@ -341,6 +342,88 @@ function parachuteIn(ping: HTMLDivElement, origin: DropOrigin, land: () => void)
   return stop;
 }
 
+// Swoop to the middle of the page, loop once, then climb out past the far edge.
+function planeRoute(guide: HTMLElement, direction: number, size: number) {
+  const { left, top } = center(guide);
+  const width = document.documentElement.clientWidth, height = window.innerHeight;
+  const run = direction === 1 ? width - left : left;
+  const loopX = run * .45, loopY = height * .58 - top, radius = Math.min(120, width * .17);
+  const exitX = run + guide.offsetWidth * size * 1.5, exitY = height * .1 - top;
+  const points = [
+    ...Array.from({ length: 25 }, (_, i) => {
+      const t = i / 24;
+      return [loopX * t, loopY * t * t * (3 - 2 * t)];
+    }),
+    ...Array.from({ length: 36 }, (_, i) => {
+      const angle = (i + 1) * Math.PI / 18;
+      return [loopX + radius * Math.sin(angle), loopY - radius * (1 - Math.cos(angle))];
+    }),
+    ...Array.from({ length: 24 }, (_, i) => {
+      const t = (i + 1) / 24;
+      return [loopX + (exitX - loopX) * t, loopY + (exitY - loopY) * t * t];
+    }),
+  ];
+  let flown = 0, heading = 0;
+  const steps = points.map(([x, y], i) => {
+    if (i) {
+      const dx = x - points[i - 1][0], dy = y - points[i - 1][1];
+      flown += Math.hypot(dx, dy);
+      // Accumulate the shortest turn so the loop never unwinds.
+      const turn = Math.atan2(dy, dx) - heading;
+      heading += Math.atan2(Math.sin(turn), Math.cos(turn));
+    }
+    return { x, y, heading, flown };
+  });
+  if (process.env.NODE_ENV === "development") {
+    console.assert(steps[60].heading < -6, "Ping completes the loop on the paper plane.");
+  }
+  // Time each step by distance to keep the speed even.
+  const frames = steps.map(step => {
+    const offset = step.flown / flown;
+    const scale = 1 + (size - 1) * Math.min(1, offset * 6);
+    return {
+      offset,
+      transform: `translate(${direction * step.x}px, ${step.y}px) rotate(${direction * step.heading}rad) scale(${scale})`,
+    };
+  });
+  return { frames, duration: Math.max(1800, Math.min(3000, flown / .8)) };
+}
+
+function ridePlane(ping: HTMLDivElement, land: () => void) {
+  const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
+  const plane = guide.querySelector<SVGSVGElement>(".ping-plane")!;
+  const direction = center(guide).left < window.innerWidth / 2 ? 1 : -1;
+  let stopLanding: (() => void) | undefined;
+  ping.dataset.parachute = "plane";
+  plane.style.scale = `${direction} 1`;
+  const hop = guide.querySelector(".ping-bot")!.animate([
+    { transform: "none" },
+    { transform: "translateY(5%) scale(1.07, .92)", offset: .2, easing: "ease-out" },
+    { transform: "translateY(-38%)", offset: .6, easing: "ease-in" },
+    { transform: "none" },
+  ], { duration: 620 });
+  let travel = plane.animate([
+    { translate: `${-160 * direction}% 40%`, opacity: 0 },
+    { translate: "0 0", opacity: 1 },
+  ], { duration: 620, easing: "ease-out" });
+  travel.onfinish = () => {
+    // Measure after boarding, once the sent message has settled the layout.
+    const { frames, duration } = planeRoute(guide, direction, ping.hasAttribute("data-docked") ? 1.5 : 1);
+    travel = guide.animate(frames, { duration, easing: "cubic-bezier(.4, .1, .8, .9)" });
+    travel.onfinish = () => {
+      ping.dataset.parachute = "";
+      stopLanding = parachuteIn(ping, { left: center(guide).left, top: -guide.offsetHeight }, land);
+    };
+  };
+  return () => {
+    travel.onfinish = null;
+    travel.cancel();
+    hop.cancel();
+    stopLanding?.();
+    delete ping.dataset.parachute;
+  };
+}
+
 function greetLanding(ping: HTMLDivElement, message: HTMLDivElement) {
   play(ping, wave, 1650);
   message.dataset.landed = "";
@@ -487,7 +570,8 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     powerTimer.current = window.setTimeout(() => setPower(null), 10_000);
     if (nextPower === "solar") {
       root.current?.querySelector(".ping-battery")?.getAnimations({ subtree: true }).forEach(animation => animation.currentTime = 0);
-      refreshTip.current(matchMedia(REDUCED_MOTION).matches ? "Solar panels fully charged!" : "Solar boost! Try a throw.");
+      const boost = resolvedTheme === "dark" ? "Moonlight boost!" : "Solar boost!";
+      refreshTip.current(matchMedia(REDUCED_MOTION).matches ? boost : `${boost} Try a throw.`);
     }
     if (nextPower === "float") refreshTip.current("Zero gravity for ten seconds!");
     if (nextPower === "clones") refreshTip.current("Who turned on autoscaling?", "Three Pings. One very small team.");
@@ -944,17 +1028,16 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     }
     function reactToSection(event: Event) {
       if (section === "contact") {
-        if (flight.current || ping.querySelector("[data-dragging]") || !play(ping, reaction("glow"), 300, 2)) return;
-        const bot = ping.querySelector<HTMLElement>(".ping-bot")!;
-        const { left, top } = center(bot);
+        if (flight.current || ping.querySelector("[data-dragging]") || !play(ping, wave, 1650)) return;
+        toss.current?.cancel();
+        message.hidePopover();
+        cancelEntry.current?.();
+        const { left, top } = center(ping.querySelector(".ping-bot")!);
         celebration.current?.spark(left, top);
-        bot.animate([
-          { transform: "none" },
-          { transform: "translateY(5%) scale(1.07, .92)", offset: .15, easing: "ease-out" },
-          { transform: "translateY(-32%) rotate(-7deg)", offset: .46, easing: "ease-in" },
-          { transform: "translateY(4%) scale(1.06, .94)", offset: .8, easing: "ease-out" },
-          { transform: "none" },
-        ], { duration: 600 });
+        cancelEntry.current = ridePlane(ping, () => {
+          play(ping, wave, 1000);
+          showTip("Note delivered! What a ride.");
+        });
         return;
       }
       if (!(event instanceof CustomEvent) || typeof event.detail !== "string") return;
@@ -1165,7 +1248,15 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         <span className="ping-hello" aria-hidden="true">Hello!</span>
         {power === "clones" && <span className="ping-twins" aria-hidden="true" />}
         {power === "solar" && <span className="ping-battery" aria-hidden="true" />}
-        {origin && <span className="ping-parachute" aria-hidden="true" />}
+        {(origin || contact) && <span className="ping-parachute" aria-hidden="true" />}
+        {contact && (
+          <svg className="ping-plane" viewBox="0 0 200 90" aria-hidden="true"
+            stroke="#15243d" strokeWidth="1.6" strokeLinejoin="round">
+            <path d="M194 30L18 6L64 36Z" fill="#dfe6ef" />
+            <path d="M194 30L70 54L80 84Z" fill="#ff914f" />
+            <path d="M194 30L4 48L70 54Z" fill="#fff" />
+          </svg>
+        )}
         <span className="ping-bot" aria-hidden="true">
           <PingGear gear={gear} />
           <span className="ping-jets"><PingLine>Going up!</PingLine></span>

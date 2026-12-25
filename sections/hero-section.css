@@ -32,23 +32,89 @@
   translate: 0 -40%;
 }
 
+@property --sky-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 .hero-sun {
+  --sky-progress: 0;
+  --sky-arc: 74deg;
   position: absolute;
   left: 74.65%;
   top: 22.2%;
   width: 13.2%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: linear-gradient(#ffb576, #e65d36);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dark .hero-sun { --sky-progress: 1; }
+.hero-sun[data-reverse] { --sky-arc: -74deg; }
+.hero-sun[data-dragging] { cursor: grabbing; }
+.hero-sun:focus-visible { outline: 3px solid var(--foreground); outline-offset: 5px; }
+
+/* Let the sky receive gestures through empty space around the hero copy. */
+.hero-frame { pointer-events: none; }
+.hero-frame :is(h1, .hero-bio, a, button, .hero-intro + div) { pointer-events: auto; }
+.hero-intro h1 { width: fit-content; }
+
+.hero-sun::before, .hero-sun::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  /* Both discs travel the same arc, one sweep apart. Keep their surfaces upright. */
+  --arc: calc(var(--offset) * var(--sky-arc));
+  transform: translateX(var(--radius)) rotate(calc(-1 * var(--arc)))
+    translateX(calc(-1 * var(--radius))) rotate(var(--arc));
+  opacity: clamp(0, 2 - 2.5 * max(var(--offset), -1 * var(--offset)), 1);
+}
+
+.hero-sun::before {
+  --radius: 135%;
+  --offset: var(--sky-progress);
+  background-image: url("/images/scenery/sun.svg");
   box-shadow: 0 0 12vw 4vw color-mix(in srgb, var(--sunset) 28%, transparent);
 }
+
+.hero-sun::after {
+  --radius: calc(135% / .62);
+  --offset: calc(var(--sky-progress) - 1);
+  inset: 0 19% 38%;
+  background-image: url("/images/scenery/moon.svg");
+}
+
+.hero-range::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(1px 1px at 63% 22%, white, transparent),
+    radial-gradient(2px 2px at 69% 14%, #daeeff, transparent),
+    radial-gradient(1.5px 1.5px at 74% 19%, white, transparent),
+    radial-gradient(1px 1px at 82% 11%, white, transparent),
+    radial-gradient(2px 2px at 90% 24%, #daeeff, transparent),
+    radial-gradient(1px 1px at 92% 32%, white, transparent),
+    radial-gradient(1.5px 1.5px at 96% 18%, white, transparent);
+}
+.dark .hero-range::before { opacity: 1; }
 
 .hero-range img {
   filter: contrast(.76) brightness(1.15);
 }
 
 .dark .hero-range img {
-  filter: none;
+  filter: saturate(.46) hue-rotate(205deg) brightness(.88);
 }
 
 .hero-intro {
@@ -147,15 +213,14 @@
   letter-spacing: normal;
 }
 
-.hero-actions > * {
+.hero-actions > *, .hero-actions button > span {
   display: inline-flex;
   align-items: center;
   min-height: 3rem;
   gap: clamp(.4rem, 2vw, .75rem);
 }
 
-.hero-actions button {
-  cursor: pointer;
+.hero-actions button > span {
   border: 1px solid var(--border-strong);
   border-radius: 2rem;
   padding: .3rem clamp(.75rem, 4vw, 1.5rem) .3rem .3rem;
@@ -171,7 +236,7 @@
   color: var(--primary-foreground);
 }
 
-.hero-actions button:hover { border-color: var(--primary); }
+.hero-actions button:hover > span { border-color: var(--primary); }
 .hero-actions a:hover { text-decoration: underline var(--primary); }
 
 @media (max-aspect-ratio: 6/5), (max-width: 48rem) {
@@ -210,6 +275,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .hero-sun:not([data-dragging]) {
+    transition: --sky-progress .85s cubic-bezier(.25, .65, .25, 1);
+  }
+  .hero-range::before { transition: opacity .7s ease; }
+  .hero-range img { transition: filter .6s ease; }
+
   .hero-portrait img {
     animation: portrait-rise 1200ms cubic-bezier(.22, 1, .36, 1) 300ms backwards;
   }
