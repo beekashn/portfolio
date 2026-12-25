@@ -1,58 +1,27 @@
 "use client";
 
 import Image from "next/image";
-import { useRef } from "react";
 import { usePokharaWeather } from "@/components/ping-environment";
 import { hasProjects } from "@/lib/projects";
 import { cvLink, profile } from "@/lib/site-data";
 import { ArrowDownRight, Download, MapPin } from "lucide-react";
-import { FULL_MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { scrollToSection } from "@/lib/scroll-to-section";
 import "./hero-section.css";
 
 const bikashMorse = ["-...", "..", "-.-", ".-", "...", "...."];
 
 export function HeroSection() {
-  const hero = useRef<HTMLElement>(null);
   const weather = usePokharaWeather();
 
-  useGSAP(() => {
-    const media = gsap.matchMedia();
-    media.add(FULL_MOTION, () => {
-      gsap.to(".hero-range", {
-        "--parallax": 1,
-        ease: "none",
-        scrollTrigger: {
-          trigger: hero.current,
-          start: "top top",
-          end: "bottom top",
-          scrub: true,
-        },
-      });
-    });
-    return () => media.revert();
-  }, { scope: hero });
-
   return (
-    <section
-      ref={hero}
-      id="home"
-      aria-labelledby="hero-title"
-      className="hero relative isolate overflow-clip"
-      onPointerMove={({ currentTarget, clientX, clientY, pointerType }) => {
-        if (pointerType !== "mouse") return;
-        currentTarget.style.setProperty("--sun-x", `${(clientX / window.innerWidth - 0.5) * 22}px`);
-        currentTarget.style.setProperty("--sun-y", `${(clientY / window.innerHeight - 0.5) * 14}px`);
-      }}
-      onPointerLeave={({ currentTarget }) => {
-        currentTarget.style.removeProperty("--sun-x");
-        currentTarget.style.removeProperty("--sun-y");
-      }}
-    >
+    <section id="home" aria-labelledby="hero-title" className="hero relative isolate overflow-clip">
       <div className="hero-sky pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
         <div className="hero-range">
           <span className="hero-sun" />
-          <Image src="/pokhara-range.webp" alt="" fill preload />
+          <Image
+            src="/images/scenery/pokhara-range.webp" alt="" fill preload
+            sizes="(max-width: 48rem) max(100vw, 38.64rem, 80.78svh), (max-aspect-ratio: 6/5) max(100vw, 105.37svh), max(100vw, 175.61svh)"
+          />
         </div>
       </div>
 
@@ -62,7 +31,10 @@ export function HeroSection() {
             Backend
             <span className="hero-portrait" aria-hidden="true">
               <span className="hero-portrait-window">
-                <Image src="/bikash-hero.png" alt="" width={432} height={432} preload unoptimized />
+                <Image
+                  src="/images/portraits/bikash-hero.webp" alt="" width={480} height={480} preload
+                  sizes="(max-width: 48rem) 16vw, (max-aspect-ratio: 6/5) min(16vw, 8rem), min(9.2vw, 16.4svh, 9.75rem)"
+                />
               </span>
             </span>{" "}
             <span className="hero-specialty">
@@ -79,7 +51,7 @@ export function HeroSection() {
                   </span>
                 ))}
               </span>
-              <span className="hero-word">Engineer</span>
+              <span>Engineer</span>
             </span>
           </h1>
 

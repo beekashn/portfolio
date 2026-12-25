@@ -22,8 +22,8 @@
   flex: none;
   width: 90%;
   aspect-ratio: 1;
-  background: url("/ping.webp") no-repeat;
-  background-image: image-set(url("/ping.webp") 1x, url("/ping@2x.webp") 2x);
+  background: url("/images/ping/ping-guide.webp") no-repeat;
+  background-image: image-set(url("/images/ping/ping-guide.webp") 1x, url("/images/ping/ping-guide@2x.webp") 2x);
   background-size: 900% 2000%;
   background-position: calc(var(--col, 1) * 100% / 8) calc(var(--row, 2) * 100% / 19);
   filter: drop-shadow(0 2px 2px #16293936);
@@ -387,15 +387,7 @@ body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-f
 }
 
 @media (max-width: 60rem) {
-  /* Reserve one row beneath the landmark that Ping follows as the page scrolls. */
-  .about-eyebrow, .skills-layout header, .projects-layout header,
-  .journey-layout header, .contact-index { margin-bottom: 4.5rem; }
-
-  .ping {
-    width: 44px;
-    height: 44px;
-    --size: 72px;
-  }
+  .ping { --size: 72px; }
   .ping[data-stop] {
     --x: calc(100% - 3.25rem);
     --y: var(--mobile-y, 10rem);
@@ -439,7 +431,6 @@ body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-f
   [data-menu-open="true"] #ping-tip:popover-open { display: none; }
 }
 @media (width < 48rem) {
-  .ping:not([data-docked]) { width: 0; }
   body:has(#contact-letter:not([inert])) .ping[data-stop="contact"] .ping-pack {
     visibility: hidden;
   }
@@ -490,7 +481,7 @@ body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-f
   content: "";
   position: absolute;
   inset: 0;
-  background: url("/jetpack.webp") center / contain no-repeat;
+  background: url("/images/ping/accessories/jetpack.webp") center / contain no-repeat;
   filter: drop-shadow(0 3px 3px #12172055);
   transition: filter .2s;
 }

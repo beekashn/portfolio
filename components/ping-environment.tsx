@@ -69,7 +69,7 @@ export function PingGear({ gear }: { gear: Gear | null }) {
     }
     let current = true;
     const sheet = new Image();
-    sheet.src = `/ping-${gear}.webp`;
+    sheet.src = `/images/ping/accessories/ping-${gear}.webp`;
     sheet.decode().then(
       () => { if (current) setReady(gear); },
       () => { if (current) setReady(null); },
@@ -80,7 +80,7 @@ export function PingGear({ gear }: { gear: Gear | null }) {
   if (!ready || (gear && ready !== gear)) return null;
   return (
     <span key={ready} className="ping-gear" data-gear={ready} data-removing={!gear || undefined}
-      style={{ backgroundImage: `url("/ping-${ready}.webp")` }} />
+      style={{ backgroundImage: `url("/images/ping/accessories/ping-${ready}.webp")` }} />
   );
 }
 

@@ -9,8 +9,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { profile } from "@/lib/site-data";
 
 const reducedMotion = "(prefers-reduced-motion: reduce)";
-const openingFrame = "/ping-repair-start.webp?v=2";
-const repairSprite = "/ping-repair.webp?v=2";
+const openingFrame = "/images/ping/repair/ping-repair-start.webp?v=2";
+const repairSprite = "/images/ping/repair/ping-repair.webp?v=2";
 const pulseTime = 320;
 
 const neutral = { x: 0, y: 0, reach: 0, blink: 0, wave: 0, wrist: 0 };
@@ -341,14 +341,14 @@ export default function NotFound() {
     <div className="isolate flex min-h-svh flex-col overflow-clip **:focus-visible:outline-2 **:focus-visible:outline-offset-4 **:focus-visible:outline-ring">
       <header className="mx-auto flex min-h-(--header-h) w-full max-w-(--container) items-center justify-between px-(--gutter)">
         <Link href="/" className="inline-flex min-h-11 items-center gap-3 font-(family-name:--font-display) text-lg font-semibold tracking-tight">
-          <Image src="/bikash-avatar.webp" alt="" width={28} height={28} className="rounded-full outline outline-offset-2 outline-border-strong" />
+          <Image src="/images/portraits/bikash-avatar.webp" alt="" width={28} height={28} className="rounded-full outline outline-offset-2 outline-border-strong" />
           <span>{profile.name}<span className="text-signal-foreground">.</span></span>
         </Link>
         <ThemeToggle />
       </header>
 
       <main className="my-auto flex flex-col items-center px-4 py-4 text-center [@media(min-height:32rem)]:pb-20">
-        <Image ref={faces} src="/ping-repair-expressions.webp" alt="" width={1440} height={1008} loading="eager" unoptimized className="hidden" />
+        <Image ref={faces} src="/images/ping/repair/ping-repair-expressions.webp" alt="" width={1440} height={1008} loading="eager" unoptimized className="hidden" />
         <Image ref={sprite} src={repairSprite} alt="" width={1254} height={1254} loading="eager" unoptimized className="hidden" />
         <div className="relative isolate flex aspect-480/224 h-(--ping-size) items-center justify-between font-(family-name:--font-display) text-(length:--ping-size) leading-none font-semibold [--ping-size:min(44.8vw,41svh,288px)]">
           <div aria-hidden="true" className="pointer-events-none absolute -inset-x-1/2 -inset-y-1/3 -z-10 bg-[radial-gradient(var(--border-strong)_1px,transparent_1px)] bg-size-[20px_20px] mask-[radial-gradient(ellipse,black_15%,transparent_70%)] opacity-60" />

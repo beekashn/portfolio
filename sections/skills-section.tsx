@@ -80,7 +80,7 @@ function makeDigitalTick(context: AudioContext) {
 }
 
 function SkillLogo({ logo }: { logo: string }) {
-  return <Image src={`/skills/${logo}.svg`} width={128} height={128} alt="" />;
+  return <Image src={`/images/skills/${logo}.svg`} width={128} height={128} alt="" />;
 }
 
 function DialControls({ position, count, move }: {

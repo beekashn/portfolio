@@ -27,9 +27,14 @@ export function AboutSection() {
             </p>
           </div>
 
-          <div className="about-portrait">
-            <Image src="/bikash-about.png" alt="Bikash Basaula" width={1254} height={1254} loading="eager" />
-          </div>
+          <picture className="about-portrait">
+            <source media="(max-width: 48rem)" srcSet="/images/portraits/bikash-about-small.webp" />
+            <Image
+              src="/images/portraits/bikash-about.webp" alt="Bikash Basaula" width={1152} height={1152}
+              sizes="(max-aspect-ratio: 4/5) 62svh, min(60vw, 49rem, 90svh)"
+              loading="lazy" fetchPriority="low"
+            />
+          </picture>
 
           <dl className="about-stats">
             {stats.map((stat, i) => (

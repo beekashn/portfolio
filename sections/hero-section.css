@@ -24,7 +24,6 @@
 
 /* Keep the sun anchored to the ridge as the artwork crops. */
 .hero-range {
-  --parallax: 0;
   position: absolute;
   width: max(100cqw, 175.61cqh);
   aspect-ratio: 1440 / 820;
@@ -96,9 +95,8 @@
 }
 
 .hero-specialty {
-  --indent: 1.36em;
   display: grid;
-  grid-template-columns: var(--indent) minmax(0, 1fr);
+  grid-template-columns: 1.36em minmax(0, 1fr);
   align-items: baseline;
 }
 
@@ -212,39 +210,13 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-range, .hero-intro {
-    animation: hero-arrive 850ms var(--ease-out);
-  }
-
   .hero-portrait img {
     animation: portrait-rise 1200ms cubic-bezier(.22, 1, .36, 1) 300ms backwards;
-  }
-
-  .hero-word {
-    animation: engineer-slide 950ms var(--ease-out) 180ms both;
   }
 
   .morse-mark {
     animation: morse-reveal 420ms cubic-bezier(.22, 1, .36, 1) backwards;
   }
-
-  .hero-range img {
-    transform: translateY(calc(16% * var(--parallax)));
-  }
-
-  .hero-sun {
-    transform: translateY(calc(100% * var(--parallax)));
-    translate: var(--sun-x, 0) var(--sun-y, 0);
-    transition: translate 650ms var(--ease-out);
-  }
-}
-
-@keyframes hero-arrive {
-  from { opacity: 0; transform: translateY(12px); }
-}
-
-@keyframes engineer-slide {
-  from { transform: translateX(calc(-1 * var(--indent))); }
 }
 
 @keyframes morse-reveal {

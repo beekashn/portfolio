@@ -1,13 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { SpiderButton } from "@/components/spider-button";
-import { Ping } from "@/components/ping";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { navItems, sectionNumber } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import { ArrowUpRight, ChevronRight, Mail, Menu, ScanText, X } from "lucide-react";
+
+const Ping = dynamic(() => import("@/components/ping").then(module => module.Ping), {
+  ssr: false,
+  loading: () => <div className="ping" />,
+});
 
 const mobileRow = "group flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-left font-(family-name:--font-display) text-[.9375rem] leading-tight font-medium text-subtle transition-colors hover:bg-muted hover:text-foreground active:bg-border focus-visible:-outline-offset-2";
 
@@ -100,7 +105,7 @@ export function SiteHeader({ onFocusMode }: { onFocusMode: () => void }) {
           aria-label="Bikash Basaula, back to top"
           className="inline-flex min-h-11 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 font-(family-name:--font-display) text-lg leading-none font-semibold tracking-[-.02em] whitespace-nowrap text-foreground focus-visible:outline-offset-4 [&_img]:size-7 [&_img]:shrink-0 [&_img]:rounded-full [&_img]:object-cover"
         >
-          <Image src="/bikash-avatar.webp" alt="" width={32} height={32} priority className="md:outline md:outline-offset-2 md:outline-border-strong" />
+          <Image src="/images/portraits/bikash-avatar.webp" alt="" width={32} height={32} loading="eager" className="md:outline md:outline-offset-2 md:outline-border-strong" />
           <span>Bikash<span className="max-[27rem]:hidden md:max-[60rem]:hidden"> Basaula</span><span className="text-signal-foreground min-[27rem]:max-md:hidden">.</span></span>
         </button>
 

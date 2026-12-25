@@ -2,18 +2,12 @@
 
 import Lenis from "lenis";
 import { useEffect } from "react";
-import { gsap, ScrollTrigger, REDUCED_MOTION } from "@/lib/gsap";
+import { gsap, REDUCED_MOTION } from "@/lib/gsap";
 import { setLenis } from "@/lib/lenis";
 
 export function SmoothScroll() {
   useEffect(() => {
-    const refresh = () => ScrollTrigger.refresh();
-    document.fonts?.ready.then(refresh);
-    window.addEventListener("load", refresh);
-
-    if (window.matchMedia(REDUCED_MOTION).matches) {
-      return () => window.removeEventListener("load", refresh);
-    }
+    if (window.matchMedia(REDUCED_MOTION).matches) return;
 
     const lenis = new Lenis({
       lerp: 0.16,
@@ -23,13 +17,11 @@ export function SmoothScroll() {
     });
     setLenis(lenis);
 
-    lenis.on("scroll", ScrollTrigger.update);
     const tick = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
     return () => {
-      window.removeEventListener("load", refresh);
       gsap.ticker.remove(tick);
       lenis.destroy();
       setLenis(null);

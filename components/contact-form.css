@@ -224,7 +224,7 @@
 .contact-stationery::before,
 .contact-stationery::after {
   /* Keep the torn ends at their original depth as the center grows. */
-  border-image: url("/contact-stationery.svg") 8% 7% fill / 5.2cqw 5.5cqw;
+  border-image: url("/images/contact/contact-stationery.svg") 8% 7% fill / 5.2cqw 5.5cqw;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -493,7 +493,7 @@
   width: 94%;
   padding: 10cqw 9cqw 9cqw 10cqw;
   rotate: -3deg;
-  background: url("/contact-stationery.svg") center / 100% 100%;
+  background: url("/images/contact/contact-stationery.svg") center / 100% 100%;
   filter: drop-shadow(0 1rem 1.125rem #0003);
   color: #314159;
   overflow-wrap: anywhere;
@@ -514,7 +514,7 @@
   aspect-ratio: 0.87;
   background:
     radial-gradient(circle at 29% 32%, #ffe9ba 11%, transparent 12%),
-    #e78144 url("/pokhara-range.webp") 66% bottom / auto 90% no-repeat;
+    #e78144 url("/images/scenery/pokhara-range.webp") 66% bottom / auto 90% no-repeat;
   border: 0.65cqw solid white;
   outline: 1px dashed #7e8b9b;
   box-shadow: 0 0 0 0.45cqw white;
@@ -526,7 +526,7 @@
   right: 17%;
   width: 23%;
   aspect-ratio: 144 / 94;
-  background: url("/contact-postmark.svg") center / contain no-repeat;
+  background: url("/images/contact/contact-postmark.svg") center / contain no-repeat;
   rotate: -14deg;
   opacity: 0.78;
 }

@@ -1,10 +1,14 @@
-type Preference = "muted" | "hidden" | "visited";
+type Preference = "muted" | "hidden" | "visited" | "welcomed";
 const preferences: Partial<Record<Preference, boolean>> = {};
+
+function storageFor(key: Preference) {
+  return key === "welcomed" ? sessionStorage : localStorage;
+}
 
 export function pingPreference(key: Preference): boolean {
   if (preferences[key] === undefined) {
     try {
-      preferences[key] = localStorage.getItem(`ping:${key}`) === "1";
+      preferences[key] = storageFor(key).getItem(`ping:${key}`) === "1";
     } catch {
       preferences[key] = false;
     }
@@ -16,7 +20,7 @@ export function savePingPreference(key: Preference, value: boolean) {
   if (preferences[key] === value) return;
   preferences[key] = value;
   try {
-    localStorage.setItem(`ping:${key}`, value ? "1" : "0");
+    storageFor(key).setItem(`ping:${key}`, value ? "1" : "0");
   } catch {
     // Keep the preference for this page when storage is unavailable.
   }

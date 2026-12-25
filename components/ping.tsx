@@ -26,7 +26,6 @@ function homeGreeting(hour: number, returning: boolean) {
   return returning ? `Good ${period}! Another lap?` : `Good ${period}! I’m Ping. Want a tour?`;
 }
 
-let welcomed = false;
 const tips: Record<string, string[]> = {
   home: [
     "Double-tap me. I’ve got moves!",
@@ -84,7 +83,7 @@ function reaction(name: keyof typeof reactionStarts) {
   const start = reactionStarts[name];
   const count = start >= 24 ? 4 : 8;
   return Array.from({ length: count }, (_, i) => ({
-    backgroundImage: 'url("/ping-reactions.webp")',
+    backgroundImage: 'url("/images/ping/ping-reactions.webp")',
     backgroundSize: "800% 400%",
     backgroundPosition: `${((start + i) % 8) * 100 / 7}% ${Math.floor(start / 8) * 100 / 3}%`,
     easing: "step-end",
@@ -153,7 +152,7 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
   const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
   const bot = guide.querySelector<HTMLElement>(".ping-bot")!;
   const strip = new Image();
-  strip.src = "/ping-entry.webp";
+  strip.src = "/images/ping/ping-entry.webp";
   let cancelled = false;
   let travel: Animation | undefined;
   let steps: Animation | undefined;
@@ -191,12 +190,14 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
       { backgroundPosition: `${peek}% 0%`, offset: walkStart, easing: "steps(20)" },
       { backgroundPosition: "100% 0%" },
     ], timing);
-    hello = guide.querySelector(".ping-hello")!.animate([
-      { opacity: 0, offset: .16 },
-      { opacity: 1, offset: .22 },
-      { opacity: 1, offset: .53 },
-      { opacity: 0, offset: walkStart },
-    ], timing);
+    if (!pingPreference("welcomed")) {
+      hello = guide.querySelector(".ping-hello")!.animate([
+        { opacity: 0, offset: .16 },
+        { opacity: 1, offset: .22 },
+        { opacity: 1, offset: .53 },
+        { opacity: 0, offset: walkStart },
+      ], timing);
+    }
     travel = guide.animate([
       { transform: edge },
       { transform: edge, offset: walkStart, easing: "ease-in-out" },
@@ -209,7 +210,7 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
 }
 
 type DropOrigin = ReturnType<typeof center>;
-const parachuteSheet = "/ping-parachute.webp";
+const parachuteSheet = "/images/ping/accessories/ping-parachute.webp";
 
 // Mobile browser controls resize the viewport without changing its usable width.
 function dropWidthChanged(start: number, current: number) {
@@ -360,19 +361,19 @@ ${githubUrl}`,
     );
   }
 
-  // DevTools accepts data URLs for console backgrounds. Use one frame of Ping's wave.
-  const sheet = new Image();
-  sheet.onerror = () => greet();
-  sheet.onload = () => {
-    const size = sheet.naturalWidth / 9;
+  // Keep the console greeting independent of the full sprite sheet when Ping is hidden.
+  const icon = new Image();
+  icon.fetchPriority = "low";
+  icon.onerror = () => greet();
+  icon.onload = () => {
     const frame = document.createElement("canvas");
-    frame.width = frame.height = size;
+    frame.width = frame.height = icon.naturalWidth;
     const ctx = frame.getContext("2d");
     if (!ctx) return greet();
-    ctx.drawImage(sheet, 7 * size, 10 * size, size, size, 0, 0, size, size);
+    ctx.drawImage(icon, 0, 0);
     greet(`background: url("${frame.toDataURL()}") no-repeat center / contain; padding: 64px; font-size: 1px;`);
   };
-  sheet.src = window.devicePixelRatio >= 1.5 ? "/ping@2x.webp" : "/ping.webp";
+  icon.src = "/images/ping/ping-wave.webp";
 }
 
 export function Ping({ section, onShow }: { section: string; onShow: () => void }) {
@@ -787,13 +788,21 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     let idle: number | undefined;
     let nearby = false;
     let nextReach = 0;
+    let lookFrame = 0;
     function faceTip() {
+      cancelAnimationFrame(lookFrame);
+      lookFrame = 0;
       window.clearTimeout(idle);
       ping.style.removeProperty("--col");
       ping.style.removeProperty("--row");
     }
     function look(event: PointerEvent) {
       if (event.pointerType !== "mouse" || reduced.matches || flight.current || guide.hasPointerCapture(event.pointerId)) return;
+      cancelAnimationFrame(lookFrame);
+      lookFrame = requestAnimationFrame(() => trackPointer(event));
+    }
+    function trackPointer(event: PointerEvent) {
+      lookFrame = 0;
       const { left, top } = center(guide);
       const x = event.clientX - left, y = event.clientY - top;
       const dx = x / window.innerWidth;
@@ -823,6 +832,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       window.clearTimeout(rest);
       window.clearTimeout(hold.current);
       restingPose?.cancel();
+      cancelAnimationFrame(lookFrame);
       window.clearTimeout(idle);
       ping.removeEventListener("beforetoggle", faceTip, true);
       document.documentElement.removeEventListener("pointerleave", faceTip);
@@ -854,7 +864,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         document.querySelector('dialog[open], [data-menu-open="true"]')) return;
       window.clearTimeout(timer);
       if (message.hasAttribute("data-landed")) message.hidePopover();
-      if (section === "home") welcomed = true;
+      if (section === "home") savePingPreference("welcomed", true);
       if (!lines.length) lines = tips[section];
       const turn = turns.current.get(lines[0]) ?? 0;
       setReply(lines[turn % lines.length]);
@@ -865,8 +875,8 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     }
     function introduce() {
       if (ping.querySelector("[data-dragging]") || toss.current?.playState === "running") return;
-      if (section === "home" && !welcomed) showTip(greeting);
-      else showTip();
+      if (section !== "home" || message.hasAttribute("data-tour")) showTip();
+      else if (!pingPreference("welcomed")) showTip(greeting);
     }
     refreshTip.current = showTip;
     function emailCopied() {

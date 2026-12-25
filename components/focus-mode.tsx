@@ -25,7 +25,7 @@ export function FocusMode({ onExit }: { onExit: () => void }) {
           <section className="focus-profile" id="focus-about">
             <div className="focus-identity">
               <div className="focus-photo">
-                <Image src="/bikash-hero.png" width={300} height={300} alt="" loading="eager" unoptimized />
+                <Image src="/images/portraits/bikash-hero.webp" width={300} height={300} alt="" loading="eager" />
               </div>
               <div>
                 <h1>

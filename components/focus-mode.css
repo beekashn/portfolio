@@ -61,7 +61,14 @@
   .focus-shortcut span { display: none; }
 }
 @media (max-width: 60rem) {
+  /* Reserve the header slot and section spacing before Ping's chunk arrives. */
+  .ping { width: 44px; height: 44px; flex: none; }
   .focus-shortcut + .ping { order: -1; }
+  .about-eyebrow, .skills-layout header, .projects-layout header,
+  .journey-layout header, .contact-index { margin-bottom: 4.5rem; }
+}
+@media (width < 48rem) {
+  .ping:not([data-docked]) { width: 0; }
 }
 @media (48rem <= width < 66rem) {
   [data-site-header] > div:first-child { gap: .5rem; }

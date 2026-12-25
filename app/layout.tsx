@@ -11,21 +11,22 @@ import "./globals.css";
 const familjen = Familjen_Grotesk({
   subsets: ["latin"],
   variable: "--font-familjen",
-  weight: ["500", "600"],
+  weight: "variable",
   display: "swap",
 });
 
 const plex = IBM_Plex_Sans({
   subsets: ["latin"],
   variable: "--font-plex",
-  weight: ["400", "500"],
+  weight: "variable",
   display: "swap",
 });
 
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains",
-  weight: ["400", "500"],
+  weight: "variable",
+  preload: false,
   display: "swap",
 });
 
@@ -46,13 +47,13 @@ export const metadata: Metadata = {
     title: siteTitle,
     description: siteDescription,
     locale: "en_US",
-    images: [{ url: "/bikash.png?v=2", width: 822, height: 822, alt: "Bikash Basaula" }],
+    images: [{ url: "/images/portraits/bikash.png?v=2", width: 822, height: 822, alt: "Bikash Basaula" }],
   },
   twitter: {
     card: "summary_large_image",
     title: siteTitle,
     description: siteDescription,
-    images: ["/bikash.png?v=2"],
+    images: ["/images/portraits/bikash.png?v=2"],
   },
 };
 
