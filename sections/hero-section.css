@@ -514,11 +514,23 @@
 }
 
 @media (max-width: 48rem) {
-  .hero-frame { padding-inline: 6vw; }
-  .hero-intro { font-size: min(15vw, 7rem); }
+  /* Keep the links above the browser bars and crop the ridge on shorter screens. */
+  .hero { --ridge-crop: clamp(0px, 44rem - 100svh, 6.5rem); }
+  .hero-frame { min-height: 100svh; padding-inline: 6vw; }
+  .hero-intro {
+    font-size: min(15vw, 7rem);
+    padding-block: clamp(1rem, 50svh - 18.5rem, 8svh) calc(15rem - var(--ridge-crop));
+  }
   .hero-bio { font-size: 1.0625rem; }
   .hero-actions { font-size: clamp(.9375rem, 4.6vw, 1rem); }
-  .hero-range { width: max(100cqw, 38.64rem, 80.78svh); }
+  .hero-range {
+    width: max(100cqw, 38.64rem, 80.78svh);
+    bottom: calc(-1 * var(--ridge-crop));
+  }
+  .hero-companion {
+    left: max(var(--sky-x) - 10%, 100% - 82cqw);
+    opacity: .35;
+  }
   .hero-sky::after { content: none; }
 }
 
@@ -539,6 +551,8 @@
   .weather-credit { padding-block: .5rem; }
 }
 @media (max-width: 22rem), (max-width: 38rem) and (max-height: 36rem) {
+  .hero-intro + div { margin-inline: -.5rem; }
+  .sky-clock, .sky-clock > button { gap: .25rem; }
   #sky-info { --inset: .75rem; }
   .sky-reading { font-size: 1.625rem; }
   .sky-summary { column-gap: .5rem; }
