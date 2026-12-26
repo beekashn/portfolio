@@ -1,3 +1,6 @@
+export const cheatCode = "godmode";
+export const konami = "↑↑↓↓←→←→ba";
+
 type Preference = "muted" | "hidden" | "visited" | "welcomed" | `tip:${string}`;
 const preferences: Partial<Record<Preference, boolean>> = {};
 
@@ -32,6 +35,6 @@ export function subscribeToPingPreferences(refresh: () => void) {
   return () => window.removeEventListener("ping:preferences", refresh);
 }
 
-export function notifyPing(...[action, detail]: ["skills" | "projects" | "journey", string] | ["contact" | "email-copied"]) {
+export function notifyPing(...[action, detail]: ["home" | "skills" | "projects" | "journey", string] | ["contact" | "email-copied" | "arcade"]) {
   window.dispatchEvent(new CustomEvent(`ping:${action}`, { detail }));
 }

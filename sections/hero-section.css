@@ -412,12 +412,13 @@
 }
 
 .hero-morse {
+  position: relative;
   display: flex;
   gap: .055em;
   margin-left: .07em;
 }
 
-.hero-morse > span {
+.hero-morse > span:not(.morse-carry), .morse-carry > span {
   display: flex;
   gap: .015em;
 }
@@ -433,6 +434,49 @@
   width: .08em;
   transform-origin: left;
 }
+
+.morse-trigger {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  height: max(2.75rem, .45em);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.morse-trigger:active { cursor: grabbing; }
+.hero-morse:has(.morse-trigger:is(:hover, :focus-visible, [aria-expanded="true"])) > span:not(.morse-carry) .morse-mark {
+  background: var(--foreground);
+  scale: 1 1.65;
+}
+
+.hero-morse:has(.morse-carry:popover-open) > span:not(.morse-carry) { opacity: .3; }
+.morse-carry:popover-open {
+  display: flex;
+  gap: .055em;
+  position: fixed;
+  inset: auto;
+  translate: -50% -50%;
+  margin: 0;
+  padding: .875rem;
+  border-radius: 2rem;
+  font-size: 6rem;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  pointer-events: none;
+}
+.morse-carry .morse-mark { background: currentColor; animation: none; }
+.morse-carry[data-over] { scale: .7; opacity: .5; }
+body:has(.morse-carry:popover-open) :is(.ping-guide, [aria-label="Show Ping"]) {
+  outline: 2px dashed var(--primary);
+  outline-offset: 3px;
+}
+body:has(.morse-carry[data-over]:popover-open) :is(.ping-guide, [aria-label="Show Ping"]) {
+  outline-style: solid;
+  background-color: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
 
 .hero-bio {
   margin-top: clamp(2rem, 6svh, 4rem);
@@ -632,6 +676,7 @@ html:has(#sky-info:modal) { overflow: hidden; }
 
   .morse-mark {
     animation: morse-reveal 420ms cubic-bezier(.22, 1, .36, 1) backwards;
+    transition: scale .18s ease-out, background-color .18s ease-out;
   }
 }
 

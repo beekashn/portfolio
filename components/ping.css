@@ -388,8 +388,12 @@ body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-f
   overflow-wrap: anywhere;
 }
 #ping-tip:not([data-landed]) .ping-landing,
+#ping-tip[data-post-game] .ping-next,
 #ping-tip[data-landed] button,
 #ping-tip[data-landed] p:first-of-type { display: none; }
+@media (width > 60rem) {
+  #ping-tip[data-post-game] { padding-bottom: .875rem; }
+}
 #ping-tip[data-landed]:popover-open {
   width: fit-content;
   min-height: 0;
@@ -524,6 +528,74 @@ body:has(#journey[data-education="true"]) .ping[data-stop="journey"]:not([data-f
     translate: 0 -100%;
   }
   .ping[data-placed] #ping-tip::before { display: none; }
+}
+
+.ping[data-morse] #ping-tip:popover-open {
+  display: block;
+  width: var(--tip-width, min(23rem, 100% - 6.5rem));
+  padding: .875rem 1rem 1rem;
+  font: 500 1rem/1.4 var(--font-body);
+  text-align: left;
+  white-space: normal;
+}
+.ping[data-morse][data-docked] #ping-tip:popover-open {
+  width: min(23rem, 100% - 1.5rem);
+  max-width: none;
+}
+@media (width >= 42rem) {
+  .ping[data-morse][data-placed] #ping-tip {
+    --tip-width: min(23rem, 50vw - var(--gap) - .75rem);
+    --tip-top: clamp(7rem, var(--y), 100dvh - 7rem);
+  }
+}
+.morse-bubble { container-type: inline-size; }
+.morse-bubble p { padding-right: 1rem; }
+#morse-prompt strong { color: var(--primary); font-weight: 650; }
+.morse-bubble input {
+  display: block;
+  width: 100%;
+  margin-top: .75rem;
+  padding: .55rem .5rem;
+  border-radius: .625rem;
+  border: 1px solid var(--border-strong);
+  background: var(--muted);
+  font: 600 1rem/1.35 var(--font-code);
+  letter-spacing: .25em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.morse-bubble input:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
+.morse-keys {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: clamp(.2rem, .4vw, .4rem);
+  margin-top: .75rem;
+}
+.morse-keys kbd {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: .4rem;
+  background: var(--muted);
+  border: 1px solid var(--border-strong);
+  font: 650 1rem/1 var(--font-code);
+}
+.morse-keys svg { width: 65%; height: auto; stroke-width: 2.5; }
+.morse-keys kbd[data-matched] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.morse-bubble small { display: none; }
+@container (width < 19rem) {
+  .morse-bubble p { font-size: .9375rem; }
+  .morse-keys { grid-template-columns: repeat(5, minmax(0, 2.25rem)); gap: .375rem; }
+}
+@media (pointer: coarse) {
+  .morse-bubble small { display: block; margin-top: .625rem; font-size: .875rem; color: var(--subtle); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .morse-keys { animation: appear .2s var(--ease-out); }
 }
 
 .ping-pack {

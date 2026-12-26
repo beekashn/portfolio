@@ -1,19 +1,20 @@
 "use client";
 
 import { ArrowRight, Bot, Camera, CloudSun, Coffee, EyeOff, RotateCcw, Telescope, Terminal, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { preload } from "react-dom";
 import { BackToTopButton } from "@/components/back-to-top-button";
 import ClickSpark from "@/components/click-spark";
 import { openTerminal } from "@/components/developer-tools";
 import { useContactGuide } from "@/components/contact-guide";
+import { MorseDecoder, MorseGuide } from "@/components/morse-guide";
 import { PingLine } from "@/components/ping-line";
 import { PingGear, usePokharaWeather } from "@/components/ping-environment";
 import { usePokharaSky } from "@/components/theme-provider";
 import { followSection, onLeft } from "@/components/ping-placement";
 import { followScroll, skillMagnet, throwPath, traceLoop, trackThrow, type Power } from "@/components/ping-motion";
 import { gsap, REDUCED_MOTION } from "@/lib/gsap";
-import { pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
+import { notifyPing, pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
 import { githubUrl, navItems, sectionNumber } from "@/lib/site-data";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./ping.css";
@@ -33,7 +34,7 @@ const tips: Record<string, string[]> = {
     "Drag sideways across the sky to time travel!",
     "Drop me on the sun or moon for a boost!",
     "Drop me on the theme switch!",
-    "Those dots and dashes spell Bikash.",
+    "Drag those dots and dashes to me!",
     "Hold me to open my toolbox.",
     "Draw two circles to turn off gravity.",
   ],
@@ -467,7 +468,7 @@ function greetConsole() {
 Hey, curious developer!%c
 I’m Ping, Bikash’s little assistant.
 You found my hiding spot in the console.
-Try ping.help() to see my commands.
+Try ping.help() for commands or ping.cheatsheet() for hidden features.
 
 Explore Bikash’s projects on GitHub
 ${githubUrl}`,
@@ -493,6 +494,7 @@ ${githubUrl}`,
 }
 
 export function Ping({ section, onShow }: { section: string; onShow: () => void }) {
+  const [signal] = useContext(MorseGuide);
   const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
   const [origin, setOrigin] = useState<DropOrigin | null>(null);
   useEffect(greetConsole, []);
@@ -505,7 +507,7 @@ export function Ping({ section, onShow }: { section: string; onShow: () => void 
 
   if (hidden === null) return <div className="ping" />;
   if (hidden && !matchMedia(REDUCED_MOTION).matches) preload(parachuteSheet, { as: "image" });
-  if (hidden) return (
+  if (hidden && !signal) return (
     <>
       <div className="ping" data-no-click-spark>
         <button type="button" className="max-md:hidden!" title="Show Ping" aria-label="Show Ping" onClick={show}>
@@ -523,6 +525,8 @@ export function Ping({ section, onShow }: { section: string; onShow: () => void 
 }
 
 function PingGuide({ section, origin }: { section: string; origin: DropOrigin | null }) {
+  const [signal, setSignal] = useContext(MorseGuide);
+  const decoding = signal !== null;
   const [contactPrompt] = useContactGuide();
   const weather = usePokharaWeather();
   const { sky, preview } = usePokharaSky();
@@ -586,6 +590,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
   }
 
   function openControls() {
+    if (decoding) setSignal(null);
     const panel = menu.current!;
     window.clearTimeout(hold.current);
     if (panel.matches(":popover-open") || root.current?.querySelector("[data-dragging]")) return;
@@ -647,6 +652,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       window.clearTimeout(hold.current);
       if (menu.current?.matches(":popover-open")) return;
       start.moved = true;
+      if (decoding) setSignal(null);
       lastTap.current = -Infinity;
       cancelEntry.current?.();
       tip.current?.hidePopover();
@@ -1031,10 +1037,14 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     let timer: number | undefined;
     let delivery: Animation | undefined;
     function showTip(...lines: string[]) {
-      if (flight.current || panel.matches(":popover-open") ||
-        document.querySelector('dialog[open], [data-menu-open="true"], #sky-info[data-open="true"]')) return;
+      showMessage(lines);
+    }
+    function showMessage(lines: string[], postGame = false) {
+      if (ping.hasAttribute("data-morse") || document.querySelector(".morse-carry:popover-open") || flight.current || panel.matches(":popover-open") ||
+        document.querySelector('dialog[open], #ping-runner, [data-menu-open="true"], #sky-info[data-open="true"]')) return;
       window.clearTimeout(timer);
       if (message.hasAttribute("data-landed")) message.hidePopover();
+      message.toggleAttribute("data-post-game", postGame);
       if (section === "home") savePingPreference("welcomed", true);
       else if (!lines.length) savePingPreference(`tip:${section}`, true);
       if (!lines.length) lines = tips[section];
@@ -1076,7 +1086,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       // Let rapid swipes settle before announcing the final selection.
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (!ping.querySelector("[data-dragging]")) showTip(event.detail);
+        if (!ping.querySelector("[data-dragging]")) showMessage([event.detail], section === "home");
       }, 200);
     }
     function download(event: MouseEvent) {
@@ -1115,6 +1125,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         return;
       }
       ping.dataset.ready = "";
+      if (ping.hasAttribute("data-morse")) return;
       const landed = message.hasAttribute("data-landed");
       fade = message.animate({ opacity: [1, 0] }, {
         delay: landed ? 2_000 : 5_000,
@@ -1151,7 +1162,6 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     window.addEventListener("ping:email-copied", emailCopied);
     document.addEventListener("click", download);
     window.addEventListener("keydown", handleKey);
-    const stopFollowing = followSection(ping, section);
     // On rotation, let followSection dock or undock Ping before measuring the toolbox.
     let menuFrame = 0;
     function repositionMenu() {
@@ -1211,9 +1221,31 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       toss.current?.cancel();
       message.removeEventListener("beforetoggle", scheduleDismiss);
       window.removeEventListener("keydown", handleKey);
-      stopFollowing();
     };
   }, [section, greeting, origin]);
+
+  useLayoutEffect(() => {
+    if (!decoding) return;
+    if (section !== "home") {
+      setSignal(null);
+      return;
+    }
+    const ping = root.current!;
+    const message = tip.current!;
+    cancelEntry.current?.();
+    menu.current?.hidePopover();
+    ping.dataset.ready = "";
+    delete message.dataset.landed;
+    if (message.matches(":popover-open")) message.getAnimations().forEach(animation => animation.cancel());
+    else message.showPopover();
+    message.querySelector("input")?.focus({ preventScroll: true });
+    play(ping, wave, 1000);
+    return () => {
+      if (message.matches(":popover-open")) message.hidePopover();
+    };
+  }, [decoding, section, setSignal]);
+
+  useLayoutEffect(() => followSection(root.current!, section), [section]);
 
   useEffect(() => {
     if (contact && contactPrompt && !root.current?.hasAttribute("data-parachute")) refreshTip.current(contactPrompt);
@@ -1228,6 +1260,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         "--shadow-x": sky?.shadowX ?? 0, "--shadow-length": sky?.shadowLength ?? 0,
         "--shadow-opacity": sky?.night ? .12 + .26 * sky.moonlight : .22,
       } as CSSProperties}
+      data-morse={decoding || undefined}
       data-left={position ? position.x < 50 : onLeft(section)}>
       <span className="ping-cv" aria-hidden="true">CV</span>
       <span className="ping-portals" ref={portals} aria-hidden="true" />
@@ -1263,6 +1296,11 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
             root.current?.hasAttribute("data-parachute")) return;
           taps.current = event.timeStamp - lastTap.current < 420 ? taps.current + 1 : 1;
           lastTap.current = event.timeStamp;
+          if (taps.current === 7) {
+            taps.current = 0;
+            notifyPing("arcade");
+            return;
+          }
           if (taps.current > 1) {
             if (taps.current === 2) {
               dance(root.current!);
@@ -1305,18 +1343,25 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       </button>
       <div ref={tip} id="ping-tip" key={section} popover="manual" data-reply={tips[section].includes(reply) ? undefined : ""} data-tour={touring ? "" : undefined}
         onBeforeToggle={event => {
-          if (event.newState === "closed") delete event.currentTarget.dataset.landed;
+          if (event.newState === "closed") {
+            delete event.currentTarget.dataset.landed;
+            if (decoding) setSignal(null);
+          }
         }}>
-        <p aria-live="polite">{progress && <span className="ping-progress">{progress}</span>}
-          <PingLine>{reply}</PingLine>
-          {weather?.line === reply && <a className="ping-credit" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>}
-        </p>
-        <p className="ping-landing"><PingLine>Back at the top!</PingLine></p>
-        <button type="button" className="ping-next" popoverTarget="ping-tip" popoverTargetAction="hide"
-          onClick={advanceTour}>
-          {section === "home" ? "Start tour" : next?.label ?? "Home"}
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
+        {decoding ? <MorseDecoder /> : (
+          <>
+            <p aria-live="polite">{progress && <span className="ping-progress">{progress}</span>}
+              <PingLine>{reply}</PingLine>
+              {weather?.line === reply && <a className="ping-credit" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>}
+            </p>
+            <p className="ping-landing"><PingLine>Back at the top!</PingLine></p>
+            <button type="button" className="ping-next" popoverTarget="ping-tip" popoverTargetAction="hide"
+              onClick={advanceTour}>
+              {section === "home" ? "Start tour" : next?.label ?? "Home"}
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </>
+        )}
         <button type="button" aria-label="Close guide tip" popoverTarget="ping-tip" popoverTargetAction="hide" onClick={() => setTouring(false)}>
           <X size={16} aria-hidden="true" />
         </button>

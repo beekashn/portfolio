@@ -5,6 +5,7 @@
   width: 100%;
   max-width: none;
   height: clamp(15rem, 36dvh, 28rem);
+  min-height: min(9rem, 85dvh);
   max-height: 85dvh;
   padding: 0;
   margin: 0;
@@ -29,6 +30,7 @@
   gap: .625rem;
 }
 .terminal-title {
+  position: relative;
   flex: none;
   background: #171c22;
   border-bottom: 1px solid #2a313a;
@@ -37,6 +39,25 @@
   font-size: .75rem;
 }
 .terminal-title > svg { color: #ff995f; }
+.terminal-grip {
+  position: absolute;
+  inset: 0 3.25rem 0 0;
+  display: grid;
+  place-items: center;
+  padding-left: 3.25rem;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.terminal-grip::before {
+  content: "";
+  width: 3rem;
+  height: .25rem;
+  border-radius: 1rem;
+  background: #79889a;
+}
+.terminal-grip:is(:hover, :active, :focus-visible)::before { background: #ffad78; }
+.terminal-grip:focus-visible { outline: 2px solid #ffad78; outline-offset: -2px; }
 .terminal-title button {
   display: grid;
   place-items: center;
@@ -58,7 +79,13 @@
   scrollbar-color: #475260 transparent;
 }
 .terminal-intro { color: #aab6c5; margin-bottom: .625rem; }
-.terminal-intro button, .terminal-intro strong { color: #ffad78; font-weight: 500; }
+.terminal-intro button { color: #ffad78; font-weight: 500; }
+.terminal-guide { margin-block: .375rem; color: #d3dce8; cursor: auto; }
+.terminal-guide summary { padding-block: .32rem; color: #8ecaff; cursor: pointer; }
+.terminal-guide summary:hover { text-decoration: underline; }
+.terminal-guide ul { max-width: 76ch; padding-left: 2.5ch; list-style: disc; }
+.terminal-guide li { margin-bottom: .5em; }
+.terminal-guide li::marker { color: #67e2bc; }
 .terminal-screen button { cursor: pointer; }
 .terminal-screen button:hover { text-decoration: underline; text-underline-offset: .2em; }
 .shell-user { color: #67e2bc; font-weight: 500; white-space: nowrap; }

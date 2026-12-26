@@ -1,16 +1,14 @@
 "use client";
 
 import Image from "next/image";
+import { MorseTrigger } from "@/components/morse-guide";
 import { SkyToggle, SkyClock, skyStyle } from "./hero-sky";
-import { SpiderButton } from "@/components/spider-button";
 import { usePokharaSky } from "@/components/theme-provider";
 import { hasProjects } from "@/lib/projects";
 import { cvLink, profile } from "@/lib/site-data";
 import { ArrowDownRight, Download } from "lucide-react";
 import { scrollToSection } from "@/lib/scroll-to-section";
 import "./hero-section.css";
-
-const bikashMorse = ["-...", "..", "-.-", ".-", "...", "...."];
 
 export function HeroSection() {
   const { sky, preview } = usePokharaSky();
@@ -30,7 +28,7 @@ export function HeroSection() {
 
       <div className="hero-frame mx-auto flex min-h-(--section-height) max-w-(--container) flex-col px-(--gutter) pt-(--header-h)">
         <div className="hero-intro">
-          <h1 id="hero-title">
+          <h1 id="hero-title" aria-label="Backend Engineer">
             Backend
             <span className="hero-portrait" aria-hidden="true">
               <span className="hero-portrait-window">
@@ -41,19 +39,7 @@ export function HeroSection() {
               </span>
             </span>{" "}
             <span className="hero-specialty">
-              <span className="hero-morse" aria-hidden="true">
-                {bikashMorse.map((letter, index) => (
-                  <span key={letter}>
-                    {Array.from(letter, (mark, i) => (
-                      <span
-                        key={i}
-                        className={mark === "-" ? "morse-mark dash" : "morse-mark"}
-                        style={{ animationDelay: `${420 + index * 180 + i * 38}ms` }}
-                      />
-                    ))}
-                  </span>
-                ))}
-              </span>
+              <MorseTrigger />
               <span>Engineer</span>
             </span>
           </h1>
@@ -64,10 +50,13 @@ export function HeroSection() {
             </p>
             <div className="hero-actions">
               {hasProjects && (
-                <SpiderButton onClick={() => scrollToSection("projects")}>
-                  <ArrowDownRight aria-hidden="true" />
-                  View projects
-                </SpiderButton>
+                <button type="button" onClick={() => scrollToSection("projects")}
+                  className="cursor-pointer touch-manipulation rounded-full focus-visible:outline-offset-3">
+                  <span>
+                    <ArrowDownRight aria-hidden="true" />
+                    View projects
+                  </span>
+                </button>
               )}
               <a {...cvLink}>
                 <Download size={17} aria-hidden="true" />
