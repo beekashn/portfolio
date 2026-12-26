@@ -1,11 +1,13 @@
 # Bikash Basaula 👋
-### Backend Software Engineer • Node.js • TypeScript • PostgreSQL • AWS
+### Software Engineer • React • Next.js • TypeScript • Node.js • PostgreSQL • AWS
 
 <p align="right">
   <img src="https://komarev.com/ghpvc/?username=beekashn&label=Profile%20Views&color=0e75b6&style=for-the-badge" alt="profile views"/>
 </p>
 
-I build secure, scalable, and reliable backend systems for real-world products — with a focus on clean API design, observability, and production-grade infrastructure.
+I'm a software engineer based in Pokhara, Nepal, with 2+ years of experience building full-stack web applications.
+
+At **DataInsight**, I build property search and admin interfaces with React and Next.js and develop the REST APIs behind them. I also integrated Stripe Checkout into a tenant portal and automated payment updates and email notifications.
 
 <p>
   <a href="https://bikashbasaula.com.np/">
@@ -22,16 +24,24 @@ I build secure, scalable, and reliable backend systems for real-world products �
   </a>
 </p>
 
-**Currently:** Building production REST APIs at DataInsight • Improving system observability with Prometheus & Grafana • Deepening AWS & DevOps skills
+[View my CV (PDF)](public/resume/Bikash_Basaula_CV.pdf) · [Open the printable portfolio](https://bikashbasaula.com.np/?mode=focus)
 
 ---
 
-## 💫 What I'm focused on
-- **Building:** Modular, production-grade REST APIs with **Node.js** + **TypeScript**
-- **Scaling:** Multi-level rate limiting, **Redis/Valkey** caching, and structured logging
-- **Deploying:** **Docker** + **GitHub Actions** CI/CD pipelines on **AWS EC2/ECR**
-- **Observing:** **Prometheus** metrics, **Grafana** dashboards, and centralized error monitoring
-- **Open to:** Backend-heavy open-source projects and developer tooling
+## Selected projects
+
+| Project | What I built |
+| --- | --- |
+| **Interactive Portfolio Website** | This Next.js site lets visitors browse projects with gestures or a keyboard, explore the sky over Pokhara, and switch to a printable Focus Mode. |
+| **Properties API** | I built property search and listing endpoints with Express.js and PostgreSQL, cached results in Redis/Valkey, and limited requests by user, API key, and IP address. |
+| **Tenant Portal Payments** | I connected Stripe webhooks to Firestore and SendGrid so tenants receive an email when their payment status changes. |
+| **AWS CI/CD Pipeline** | I automated Docker builds, image publishing to Amazon ECR, and deployments to EC2 with GitHub Actions. |
+
+[Explore all four projects in the portfolio](https://bikashbasaula.com.np/#projects)
+
+## Always learning
+
+Software engineering gives me endless opportunities to explore, experiment, and improve. Every project teaches me something new about technology, people, and the problems worth solving.
 
 ---
 
@@ -42,6 +52,8 @@ I build secure, scalable, and reliable backend systems for real-world products �
 ![TypeScript](https://img.shields.io/badge/TypeScript-0B5FFF?style=for-the-badge&logo=typescript&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-111?style=for-the-badge&logo=javascript&logoColor=F7DF1E)
 ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-0f172a?style=for-the-badge&logo=tailwindcss&logoColor=38BDF8)
+![GSAP](https://img.shields.io/badge/GSAP-0e100f?style=for-the-badge&logo=gsap&logoColor=88CE02)
+![Motion](https://img.shields.io/badge/Motion-fff312?style=for-the-badge)
 ![Vite](https://img.shields.io/badge/Vite-111?style=for-the-badge&logo=vite&logoColor=646CFF)
 
 ### Backend
@@ -66,8 +78,13 @@ I build secure, scalable, and reliable backend systems for real-world products �
 
 ### Integrations & Security
 ![Stripe](https://img.shields.io/badge/Stripe-111?style=for-the-badge&logo=stripe&logoColor=635BFF)
+![CoreLogic APIs](https://img.shields.io/badge/CoreLogic_APIs-111?style=for-the-badge)
 ![SendGrid](https://img.shields.io/badge/SendGrid-111?style=for-the-badge&logo=sendgrid&logoColor=1A82E2)
 ![JWT](https://img.shields.io/badge/JWT%2FRBAC-111?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
+
+### AI Development Tools
+
+OpenAI Codex · Claude Code · GitHub Copilot · MCP servers
 
 ---
 
@@ -81,9 +98,6 @@ I build secure, scalable, and reliable backend systems for real-world products �
 ---
 
 ## 🤝 Let's Collaborate
-If you're working on something that needs a solid backend, I'd love to help with:
-- REST API design, middleware architecture, and auth systems
-- Database optimization and caching strategies
-- CI/CD pipelines and cloud deployments
+I'm open to full-stack projects, open-source contributions, and developer tools. I can help with responsive interfaces, API design, payment integrations, and cloud deployments.
 
-📩 **Email:** 7beekash7@gmail.com
+📩 [7beekash7@gmail.com](mailto:7beekash7@gmail.com)
