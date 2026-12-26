@@ -10,7 +10,7 @@ import { brandIcons } from "./brand-icons";
 import { SoftSkillsAndLanguages } from "./soft-skills-and-languages";
 import { ThemeToggle } from "./theme-toggle";
 
-const groups = ["Backend", "Data & caching", "DevOps", "Frontend"];
+const groups = ["Frontend", "Backend", "Data & caching", "DevOps"];
 
 export function FocusMode({ onExit }: { onExit: () => void }) {
   function returnToPortfolio(event: { preventDefault(): void }) {

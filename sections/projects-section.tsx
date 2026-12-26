@@ -15,6 +15,7 @@ const count = projects.length;
 
 const projectTips = {
   properties: ["How does a search get faster?", "Redis saves a second database trip."],
+  portfolio: ["This one is the site you're on!", "Try Focus Mode for a printable view."],
   pipeline: ["From a Git push to EC2!", "Docker packs it. ECR stores it."],
   payments: ["Follow a tenant’s payment.", "Stripe pings. SendGrid emails."],
 };

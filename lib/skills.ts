@@ -1,10 +1,10 @@
 export const tools = [
   ["Node.js", "nodejs", "I build APIs for search, login and account management.", "Backend"],
-  ["TypeScript", "typescript", "I define the data that API routes and services exchange.", "Backend"],
+  ["TypeScript", "typescript", "I define types for React components and API routes.", "Backend"],
   ["JavaScript", "javascript", "I handle browser events and asynchronous requests.", "Frontend"],
   ["Express", "express", "I write middleware for authentication and error handling.", "Backend"],
-  ["React", "react", "I build interactive interfaces from reusable components.", "Frontend"],
-  ["Next.js", "nextjs", "I use API routes to connect the tenant portal to Stripe.", "Frontend"],
+  ["React", "react", "I build reusable components for property search and admin screens.", "Frontend"],
+  ["Next.js", "nextjs", "I connect tenant checkout pages to Stripe through API routes.", "Frontend"],
   ["Tailwind CSS", "tailwindcss", "I style responsive layouts and support light and dark themes.", "Frontend"],
   ["Vite", "vite", "I run local development servers and build frontend assets.", "Frontend"],
 

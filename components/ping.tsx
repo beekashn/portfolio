@@ -39,7 +39,7 @@ const tips: Record<string, string[]> = {
     "Draw two circles to turn off gravity.",
   ],
   about: [
-    "Bikash builds APIs from Pokhara.",
+    "Bikash builds web apps in Pokhara.",
     "Fling me sideways through the edge!",
     "Curious how he builds it? Try Skills.",
   ],

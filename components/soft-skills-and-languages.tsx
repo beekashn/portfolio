@@ -1,6 +1,7 @@
-import { Languages, MessagesSquare } from "lucide-react";
+import { Bot, Languages, MessagesSquare } from "lucide-react";
 
 const topics = [
+  { title: "AI tools", icon: Bot, content: <>OpenAI&nbsp;Codex, Claude&nbsp;Code, GitHub&nbsp;Copilot and MCP&nbsp;servers</> },
   { title: "Soft skills", icon: MessagesSquare, content: "Problem solving, communication and teamwork" },
   {
     title: "Languages",

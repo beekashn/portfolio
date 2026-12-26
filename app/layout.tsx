@@ -30,9 +30,9 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
-const siteTitle = "Er. Bikash Basaula | Backend Software Engineer";
+const siteTitle = "Er. Bikash Basaula | Software Engineer";
 const siteDescription =
-  "Portfolio of Er. Bikash Basaula - backend engineer building secure, scalable systems with Node.js, TypeScript, PostgreSQL, Redis, AWS, and Stripe.";
+  "Bikash Basaula is a software engineer in Pokhara, Nepal. Explore his full-stack work with React, Next.js, TypeScript and Node.js.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

@@ -5,11 +5,11 @@ const personSchema = {
   "@type": "Person",
   name: "Bikash Basaula",
   alternateName: "Er. Bikash Basaula",
-  jobTitle: "Backend Software Engineer",
+  jobTitle: "Software Engineer",
   url: siteUrl,
   image: `${siteUrl}/images/portraits/bikash.png`,
   description:
-    "Backend engineer building secure, scalable systems with Node.js, TypeScript, PostgreSQL, Redis, AWS, and Stripe.",
+    "Software engineer building full-stack web applications with React, Next.js, TypeScript and Node.js.",
   address: {
     "@type": "PostalAddress",
     addressLocality: "Pokhara",
@@ -18,7 +18,10 @@ const personSchema = {
   worksFor: { "@type": "Organization", name: "DataInsight" },
   alumniOf: { "@type": "CollegeOrUniversity", name: "Tribhuvan University" },
   knowsAbout: [
-    "Backend Development",
+    "React",
+    "Next.js",
+    "Full-stack web development",
+    "Stripe",
     "Node.js",
     "TypeScript",
     "PostgreSQL",

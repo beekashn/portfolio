@@ -28,8 +28,8 @@ export function HeroSection() {
 
       <div className="hero-frame mx-auto flex min-h-(--section-height) max-w-(--container) flex-col px-(--gutter) pt-(--header-h)">
         <div className="hero-intro">
-          <h1 id="hero-title" aria-label="Backend Engineer">
-            Backend
+          <h1 id="hero-title" aria-label={profile.role}>
+            Software
             <span className="hero-portrait" aria-hidden="true">
               <span className="hero-portrait-window">
                 <Image

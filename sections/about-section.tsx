@@ -19,11 +19,10 @@ export function AboutSection() {
           </h2>
 
           <div className="about-story" data-reveal>
-            <p>Behind the scenes.</p>
+            <p>Always learning.</p>
             <p>
-              I&rsquo;m fascinated by everything that happens between a request and a response.
-              From database design to distributed systems, I enjoy exploring the engineering that
-              makes software feel effortless.
+              Software engineering gives me endless opportunities to explore, experiment, and improve.
+              Every project teaches me something new about technology, people, and the problems worth solving.
             </p>
           </div>
 

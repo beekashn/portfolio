@@ -20,6 +20,7 @@ export const projects: Project[] = [
     color: "#ff914f",
     stack: [
       { name: "Node.js", icon: "nodejs" },
+      { name: "Express.js" },
       { name: "TypeScript" },
       { name: "PostgreSQL", icon: "postgresql" },
       { name: "Redis/Valkey", shortName: "Redis", icon: "redis" },
@@ -32,6 +33,27 @@ export const projects: Project[] = [
       { title: "Request middleware", description: "I validate JWTs, set security headers, trace requests and handle errors in one place." },
       { title: "Rate limiting", description: "I limit requests by user, API key and IP address to keep the API stable under load." },
       { title: "Caching and metrics", description: "I set expiry times for cached Redis results and expose metrics through Prometheus." },
+    ],
+  },
+  {
+    id: "interactive-portfolio",
+    title: "Interactive Portfolio Website",
+    illustration: "portfolio",
+    color: "#20b99b",
+    stack: [
+      { name: "Next.js", icon: "nextjs" },
+      { name: "React", icon: "react" },
+      { name: "TypeScript", icon: "typescript" },
+      { name: "Tailwind CSS", icon: "tailwindcss" },
+      { name: "GSAP" },
+      { name: "Motion" },
+    ],
+    description:
+      "I built this site so you can explore my projects or switch to a printable résumé.",
+    highlights: [
+      { title: "Project navigation", description: "Swipe, click or use the arrow keys to explore projects." },
+      { title: "Pokhara sky", description: "Check the local weather or drag the sun to see the sky change." },
+      { title: "Accessibility", description: "The site supports reduced motion and a printable Focus Mode." },
     ],
   },
   {

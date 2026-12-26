@@ -112,7 +112,28 @@ function Payments() {
   );
 }
 
-const illustrations = { properties: Properties, pipeline: Pipeline, payments: Payments };
+function Portfolio() {
+  return (
+    <>
+      <g transform="translate(180 30) skewY(26.565)">
+        <rect x="-9" y="6" width="240" height="181" rx="12" fill="var(--wall)" />
+        <rect width="240" height="181" rx="12" fill="var(--roof)" />
+        <path d="M0 28h240" />
+        <path d="M15 14h30" stroke="var(--accent)" strokeDasharray="1 12" strokeWidth="7" />
+        <path d="M68 14h150" strokeWidth="5" />
+        <circle cx="175" cy="71" r="22" fill="var(--accent)" stroke="var(--shine)" />
+        <path d="M12 151 91 57l44 53 23-20 70 61Z" fill="var(--wall)" />
+        <path d="m61 93 30-36 32 39-23-10-10 12-8-16Z" fill="var(--window)" />
+        <path d="M12 151q37-50 108-16t108-17v45H12Z" fill="var(--shade)" />
+      </g>
+      <g className="project-float">
+        <path d="m341 200 82 54-35 6 19 43-21 10-20-43-24 26Z" fill="var(--accent)" stroke="var(--shine)" strokeWidth="4" />
+      </g>
+    </>
+  );
+}
+
+const illustrations = { properties: Properties, portfolio: Portfolio, pipeline: Pipeline, payments: Payments };
 export type IllustrationName = keyof typeof illustrations;
 
 export function ProjectIllustration({ name }: { name: IllustrationName }) {

@@ -41,12 +41,12 @@ export function sectionNumber(id: string) {
 
 export const profile = {
   name: "Bikash Basaula",
-  role: "Backend Software Engineer",
+  role: "Software Engineer",
   location: "Pokhara, Nepal",
-  bio: "I build reliable backend systems that are easy to maintain.",
+  bio: "I build full-stack web apps with React, TypeScript and Node.js.",
 };
 
-export const cvLink = { href: "/resume-Bikash-Basaula.pdf", download: "Bikash_Basaula_Resume.pdf" };
+export const cvLink = { href: "/resume/Bikash_Basaula_CV.pdf", download: "Bikash_Basaula_CV.pdf" };
 
 export const stats = [
   { label: "Products shipped", value: 10 },
@@ -106,11 +106,11 @@ export const experience: TimelineItem[] = [
     meta: "DataInsight | Remote",
     period: "Nov 2024 - Present",
     summary:
-      "I build search and sign-in features, improve tools for administrators, and monitor how reliably these systems run.",
+      "I build property search and admin tools with React, Next.js and REST APIs. I also integrated Stripe Checkout into the tenant portal.",
     bullets: [
-      "Built modular APIs for search, authentication, and admin workflows.",
-      "Improved reliability with structured middleware, centralized logging, and Prometheus metrics.",
-      "Implemented rate limiting, caching, and monitoring for healthier day-to-day operation.",
+      "Built property listing APIs with Express.js and PostgreSQL.",
+      "Used Stripe webhooks to update Firestore and send payment emails via SendGrid.",
+      "Cached searches in Redis and monitored APIs with Prometheus and Grafana.",
     ],
   },
   {
@@ -121,8 +121,8 @@ export const experience: TimelineItem[] = [
     summary:
       "I helped ship new features, connect third-party services, and track down bugs that users encountered in production.",
     bullets: [
-      "Contributed to feature delivery and operational fixes.",
-      "Worked on third-party integrations and debugging across live environments.",
+      "Integrated third-party APIs and fixed production bugs with the team.",
+      "Moved into a Software Engineer role after three months.",
     ],
   },
 ];
