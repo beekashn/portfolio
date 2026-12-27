@@ -4,7 +4,7 @@ import type { Briefing } from "./hunt-terminal";
 // The opening letters of memories 01–07 form part of the final puzzle.
 export const chapters: Record<number, { briefing: Briefing; memory: string }> = {
   1: {
-    briefing: { text: "Look for a hidden directory with ls -a.", action: "ls -a" },
+    briefing: { text: "Look for a hidden directory with ls -a ~.", action: "ls -a ~" },
     memory: "That was my distress call. I left a note by the water.",
   },
   2: {
@@ -34,14 +34,14 @@ export const chapters: Record<number, { briefing: Briefing; memory: string }> = 
   4: {
     briefing: {
       text: "Find the coordinates beside Pokhara in About. Interleave the north and east digits, starting with north. Submit six digits.",
-      action: "cd about",
+      action: "open about",
     },
     memory: "Right below me was Pokhara. The landing lights went out one by one.",
   },
   5: {
     briefing: {
       text: "Open each project’s details. Each fuse points to one letter in its word. Restore power in fuse number order.",
-      action: "cd projects",
+      action: "open projects",
       traces: {
         "properties-api": "Fuse 03 · TRACK[3]",
         "interactive-portfolio": "Fuse 01 · CABLE[3]",
@@ -54,7 +54,7 @@ export const chapters: Record<number, { briefing: Briefing; memory: string }> = 
   6: {
     briefing: {
       text: "Visit every Journey stop from newest to oldest. Each start year ends with the digit that selects its letter.",
-      action: "cd journey",
+      action: "open journey",
       traces: {
         School: "9·K   7·H   4·V",
         "Higher Secondary": "4·S   9·I   7·T",

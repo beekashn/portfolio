@@ -1,3 +1,65 @@
+import { REDUCED_MOTION } from "@/lib/gsap";
+
+const reactionSheet = "/images/ping/ping-reactions.webp";
+let decodedReactions: Promise<HTMLImageElement> | undefined;
+
+function loadReactions() {
+  if (!decodedReactions) {
+    const sheet = new Image();
+    sheet.src = reactionSheet;
+    decodedReactions = sheet.decode().then(() => sheet, error => {
+      decodedReactions = undefined;
+      throw error;
+    });
+  }
+  return decodedReactions;
+}
+
+const reactionStarts = { surprised: 0, puzzled: 8, stretch: 16, glow: 24, squint: 28 };
+
+export function reaction(name: keyof typeof reactionStarts) {
+  const start = reactionStarts[name];
+  const count = start >= 24 ? 4 : 8;
+  return Array.from({ length: count }, (_, i) => ({
+    backgroundImage: `url("${reactionSheet}")`,
+    backgroundSize: "800% 400%",
+    backgroundPosition: `${((start + i) % 8) * 100 / 7}% ${Math.floor(start / 8) * 100 / 3}%`,
+    easing: "step-end",
+  }));
+}
+
+export function playPingPose(bot: HTMLElement, frames: Keyframe[], duration: number, iterations = 1) {
+  if (document.hidden || window.matchMedia(REDUCED_MOTION).matches) return;
+  bot.getAnimations().find(animation => animation.id === "ping-pose")?.cancel();
+  const timing = { duration, iterations, direction: "alternate", id: "ping-pose" } as const;
+  if (!frames[0]?.backgroundImage) return bot.animate(frames, timing);
+
+  // Keep the normal sprite visible while the reaction sheet loads. A drop can cancel this pose.
+  const pose = bot.animate([], timing);
+  pose.pause();
+  loadReactions().then(() => {
+    if (pose.playState === "idle") return;
+    (pose.effect as KeyframeEffect).setKeyframes(frames);
+    pose.play();
+  }, () => pose.cancel());
+  return pose;
+}
+
+export function dragPose(bot: HTMLElement) {
+  return playPingPose(bot, reaction("surprised"), 320, Infinity);
+}
+
+export function spinPing(guide: HTMLElement, spin: number) {
+  if (spin && !window.matchMedia(REDUCED_MOTION).matches) {
+    guide.animate({ rotate: ["0deg", `${spin}turn`] }, { duration: 620, easing: "ease-in-out" });
+  }
+}
+
+export function bouncePing(guide: HTMLElement, offset = 0) {
+  if (window.matchMedia(REDUCED_MOTION).matches) return;
+  return guide.animate({ translate: [`0 ${offset}px`, "0 4px", "0 -6px", "0 1px", "0 0"] }, { duration: 390, easing: "ease-out" });
+}
+
 // Accumulate signed turns so dragging back and forth doesn't count as a circle.
 export function traceLoop(startX: number, startY: number) {
   let x = startX, y = startY, turn = 0, reach = 0;

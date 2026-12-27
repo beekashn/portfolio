@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Award, ChevronLeft, ChevronRight, Compass, History, Lock, Radio, RefreshCw, Trophy, Waves } from "lucide-react";
 import { badges, type Leaderboard } from "@/lib/hunt-badges";
-import type { MissionState } from "./hunt-trace";
+import type { Progress } from "@/lib/hunt-terminal";
 
 const icons = [Waves, Radio, Compass, History, Award, Trophy];
 
@@ -33,18 +33,16 @@ function Badges({ completed, earnedOnly = false }: { completed: number; earnedOn
   );
 }
 
-export function HuntPlayers({ view, progress, signIn, openProfile, changeVisibility, saving }: {
+export function HuntPlayers({ view, progress: player, openProfile, changeVisibility, saving }: {
   view: "profile" | "leaderboard";
-  progress: MissionState;
-  signIn: () => void;
+  progress: Progress | null;
   openProfile: () => void;
-  changeVisibility: () => void;
-  saving: boolean;
+  changeVisibility?: () => void;
+  saving?: boolean;
 }) {
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [board, setBoard] = useState<Leaderboard | "error">();
-  const player = progress && progress !== "error" ? progress : null;
   const needsRanks = view === "leaderboard" || player?.listed;
 
   useEffect(() => {
@@ -70,40 +68,29 @@ export function HuntPlayers({ view, progress, signIn, openProfile, changeVisibil
     <p role="alert">Couldn’t load rankings. <button type="button" onClick={() => load(page)}>Retry</button></p>
   );
 
-  if (view === "profile") {
+  if (view === "profile" && player) {
     return (
       <div className="hunt-players">
         <h2>Player profile</h2>
-        {progress === undefined ? <p role="status">Loading profile…</p>
-          : progress === "error" ? <p role="alert">Couldn’t load your account. Run hunt status to retry.</p>
-          : !player ? (
-            <>
-              <p>Sign in to see your badges and control leaderboard visibility.</p>
-              <button type="button" onClick={signIn}>Continue with GitHub <ChevronRight size={15} /></button>
-            </>
-          ) : (
-            <>
-              <div className="player-handle">
-                <strong>@{player.username}</strong>
-                <span>{player.listed ? "Public" : "Private"}</span>
-              </div>
-              <div className="player-stats">
-                <strong>{player.xp} XP</strong>
-                <span>{player.completed}/{player.missions.length} solved</span>
-                {player.listed && board && board !== "error" && board.myRank && <span>Rank #{board.myRank}</span>}
-              </div>
-              {error}
-              <div className="player-privacy">
-                <p id="hunt-visibility">{player.listed
-                  ? "Anyone can see your GitHub username, rank, XP, solve count and badges. Leaving keeps your progress."
-                  : "Joining shares your GitHub username, rank, XP, solve count and badges publicly. You can leave anytime."}</p>
-                <button type="button" aria-describedby="hunt-visibility" disabled={saving} onClick={changeVisibility}>
-                  {saving ? "Saving…" : player.listed ? "Leave leaderboard" : "Join leaderboard"}
-                </button>
-              </div>
-              <Badges completed={player.completed} />
-            </>
-          )}
+        <div className="player-handle">
+          <strong>@{player.username}</strong>
+          <span>{player.listed ? "Public" : "Private"}</span>
+        </div>
+        <div className="player-stats">
+          <strong>{player.xp} XP</strong>
+          <span>{player.completed}/{player.missions.length} solved</span>
+          {player.listed && board && board !== "error" && board.myRank && <span>Rank #{board.myRank}</span>}
+        </div>
+        {error}
+        <div className="player-privacy">
+          <p id="hunt-visibility">{player.listed
+            ? "Anyone can see your GitHub username, rank, XP, solve count and badges. Leaving keeps your progress."
+            : "Joining shares your GitHub username, rank, XP, solve count and badges publicly. You can leave anytime."}</p>
+          <button type="button" aria-describedby="hunt-visibility" disabled={saving} onClick={changeVisibility}>
+            {saving ? "Saving…" : player.listed ? "Leave leaderboard" : "Join leaderboard"}
+          </button>
+        </div>
+        <Badges completed={player.completed} />
       </div>
     );
   }
@@ -120,7 +107,7 @@ export function HuntPlayers({ view, progress, signIn, openProfile, changeVisibil
           <div className="rank-summary">
             <span>{board.total} {board.total === 1 ? "player" : "players"}</span>
             {board.myRank ? <strong>Your rank #{board.myRank}</strong>
-              : <button type="button" onClick={openProfile}>{player ? "Manage visibility" : "How to join"} <ChevronRight size={15} /></button>}
+              : <button type="button" onClick={openProfile}>{player ? "Manage visibility" : "Sign in to join"} <ChevronRight size={15} /></button>}
           </div>
           {board.total === 0 && <p>No one has joined yet. Be the first to share your progress.</p>}
           {board.entries.map((entry, index) => (

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="white" shape-rendering="crispEdges">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .signal { animation: send 1.8s steps(10) infinite; }
+      @keyframes send { to { transform: translate(var(--dx), -9px); } }
+    }
+  </style>
+  <defs>
+    <path id="pad" fill-rule="evenodd" d="M0-2h1v1h2v3H1v1H0V2h-2v-3h2z M0-1h1v1h1v1H1v1H0V1h-1V0h1z"/>
+    <g id="pins">
+      <path fill="none" stroke="white" d="M23.5 19v-2.5l-10-8 M27.5 19v-2.5l-4-4 M31.5 19V9 M35.5 19v-2.5l4-4 M39.5 19v-2.5l10-8"/>
+      <use href="#pad" x="11" y="6"/>
+      <use href="#pad" x="21" y="11"/>
+      <use href="#pad" x="31" y="6"/>
+      <use href="#pad" x="41" y="11"/>
+      <use href="#pad" x="51" y="6"/>
+    </g>
+    <path id="pulse" d="M0-1h1v1h1v1H1v1H0V1h-1V0h1z"/>
+  </defs>
+
+  <path fill-rule="evenodd" d="M19 19h26v26H19z M21 21h22v22H21z M23 23h18v18H23z M24 24h16v16H24z"/>
+  <path fill-rule="evenodd" d="M25 27h6v10h-6z M27 29h2v6h-2z M35 27h2v8h2v2h-6v-2h2v-4h-2v-2h2z"/>
+
+  <use href="#pins"/>
+  <use href="#pins" transform="rotate(90 32 32)"/>
+  <use href="#pins" transform="rotate(180 32 32)"/>
+  <use href="#pins" transform="rotate(270 32 32)"/>
+  <g class="signal" style="--dx:-11px"><use href="#pulse" x="23" y="16"/></g>
+  <g transform="rotate(90 32 32)">
+    <g class="signal" style="--dx:0px;animation-delay:-.9s"><use href="#pulse" x="31" y="16"/></g>
+  </g>
+  <g transform="rotate(180 32 32)">
+    <g class="signal" style="--dx:11px;animation-delay:-.45s"><use href="#pulse" x="39" y="16"/></g>
+  </g>
+  <g transform="rotate(270 32 32)">
+    <g class="signal" style="--dx:-11px;animation-delay:-1.35s"><use href="#pulse" x="23" y="16"/></g>
+  </g>
+</svg>

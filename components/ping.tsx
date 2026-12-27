@@ -12,7 +12,7 @@ import { PingLine } from "@/components/ping-line";
 import { PingGear, usePokharaWeather } from "@/components/ping-environment";
 import { usePokharaSky } from "@/components/theme-provider";
 import { followSection, onLeft } from "@/components/ping-placement";
-import { followScroll, skillMagnet, throwPath, traceLoop, trackThrow, type Power } from "@/components/ping-motion";
+import { bouncePing, dragPose, followScroll, playPingPose, reaction, skillMagnet, spinPing, throwPath, traceLoop, trackThrow, type Power } from "@/components/ping-motion";
 import { gsap, REDUCED_MOTION } from "@/lib/gsap";
 import { notifyPing, pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
 import { githubUrl, navItems, sectionNumber } from "@/lib/site-data";
@@ -80,53 +80,12 @@ const mirroredWave = wave.map(frame => ({ ...frame, scale: "-1 1" }));
 const glide = poses(14, 18);
 const boost = poses(16, 36);
 
-const reactionSheet = "/images/ping/ping-reactions.webp";
-let decodedReactions: Promise<HTMLImageElement> | undefined;
-
-function loadReactions() {
-  if (!decodedReactions) {
-    const sheet = new Image();
-    sheet.src = reactionSheet;
-    decodedReactions = sheet.decode().then(() => sheet, error => {
-      decodedReactions = undefined;
-      throw error;
-    });
-  }
-  return decodedReactions;
-}
-
-const reactionStarts = { surprised: 0, puzzled: 8, stretch: 16, glow: 24, squint: 28 };
-
-function reaction(name: keyof typeof reactionStarts) {
-  const start = reactionStarts[name];
-  const count = start >= 24 ? 4 : 8;
-  return Array.from({ length: count }, (_, i) => ({
-    backgroundImage: `url("${reactionSheet}")`,
-    backgroundSize: "800% 400%",
-    backgroundPosition: `${((start + i) % 8) * 100 / 7}% ${Math.floor(start / 8) * 100 / 3}%`,
-    easing: "step-end",
-  }));
-}
-
 const glance = poses(2, 9);
 
 function play(ping: HTMLDivElement, frames: Keyframe[], duration: number, iterations = 1) {
-  if (document.hidden || window.matchMedia(REDUCED_MOTION).matches) return;
   const bot = ping.querySelector<HTMLElement>(".ping-bot")!;
   const mirror = frames === wave && center(bot).left < window.innerWidth / 2;
-  bot.getAnimations().find(animation => animation.id === "ping-pose")?.cancel();
-  const timing = { duration, iterations, direction: "alternate", id: "ping-pose" } as const;
-  if (!frames[0]?.backgroundImage) return bot.animate(mirror ? mirroredWave : frames, timing);
-
-  // Keep the normal sprite visible while the reaction sheet loads. A drop can cancel this pose.
-  const pose = bot.animate([], timing);
-  pose.pause();
-  loadReactions().then(() => {
-    if (pose.playState === "idle") return;
-    (pose.effect as KeyframeEffect).setKeyframes(frames);
-    pose.play();
-  }, () => pose.cancel());
-  return pose;
+  return playPingPose(bot, mirror ? mirroredWave : frames, duration, iterations);
 }
 
 if (process.env.NODE_ENV === "development") {
@@ -656,7 +615,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       lastTap.current = -Infinity;
       cancelEntry.current?.();
       tip.current?.hidePopover();
-      dragging.current = play(root.current!, reaction("surprised"), 320, Infinity);
+      dragging.current = dragPose(event.currentTarget.querySelector<HTMLElement>(".ping-bot")!);
       event.currentTarget.dataset.dragging = "";
       root.current!.removeAttribute("data-docked");
     }
@@ -684,9 +643,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       if (start.turn) start.spell = start.turn === spin ? "float" : "clones";
       start.turn = spin;
     }
-    if (spin && !window.matchMedia(REDUCED_MOTION).matches) {
-      event.currentTarget.animate({ rotate: ["0deg", `${spin}turn`] }, { duration: 620, easing: "ease-in-out" });
-    }
+    spinPing(event.currentTarget, spin);
     setPosition({
       section: null,
       x: left * 100 / document.documentElement.clientWidth,
@@ -774,9 +731,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     magnet.current = null;
     dragging.current?.cancel();
     if (toss.current?.playState === "running") return;
-    if (drag.current.moved && !window.matchMedia(REDUCED_MOTION).matches) {
-      guide.animate({ translate: ["0 0", "0 4px", "0 -6px", "0 1px", "0 0"] }, { duration: 390, easing: "ease-out" });
-    }
+    if (drag.current.moved) bouncePing(guide);
   }
 
   function playJet(delay: number, signal?: AbortSignal) {
