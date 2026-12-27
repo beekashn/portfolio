@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Award, ChevronLeft, ChevronRight, Compass, History, Lock, Radio, RefreshCw, Trophy, Waves } from "lucide-react";
+import { Award, ChartNoAxesColumn, ChevronLeft, ChevronRight, Compass, History, Lock, Radio, RefreshCw, Trophy, Waves } from "lucide-react";
 import { badges, type Leaderboard } from "@/lib/hunt-badges";
 import type { Progress } from "@/lib/hunt-terminal";
 
@@ -33,10 +33,98 @@ function Badges({ completed, earnedOnly = false }: { completed: number; earnedOn
   );
 }
 
-export function HuntPlayers({ view, progress: player, openProfile, changeVisibility, saving }: {
+type Statistics = {
+  startedAt: string | null;
+  estimated: boolean;
+  asOf: string;
+  attempts: number;
+  correct: number;
+  missions: { id: number; title: string; tried: number; solved: number }[];
+};
+
+function percent(count: number, total: number) {
+  return total ? Math.round(count / total * 1000) / 10 + "%" : "—";
+}
+
+function elapsed(start: string, end: string) {
+  const seconds = Math.max(0, Math.floor((Date.parse(end) - Date.parse(start)) / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  return [hours && hours + "h", (hours || minutes) && minutes + "m", seconds % 60 + "s"].filter(Boolean).join(" ");
+}
+
+export function HuntStats({ player, back }: { player: Progress; back: () => void }) {
+  const [stats, setStats] = useState<Statistics | "error">();
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/hunt/stats", { cache: "no-store", signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error("Statistics unavailable");
+        return response.json();
+      })
+      .then(data => { if (!controller.signal.aborted) setStats(data); })
+      .catch(() => { if (!controller.signal.aborted) setStats("error"); });
+    return () => controller.abort();
+  }, [reload, player.completed]);
+
+  return (
+    <div className="hunt-players hunt-stats">
+      <button type="button" onClick={back}><ChevronLeft size={15} /> Profile</button>
+      <div className="rank-heading">
+        <h2>Hunt statistics</h2>
+        <button type="button" aria-label="Refresh statistics" disabled={!stats} onClick={() => {
+          setStats(undefined);
+          setReload(value => value + 1);
+        }}><RefreshCw size={15} /></button>
+      </div>
+      {!stats ? <p role="status">Loading statistics…</p> : stats === "error" ? (
+        <p role="alert">Couldn’t load statistics. Use the refresh button to retry.</p>
+      ) : (
+        <>
+          <dl>
+            {player.completedAt && <div><dt>Completed</dt><dd>{new Date(player.completedAt).toLocaleDateString("en-GB", {
+              day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kathmandu",
+            })}</dd></div>}
+            <div>
+              <dt>{player.completedAt ? "Time taken" : "Elapsed"}{stats.estimated && " (est.)"}</dt>
+              <dd>{stats.startedAt ? elapsed(stats.startedAt, player.completedAt ?? stats.asOf) : "Not started"}</dd>
+            </div>
+            <div><dt>Attempts</dt><dd>{stats.attempts}</dd></div>
+            <div><dt>Accuracy</dt><dd>{stats.attempts > 0 && `${stats.correct}/${stats.attempts} · `}{percent(stats.correct, stats.attempts)}</dd></div>
+          </dl>
+          <small>{stats.estimated
+            ? "Your start time wasn’t recorded. This estimate begins at your first saved hint, attempt or solve."
+            : stats.startedAt ? "Time includes breaks between visits." : "Run hunt to start your timer."}</small>
+          <h3>Mission solve rates</h3>
+          <p>Players who solved each mission out of everyone who tried it. Each player counts once.</p>
+          {stats.missions.length ? (
+            <table aria-label="Solve rates across all players">
+              <thead><tr><th>Mission</th><th>Solved / tried</th><th>Rate</th></tr></thead>
+              <tbody>
+                {stats.missions.map(({ id, title, solved, tried }) => (
+                  <tr key={id}>
+                    <th scope="row">{title}</th>
+                    <td>{solved} / {tried}</td>
+                    <td>{percent(solved, tried)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p>No active missions yet.</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function HuntPlayers({ view, progress: player, openProfile, openRewards, openStats, changeVisibility, saving }: {
   view: "profile" | "leaderboard";
   progress: Progress | null;
   openProfile: () => void;
+  openRewards?: () => void;
+  openStats?: () => void;
   changeVisibility?: () => void;
   saving?: boolean;
 }) {
@@ -82,6 +170,14 @@ export function HuntPlayers({ view, progress: player, openProfile, changeVisibil
           {player.listed && board && board !== "error" && board.myRank && <span>Rank #{board.myRank}</span>}
         </div>
         {error}
+        <button type="button" className="player-stat-link" onClick={openStats}>
+          <ChartNoAxesColumn size={16} /> Hunt statistics <ChevronRight size={15} />
+        </button>
+        {player.completedAt ? (
+          <button type="button" className="player-rewards" onClick={openRewards}>
+            <Trophy size={16} /> View completion rewards <ChevronRight size={15} />
+          </button>
+        ) : <p>Finish all eight missions to unlock your certificate, share card and Sunrise theme.</p>}
         <div className="player-privacy">
           <p id="hunt-visibility">{player.listed
             ? "Anyone can see your GitHub username, rank, XP, solve count and badges. Leaving keeps your progress."

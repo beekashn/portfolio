@@ -3,7 +3,7 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { MorseGuide } from "./morse-guide";
 import { HuntProgress } from "./hunt-trace";
-import { HuntPlayers } from "./hunt-players";
+import { HuntPlayers, HuntStats } from "./hunt-players";
 import { bouncePing, dragPose, spinPing, traceLoop } from "./ping-motion";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -21,6 +21,10 @@ import "./terminal-ping.css";
 const overlayKey = "Alt + Shift + G";
 const PingRunner = dynamic(() => import("./ping-runner"), { ssr: false });
 const MissionScene = dynamic(() => import("./mission-scene"), { ssr: false });
+const HuntRewards = dynamic(() => import("./hunt-rewards"), {
+  ssr: false,
+  loading: () => <p className="hunt-players" role="status">Loading rewards…</p>,
+});
 const arrows: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
 
 const cheatSheet = {
@@ -74,7 +78,7 @@ const huntCommands = new Set(["hunt", "hunt status", "missions", "memories", "wh
 
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
 const huntViews = ["missions", "leaderboard", "profile"] as const;
-type HuntView = typeof huntViews[number];
+type HuntView = typeof huntViews[number] | "rewards" | "stats";
 const minLogWidth = 264;
 
 function MissionLog({ progress, welcome, run }: {
@@ -135,6 +139,7 @@ function MissionLog({ progress, welcome, run }: {
               })}
             </ul>
             <div className="mission-foot">
+              {progress.completedAt && <button type="button" onClick={() => run("rewards")}><Award size={16} /> Rewards</button>}
               {current && <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>}
               {progress.completed > 0 && <button type="button" onClick={() => run("memories")}>Memories</button>}
               {!progress.missions.length && "Waiting for the first transmission."}
@@ -333,7 +338,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [arcade, setArcade] = useState(false);
   const [active, setActive] = useState(1);
   const [paired, setPaired] = useState(false);
-  const [theme, setTheme] = useState("classic");
+  const [selectedTheme, setTheme] = useState("classic");
   const dialog = useRef<HTMLDialogElement>(null);
   const dragOffset = useRef(0);
   const [terminalHeight, setTerminalHeight] = useState(76);
@@ -350,6 +355,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [progress, setProgress] = useContext(HuntProgress);
   const player = progress && progress !== "error" ? progress : null;
+  const theme = selectedTheme === "sunrise" && !player?.completedAt ? "classic" : selectedTheme;
   const split = !!player && showLog;
   const lastPlayer = useRef<string | null>(null);
   const account = useRef<HTMLDetailsElement>(null);
@@ -370,6 +376,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     if (lastPlayer.current && lastPlayer.current !== next?.username) {
       resetFirst();
       resetSecond();
+      setTheme(value => value === "sunrise" ? "classic" : value);
       setView("missions");
       setMobileLog(false);
       setLogin("idle");
@@ -378,9 +385,9 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     setProgress(next);
   }, [setProgress, resetFirst, resetSecond]);
 
-  const getProgress = useCallback((refresh = false) => {
-    if (!refresh && loading.current) return loading.current;
-    const request: Promise<Progress | null> = fetch("/api/hunt", { cache: "no-store" })
+  const getProgress = useCallback((refresh = false, start = false) => {
+    if (!refresh && !start && loading.current) return loading.current;
+    const request: Promise<Progress | null> = fetch("/api/hunt", { method: start ? "POST" : "GET", cache: "no-store" })
       .then(async response => {
         if (!response.ok) throw new Error("Hunt unavailable");
         const data = await response.json();
@@ -691,6 +698,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     setMobileLog(false);
     pane.setQuery("");
     const accountAtStart = lastPlayer.current;
+    let currentPlayer = player;
     let currentTheme = theme;
     let twoPanes = paired;
     // Batched commands can change directories and switch panes before React renders.
@@ -740,22 +748,37 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         continue;
       }
 
-      if (name === "leaderboard" || name === "profile" || name === "badges") {
+      if (name === "rewards") {
+        const unlocked = !!currentPlayer?.completedAt;
+        failed = !unlocked;
+        if (unlocked) openHuntView("rewards");
+        const entry: TerminalEntry = { line, cwd, hunt: true, output: unlocked
+          ? "Ping’s Hero · Sunrise, certificate and achievement card unlocked."
+          : "Finish all eight missions to unlock your rewards." };
+        if (!currentPlayer) {
+          entry.output = "Sign in to check your rewards.";
+          entry.auth = "login";
+        } else if (!unlocked) entry.actions = ["hunt", "missions"];
+        setHistory(previous => [...previous.slice(-49), entry]);
+        continue;
+      }
+      if (name === "leaderboard" || name === "profile" || name === "badges" || name === "stats") {
         const board = name === "leaderboard";
-        if (player) openHuntView(board ? "leaderboard" : "profile");
+        if (currentPlayer) openHuntView(name === "badges" ? "profile" : name);
         const entry: TerminalEntry = { line, cwd, hunt: true, output: board
           ? "Public leaderboard · Select a player to see their badges."
+          : name === "stats" ? "Hunt statistics · Your time, attempts and mission solve rates."
           : "Player profile · Badges and leaderboard visibility." };
-        if (!player && board) entry.board = true;
-        if (!player && !board) {
+        if (!currentPlayer && board) entry.board = true;
+        if (!currentPlayer && !board) {
           failed = true;
-          entry.output = "Sign in to see your profile and badges.";
+          entry.output = name === "stats" ? "Sign in to see hunt statistics." : "Sign in to see your profile and badges.";
           entry.auth = "login";
         }
         setHistory(previous => [...previous.slice(-49), entry]);
         continue;
       }
-      const file = fileCommand(name, cwd, player?.briefing?.action);
+      const file = fileCommand(name, cwd, currentPlayer?.briefing?.action);
       if (file?.directory) {
         paths[pane.id] = file.directory;
         pane.setCwd(file.directory);
@@ -780,7 +803,10 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           setHistory(previous => previous.map(entry => entry === pending ? { ...entry, ...reply } : entry));
         }
         await import("@/lib/hunt-terminal")
-          .then(({ runHunt }) => runHunt(submission ? "submit" : file?.mission ?? name, submission?.[1] ?? "", getProgress, focusMode))
+          .then(({ runHunt }) => runHunt(submission ? "submit" : file?.mission ?? name, submission?.[1] ?? "", async (refresh, start) => {
+            currentPlayer = await getProgress(refresh, start);
+            return currentPlayer;
+          }, focusMode))
           .then(finish)
           .catch(() => finish({ failed: true, output: "Couldn’t reach the hunt. Try hunt status again." }));
         if (!dialog.current?.open || lastPlayer.current !== accountAtStart) break;
@@ -794,7 +820,11 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         ({ output, failed } = manualPage(name.slice(4).trim()));
       } else if (name === "theme" || name.startsWith("theme ")) {
         const next = name.slice(6).trim();
-        if (themes.includes(next)) {
+        if (next === "sunrise" && !currentPlayer?.completedAt) {
+          failed = true;
+          output = "Finish Operation Lost Ping to unlock Sunrise.";
+          actions = ["rewards", "hunt"];
+        } else if (themes.includes(next)) {
           currentTheme = next;
           setTheme(next);
           output = `Theme changed to ${next}.`;
@@ -1075,7 +1105,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             <aside className="mission-log" id="mission-log" aria-label="Operation Lost Ping" data-lenis-prevent>
               <nav className="hunt-views" aria-label="Hunt views">
                 {huntViews.map(tab => (
-                  <button type="button" key={tab} aria-pressed={view === tab} onClick={() => openHuntView(tab)}>
+                  <button type="button" key={tab} aria-pressed={view === tab || ((view === "rewards" || view === "stats") && tab === "profile")} onClick={() => openHuntView(tab)}>
                     {tab}
                   </button>
                 ))}
@@ -1083,11 +1113,19 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
               {view === "missions" ? (
                 <MissionLog progress={player} welcome={login === "verified"} run={line => {
                   run(line);
-                  requestAnimationFrame(() => input.current?.focus());
+                  if (line !== "rewards") requestAnimationFrame(() => input.current?.focus());
                 }} />
+              ) : view === "stats" ? (
+                <HuntStats key={player.username} player={player} back={() => openHuntView("profile")} />
+              ) : view === "rewards" && player.completedAt ? (
+                <HuntRewards key={player.username} player={player} completedAt={player.completedAt}
+                  sunrise={theme === "sunrise"} toggleTheme={() => setTheme(theme === "sunrise" ? "classic" : "sunrise")}
+                  back={() => openHuntView("profile")} />
               ) : (
                 <HuntPlayers key={`${view}-${username}-${player.listed}`}
-                  view={view} progress={player} openProfile={() => openHuntView("profile")}
+                  view={view === "rewards" ? "profile" : view} progress={player} openProfile={() => openHuntView("profile")}
+                  openRewards={() => openHuntView("rewards")}
+                  openStats={() => openHuntView("stats")}
                   changeVisibility={changeVisibility} saving={savingVisibility || signingOut} />
               )}
             </aside>

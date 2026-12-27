@@ -2,7 +2,7 @@ import { projects } from "./projects";
 import { contactEmail, education, experience, githubUrl, linkedinUrl, navItems, profile, skillGroups, stats } from "./site-data";
 
 export const sections = [{ id: "home", label: "Home" }, ...navItems];
-export const themes = ["classic", "amber", "ocean", "matrix"];
+export const themes = ["classic", "amber", "ocean", "matrix", "sunrise"];
 
 // Usage, short help and the longer note shown by man.
 const manual = [
@@ -15,7 +15,7 @@ const manual = [
   ["tree [-a] [path]", "Explore the portfolio files", "Use tree -a ~ to include hunt files. Try tree /projects to see project notes."],
   ["cat <file>", "Read a file", "Try cat /about/bio.txt or cd projects; cat properties-api.md. Press Tab to complete a path."],
   ["neofetch", "Meet Ping and Bikash", "Show the portfolio profile, stack, current view and terminal theme."],
-  ["theme [name]", "Change terminal colors", "Available themes are " + themes.join(", ") + ". Use theme classic to reset. Both panes share the theme until reload."],
+  ["theme [name]", "Change terminal colors", "Themes include " + themes.join(", ") + ". Finish Operation Lost Ping to unlock sunrise. Use theme classic to reset."],
   ["split [close]", "Open a second terminal pane", "Each pane keeps its own commands and history. Select a pane to use it. On small screens, switch using the pane names. Use split close to close the current pane."],
   ["boot", "Restore the welcome screen", "Return to the root, clear this pane’s history and show the welcome screen. Hunt progress is preserved."],
   ["man <command>", "Read a command manual", "Try man theme or man hunt status."],
@@ -27,7 +27,9 @@ const manual = [
   ["missions", "List available missions", "See each mission’s difficulty, XP and unlock status."],
   ["leaderboard", "Browse public rankings", "Select a player to view badges. Use profile to manage your visibility."],
   ["profile", "View stats and leaderboard settings", "Join or leave the public leaderboard without losing progress."],
+  ["stats", "View hunt statistics", "See elapsed time, attempts, accuracy and the share of players who solved each mission. Time includes breaks."],
   ["badges", "View earned and locked badges", "Open your profile to see badge milestones."],
+  ["rewards", "View completion rewards", "Solve all eight missions to unlock the Sunrise theme, a completion certificate and a shareable achievement card."],
   ["memories", "Read Ping’s recovered memories", "Replay the story fragments earned from solved missions."],
   ["ping.echo()", "Read the console transmission", "Run this here or in the browser console when the active mission asks for it."],
   ["listen", "Listen to Ping’s headset", "Play the transmission when your active mission unlocks it."],
