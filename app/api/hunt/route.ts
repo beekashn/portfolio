@@ -1,4 +1,5 @@
 import { huntPlayer, privateHeaders } from "@/lib/supabase/server";
+import { chapters } from "@/lib/hunt-story";
 
 export async function GET() {
   const player = await huntPlayer();
@@ -14,10 +15,16 @@ export async function GET() {
   if (!profile.data || !challenges.data) {
     return new Response(null, { status: 503, headers: privateHeaders });
   }
-  const missions = challenges.data.map(({ solves, ...mission }) => ({ ...mission, solved: solves.length > 0 }));
+  const missions = challenges.data.map(({ solves, ...mission }) => ({
+    ...mission,
+    solved: solves.length > 0,
+    memory: solves.length ? chapters[mission.id]?.memory : undefined,
+  }));
+  const current = missions.find(mission => !mission.solved);
   const solved = missions.filter(mission => mission.solved);
   return Response.json({
     username: profile.data.username,
+    briefing: current ? chapters[current.id]?.briefing : undefined,
     missions,
     completed: solved.length,
     xp: solved.reduce((sum, mission) => sum + mission.points, 0),
