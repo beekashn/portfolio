@@ -59,6 +59,28 @@ function isCheatSheet(name: string) {
   return name === "cheatsheet" || name === "secrets" || name === "?";
 }
 
+function HuntAccount() {
+  const [account, setAccount] = useState<{ username: string | null } | "error" | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/hunt", { signal: controller.signal, cache: "no-store" })
+      .then(response => response.ok ? response.json() : "error")
+      .then(setAccount)
+      .catch(() => { if (!controller.signal.aborted) setAccount("error"); });
+    return () => controller.abort();
+  }, []);
+
+  if (!account) return <div>Checking your session…</div>;
+  if (account === "error") return <div>Couldn’t load your account. Type hunt to retry.</div>;
+  return (
+    <form className="terminal-intro" onClick={event => event.stopPropagation()}
+      action={account.username ? "/auth/logout" : "/auth/github"} method={account.username ? "post" : "get"}>
+      {account.username ? `Signed in as @${account.username} · ` : "Save your progress across devices. "}
+      <button type="submit">{account.username ? "Sign out" : "Continue with GitHub"}</button>
+    </form>
+  );
+}
+
 export function openTerminal() {
   const dialog = document.querySelector<HTMLDialogElement>("#portfolio-terminal");
   if (!dialog || dialog.open || document.querySelector("dialog[open]")) return;
@@ -137,6 +159,20 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const dialog = useRef<HTMLDialogElement>(null);
   const dragOffset = useRef(0);
   const [terminalHeight, setTerminalHeight] = useState(36);
+
+  const resumeHunt = useEffectEvent((hash: string) => {
+    const message = hash === "#hunt-error" ? "GitHub sign-in didn’t finish. Try again." :
+      hash === "#logout-error" ? "Sign-out failed. Try again." : "Operation Lost Ping";
+    setHistory([{ line: "hunt", output: message }]);
+    openTerminal();
+  });
+
+  useEffect(() => {
+    const { hash, pathname, search } = window.location;
+    if (!["#hunt", "#hunt-error", "#logout-error"].includes(hash)) return;
+    window.history.replaceState(window.history.state, "", pathname + search);
+    resumeHunt(hash);
+  }, []);
 
   function resizeTerminal(height: number) {
     const screen = viewport.current!;
@@ -290,11 +326,14 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         "focus         Open Focus Mode",
         "interactive   Return to the interactive portfolio",
         "grid          Toggle developer mode",
+        "hunt          Open Operation Lost Ping",
         "cheatsheet    Hidden interactions, shortcuts and game cheats (also secrets or ?)",
         "clear         Clear the screen",
         "exit          Close the terminal",
         "↑ / ↓         Recall commands",
       ].join("\n");
+    } else if (name === "hunt") {
+      output = "Operation Lost Ping";
     } else if (isCheatSheet(name)) {
       output = "Cheat sheet · Choose a topic";
     } else if (name === "focus" || name === "interactive") {
@@ -372,6 +411,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
               <div key={i}>
                 <div>{prompt} {line}</div>
                 {commandName(line) === "ls" ? directories : <div className="terminal-output">{output}</div>}
+                {commandName(line) === "hunt" && i === history.length - 1 && <HuntAccount />}
                 {isCheatSheet(commandName(line)) && (
                   <div className="terminal-guide" onClick={event => event.stopPropagation()}>
                     {Object.entries(cheatSheet).map(([title, tips]) => (
