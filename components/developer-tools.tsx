@@ -1,14 +1,15 @@
 "use client";
 
-import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { MorseGuide } from "./morse-guide";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
-import { Columns3, Terminal, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
 import { projects } from "@/lib/projects";
 import { tools } from "@/lib/skills";
 import { navItems } from "@/lib/site-data";
 import { cheatCode, konami } from "@/lib/ping";
+import type { HuntReply, Progress } from "@/lib/hunt-terminal";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./developer-tools.css";
 
@@ -29,6 +30,7 @@ const cheatSheet = {
   "Terminal and browser console": [
     "Ctrl or Cmd + K toggles the terminal. On touchscreens, hold Ping and choose Open terminal.",
     "Drag the top handle to resize the terminal, or focus it and press ↑ or ↓.",
+    "Drag the divider or use ← and → to resize the mission log. Double-click to reset.",
     "Use help for commands, ls for sections and cd projects to jump. Use ↑ and ↓ for history, clear to reset and exit to close.",
     "Use focus for the résumé and interactive to return. Print the page for the résumé layout.",
     `Use grid or ${overlayKey} to inspect the layout. Move the pointer to see component names and sizes.`,
@@ -59,25 +61,92 @@ function isCheatSheet(name: string) {
   return name === "cheatsheet" || name === "secrets" || name === "?";
 }
 
-function HuntAccount() {
-  const [account, setAccount] = useState<{ username: string | null } | "error" | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/hunt", { signal: controller.signal, cache: "no-store" })
-      .then(response => response.ok ? response.json() : "error")
-      .then(setAccount)
-      .catch(() => { if (!controller.signal.aborted) setAccount("error"); });
-    return () => controller.abort();
-  }, []);
+const huntCommands = new Set(["hunt", "hunt status", "missions", "whoami", "logout", "hint",
+  ".classified", "cat memory.log", "cat .classified/memory.log"]);
 
-  if (!account) return <div>Checking your session…</div>;
-  if (account === "error") return <div>Couldn’t load your account. Type hunt to retry.</div>;
+type MissionState = Progress | null | "error" | undefined;
+type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
+const minLogWidth = 264;
+
+function MissionLog({ progress, login, run, signIn }: {
+  progress: MissionState;
+  login: LoginState;
+  run: (line: string) => void;
+  signIn: () => void;
+}) {
+  const current = progress && progress !== "error" ? progress.missions.find(mission => !mission.solved) : null;
   return (
-    <form className="terminal-intro" onClick={event => event.stopPropagation()}
-      action={account.username ? "/auth/logout" : "/auth/github"} method={account.username ? "post" : "get"}>
-      {account.username ? `Signed in as @${account.username} · ` : "Save your progress across devices. "}
-      <button type="submit">{account.username ? "Sign out" : "Continue with GitHub"}</button>
-    </form>
+    <aside className="mission-log" id="mission-log" aria-label="Mission log" data-lenis-prevent>
+      <div className="mission-scene" aria-hidden="true" />
+      <div className="mission-details">
+        <div className="mission-heading">
+          <h2>Mission log</h2>
+          {login === "idle" && progress && progress !== "error" && (
+            <div className="mission-score" aria-live="polite">
+              <span>{progress.completed}/{progress.missions.length} solved</span>
+              <strong>{progress.xp} XP</strong>
+            </div>
+          )}
+        </div>
+        {login !== "idle" ? (
+          <div className="mission-login" data-state={login}>
+            <div role="status">
+              {login === "verified" && progress && progress !== "error" ? (
+                <PingMessage label="✓ Identity verified">{`Welcome back, @${progress.username}!`}</PingMessage>
+              ) : (
+                <PingMessage>{login === "connecting" ? "Connecting to GitHub…"
+                  : login === "waiting" ? "Waiting for GitHub authorization…" : "Verifying your account…"}</PingMessage>
+              )}
+            </div>
+            {login === "waiting" && <button type="button" onClick={signIn}>Return to GitHub <ChevronRight size={16} /></button>}
+          </div>
+        ) : progress === undefined ? <p role="status">Loading missions…</p>
+          : progress === "error" ? (
+            <p>Couldn’t load missions. <button type="button" onClick={() => run("hunt status")}>Retry</button></p>
+          ) : !progress ? (
+            <div>
+              <p>Help Ping recover his memories. Sign in to save your progress across devices.</p>
+              <button type="button" onClick={signIn}>Continue with GitHub <ChevronRight size={16} /></button>
+            </div>
+          ) : (
+            <>
+              <progress aria-label="Missions solved" value={progress.completed} max={progress.missions.length || 1} />
+              <ul>
+                {progress.missions.map(mission => {
+                  const Icon = mission.solved ? CircleCheck : mission === current ? Circle : Lock;
+                  return (
+                    <li key={mission.id} data-solved={mission.solved}>
+                      <Icon size={17} aria-hidden="true" />
+                      <div>
+                        <strong>
+                          <span className="sr-only">{mission.solved ? "Solved" : mission === current ? "Current" : "Locked"} · </span>
+                          {mission.title}
+                        </strong>
+                        <p>{mission.difficulty} · {mission.points} XP</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mission-foot">
+                {current ? <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>
+                  : progress.missions.length ? "All available missions solved." : "Waiting for the first transmission."}
+              </div>
+            </>
+          )}
+      </div>
+    </aside>
+  );
+}
+
+function PingMessage({ children, label = "Ping" }: { children: string; label?: string }) {
+  return (
+    <div className="terminal-ping">
+      <svg viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+        <path d="M7 0h2v2H7zM7 2h1v2H7zM3 4h10v1H3zM2 5h1v1H2zM13 5h1v1h-1zM1 6h1v7H1zM14 6h1v7h-1zM0 8h1v3H0zM15 8h1v3h-1zM2 13h1v1H2zM13 13h1v1h-1zM3 14h10v1H3zM5 8h1v2H5zM10 8h1v2h-1zM6 10h1v1H6zM9 10h1v1H9zM7 11h2v1H7z" />
+      </svg>
+      <div><strong>{label}</strong>{children}</div>
+    </div>
   );
 }
 
@@ -152,26 +221,149 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [inspect, setInspect] = useState(false);
   const [arcade, setArcade] = useState(false);
   const [query, setQuery] = useState("");
-  const [history, setHistory] = useState<{ line: string; output: string }[]>([]);
-  const [welcome, setWelcome] = useState(true);
+  const [history, setHistory] = useState<(HuntReply & { line: string })[]>([]);
   const cursor = useRef<number | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const dragOffset = useRef(0);
-  const [terminalHeight, setTerminalHeight] = useState(36);
+  const [terminalHeight, setTerminalHeight] = useState(76);
+  const [terminalWidth, setTerminalWidth] = useState(0);
+  const [preferredLogWidth, setPreferredLogWidth] = useState<number>();
+  const maxLogWidth = Math.max(minLogWidth, Math.floor(terminalWidth / 2));
+  const defaultLogWidth = Math.min(448, Math.max(minLogWidth, Math.round(terminalWidth * .31)));
+  const logWidth = Math.min(preferredLogWidth ?? defaultLogWidth, maxLogWidth);
+  const [expanded, setExpanded] = useState(false);
+  const [showLog, setShowLog] = useState(true);
+  const [mobileLog, setMobileLog] = useState(false);
+  const [progress, setProgress] = useState<MissionState>();
+  const account = useRef<HTMLDetailsElement>(null);
+  const loginWindow = useRef<Window | null>(null);
+  const [login, setLogin] = useState<LoginState>("idle");
+  const [signingOut, setSigningOut] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const loading = useRef<Promise<Progress | null> | null>(null);
 
-  const resumeHunt = useEffectEvent((hash: string) => {
-    const message = hash === "#hunt-error" ? "GitHub sign-in didn’t finish. Try again." :
-      hash === "#logout-error" ? "Sign-out failed. Try again." : "Operation Lost Ping";
-    setHistory([{ line: "hunt", output: message }]);
+  const getProgress = useCallback(() => {
+    if (loading.current) return loading.current;
+    const request: Promise<Progress | null> = fetch("/api/hunt", { cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Hunt unavailable");
+        const data = await response.json();
+        const player: Progress | null = data.username ? data : null;
+        if (loading.current === request) setProgress(player);
+        return player;
+      })
+      .catch(error => {
+        if (loading.current === request) setProgress("error");
+        throw error;
+      })
+      .finally(() => { if (loading.current === request) loading.current = null; });
+    loading.current = request;
+    return request;
+  }, []);
+
+  function signIn() {
+    if (login === "verifying") return;
+    setAuthError("");
+    // Mount and measure the panel while the click can still open a popup.
+    flushSync(() => {
+      setShowLog(true);
+      setMobileLog(true);
+    });
+    const panel = document.getElementById("mission-log")!;
+    panel.scrollTop = 0;
+    if (loginWindow.current) {
+      loginWindow.current.focus();
+      return;
+    }
+    const rect = panel.getBoundingClientRect();
+    const width = Math.min(screen.availWidth, 720, Math.max(360, Math.round(rect.width)));
+    const height = Math.min(screen.availHeight, 760, Math.max(520, Math.round(rect.height)));
+    const left = Math.round(window.screenX + rect.left + (rect.width - width) / 2);
+    const top = Math.round(window.screenY + window.outerHeight - window.innerHeight + rect.top + (rect.height - height) / 2);
+    const popup = window.open("about:blank", "_blank", `popup,width=${width},height=${height},left=${left},top=${top}`);
+    if (!popup) {
+      setAuthError("Allow pop-ups for this site, then try signing in again.");
+      return;
+    }
+    popup.opener = null;
+    loginWindow.current = popup;
+    setLogin("connecting");
+    popup.location.replace("/auth/github");
+  }
+
+  const pendingLogin = login === "connecting" || login === "waiting";
+  useEffect(() => {
+    if (!pendingLogin) return;
+    const waiting = window.setTimeout(() => setLogin("waiting"), 600);
+    // The popup only signals completion. The server verifies the session cookie.
+    function finishLogin(success: boolean) {
+      if (!loginWindow.current) return;
+      loginWindow.current = null;
+      window.clearTimeout(waiting);
+      if (!success) {
+        setLogin("idle");
+        setAuthError("GitHub sign-in didn’t finish. Try again.");
+        return;
+      }
+      setLogin("verifying");
+      loading.current = null;
+      getProgress().then(player => {
+        setLogin(player ? "verified" : "idle");
+        if (!player) setAuthError("GitHub sign-in didn’t finish. Try again.");
+      }).catch(() => {
+        setLogin("idle");
+        setAuthError("Couldn’t load your account. Try hunt status.");
+      });
+    }
+    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("hunt-auth") : null;
+    if (channel) channel.onmessage = event => finishLogin(event.data === "signed-in");
+    // Closing GitHub manually sends no callback. Check the session once on return.
+    const closed = window.setInterval(() => {
+      if (document.hasFocus() && loginWindow.current?.closed) finishLogin(true);
+    }, 500);
+    return () => {
+      window.clearTimeout(waiting);
+      window.clearInterval(closed);
+      channel?.close();
+    };
+  }, [getProgress, pendingLogin]);
+
+  useEffect(() => {
+    if (login !== "verified") return;
+    const welcome = window.setTimeout(() => setLogin("idle"), 1600);
+    return () => window.clearTimeout(welcome);
+  }, [login]);
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setAuthError("");
+    if (account.current) account.current.open = false;
+    try {
+      const response = await fetch("/auth/logout", { method: "POST", redirect: "error" });
+      if (!response.ok) throw new Error("Sign-out failed");
+      loading.current = null;
+      setLogin("idle");
+      setProgress(null);
+    } catch {
+      setAuthError("Couldn’t sign out. Try again.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  const resumeHunt = useEffectEvent(() => {
+    run("hunt");
     openTerminal();
   });
 
   useEffect(() => {
     const { hash, pathname, search } = window.location;
-    if (!["#hunt", "#hunt-error", "#logout-error"].includes(hash)) return;
+    if (hash !== "#hunt") return;
     window.history.replaceState(window.history.state, "", pathname + search);
-    resumeHunt(hash);
+    resumeHunt();
   }, []);
 
   function resizeTerminal(height: number) {
@@ -182,14 +374,26 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     if (atBottom) screen.scrollTop = screen.scrollHeight;
   }
 
+  function resizeLog(width: number) {
+    setPreferredLogWidth(Math.max(minLogWidth, Math.min(maxLogWidth, Math.round(width))));
+  }
+
   useEffect(() => {
     const terminal = dialog.current!;
+    function opened() {
+      if (terminal.open) void getProgress().catch(() => {});
+    }
+    const visibility = new MutationObserver(opened);
+    visibility.observe(terminal, { attributes: true, attributeFilter: ["open"] });
+    opened();
     const observer = new ResizeObserver(() => {
-      if (terminal.open) setTerminalHeight(Math.round(terminal.offsetHeight * 100 / window.innerHeight));
+      if (!terminal.open) return;
+      setTerminalHeight(Math.round(terminal.offsetHeight * 100 / window.innerHeight));
+      setTerminalWidth(terminal.clientWidth);
     });
     observer.observe(terminal);
-    return () => observer.disconnect();
-  }, []);
+    return () => { observer.disconnect(); visibility.disconnect(); };
+  }, [getProgress]);
 
   const showProgress = useEffectEvent((matched: number) => {
     if (signal && typeof signal === "object" && signal.matched !== matched) setSignal({ matched });
@@ -209,9 +413,11 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     const screen = viewport.current;
     if (!screen) return;
     const latest = screen.querySelector<HTMLElement>('[role="log"] > :last-child');
-    if (latest?.querySelector(".terminal-guide")) latest.scrollIntoView({ block: "start" });
+    if (latest && (latest.querySelector(".terminal-guide") || latest.offsetHeight > screen.clientHeight)) {
+      latest.scrollIntoView({ block: "start" });
+    }
     else screen.scrollTop = screen.scrollHeight;
-  }, [history]);
+  }, [history, showLog, mobileLog, expanded]);
 
   useEffect(() => {
     const commands = {
@@ -274,7 +480,10 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (event.key === "Escape" && dialog.current?.open) {
-        dialog.current.close();
+        if (account.current?.open) {
+          account.current.open = false;
+          account.current.querySelector("summary")?.focus();
+        } else dialog.current.close();
       } else if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (dialog.current?.open) dialog.current.close();
@@ -302,11 +511,11 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   function run(command: string) {
     const line = command.trim();
     if (!line) return;
+    setMobileLog(false);
     setQuery("");
     cursor.current = null;
     if (line === "clear") {
       setHistory([]);
-      setWelcome(false);
       return;
     }
     if (line === "exit") {
@@ -315,6 +524,25 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     }
 
     const name = commandName(line);
+    const submission = /^submit(?:\s+(.+))?$/i.exec(line);
+    if (submission || huntCommands.has(name)) {
+      setShowLog(true);
+      // Keep the flag out of both the transcript and arrow-key history.
+      const pending = { line: submission ? "submit" : line, masked: !!submission?.[1], output: "Reading transmission…" };
+      setHistory(previous => [...previous.slice(-49), pending]);
+      function finish(reply: HuntReply) {
+        if (reply.reward !== undefined) {
+          loading.current = null;
+          void getProgress().catch(() => {});
+        } else if (reply.auth === "login") setProgress(null);
+        setHistory(previous => previous.map(entry => entry === pending ? { ...entry, ...reply } : entry));
+      }
+      import("@/lib/hunt-terminal")
+        .then(({ runHunt }) => runHunt(submission ? "submit" : name, submission?.[1] ?? "", getProgress))
+        .then(finish)
+        .catch(() => finish({ output: "Couldn’t reach the hunt. Try hunt status again." }));
+      return;
+    }
     const target = name === "" || name === "cd" || name === "~" || name === ".." ? "home" : name;
     const section = sections.find(item => item.id === target)
       ?? sections.find(item => item.id.includes(target));
@@ -327,13 +555,17 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         "interactive   Return to the interactive portfolio",
         "grid          Toggle developer mode",
         "hunt          Open Operation Lost Ping",
+        "hunt status   Check progress and XP",
+        "missions      List available missions",
+        "hint          Reveal a hint for your current mission",
+        "submit <flag> Check a recovered flag",
+        "whoami        Show your hunt account",
+        "logout        Show the sign-out button",
         "cheatsheet    Hidden interactions, shortcuts and game cheats (also secrets or ?)",
         "clear         Clear the screen",
         "exit          Close the terminal",
         "↑ / ↓         Recall commands",
       ].join("\n");
-    } else if (name === "hunt") {
-      output = "Operation Lost Ping";
     } else if (isCheatSheet(name)) {
       output = "Cheat sheet · Choose a topic";
     } else if (name === "focus" || name === "interactive") {
@@ -343,7 +575,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     } else if (name === "grid" || name === "developer mode") {
       setInspect(value => !value);
       dialog.current?.close();
-    } else if (name !== "ls") {
+    } else if (name !== "ls" && name !== "ls -a") {
       if (section) {
         dialog.current?.close();
         if (focusMode) document.getElementById("focus-" + section.id)?.scrollIntoView();
@@ -356,12 +588,14 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     setHistory(previous => [...previous.slice(-49), { line, output }]);
   }
 
-  const prompt = <span className="shell-user" aria-hidden="true">bikash@portfolio<span>:</span><b>~</b><span>$</span></span>;
-  const directories = (
+  const prompt = <span className="shell-user" aria-hidden="true"><strong>bikash@portfolio</strong>:~$</span>;
+  const username = progress && progress !== "error" ? progress.username : null;
+  const directories = (showHidden = false) => (
     <div className="shell-directories">
       {sections.map(({ id }) => (
         <button type="button" key={id} onClick={() => run("cd " + id)}>{id}/</button>
       ))}
+      {showHidden && <button type="button" onClick={() => run("cd .classified")}>.classified/</button>}
     </div>
   );
 
@@ -370,10 +604,26 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       {arcade && !focusMode && createPortal(<PingRunner onExit={() => setArcade(false)} />, document.getElementById("home")!)}
       {inspect && <LayoutGrid key={String(focusMode)} close={() => setInspect(false)} />}
       <dialog id="portfolio-terminal" ref={dialog} aria-label="Portfolio terminal" data-lenis-prevent data-no-click-spark
-        onClose={() => { setQuery(""); cursor.current = null; }}>
+        data-expanded={expanded} data-split={showLog} data-mobile-log={mobileLog}
+        style={{ "--log-width": `${logWidth}px` } as CSSProperties}
+        onClose={() => {
+          setQuery("");
+          setAuthError("");
+          setMobileLog(false);
+          if (account.current) account.current.open = false;
+          cursor.current = null;
+        }}>
         <div className="terminal-title">
-          <Terminal size={16} aria-hidden="true" /> Terminal
-          <div className="terminal-grip" role="separator" tabIndex={0} aria-orientation="horizontal"
+          <button type="button" className="terminal-tab" aria-controls="terminal-screen" title="Show terminal only" onClick={() => {
+            setShowLog(false);
+            setMobileLog(false);
+            requestAnimationFrame(() => input.current?.focus());
+          }}><Terminal size={21} strokeWidth={3} aria-hidden="true" /> Terminal</button>
+          <button type="button" className="hunt-tab" aria-controls="mission-log" title="Show mission log" onClick={() => {
+            setShowLog(true);
+            setMobileLog(true);
+          }}><span>Operation </span>Lost Ping</button>
+          {!expanded && <div className="terminal-grip" role="separator" tabIndex={0} aria-orientation="horizontal"
             aria-label="Terminal height" aria-controls="terminal-screen" aria-valuenow={terminalHeight}
             aria-valuetext={`${terminalHeight}% of screen height`} title="Drag or use ↑ and ↓ to resize"
             onPointerDown={event => {
@@ -391,61 +641,147 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
               if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
               event.preventDefault();
               resizeTerminal(dialog.current!.offsetHeight + (event.key === "ArrowUp" ? 32 : -32));
-            }} />
-          <button type="button" aria-label="Close terminal" title="Close terminal (Esc)" onClick={() => dialog.current?.close()}>
-            <X size={18} />
-          </button>
-        </div>
-        <div className="terminal-screen" id="terminal-screen" ref={viewport} onClick={() => {
-          if (!window.getSelection()?.toString() && dialog.current?.open) dialog.current.querySelector("input")?.focus();
-        }}>
-          {welcome && (
-            <>
-              <div className="terminal-intro">Try <button type="button" onClick={() => run("help")}>help</button> for commands or <button type="button" onClick={() => run("cheatsheet")}>cheatsheet</button> for hidden features.</div>
-              <div>{prompt} ls</div>
-              {directories}
-            </>
-          )}
-          <div role="log" aria-label="Terminal output">
-            {history.map(({ line, output }, i) => (
-              <div key={i}>
-                <div>{prompt} {line}</div>
-                {commandName(line) === "ls" ? directories : <div className="terminal-output">{output}</div>}
-                {commandName(line) === "hunt" && i === history.length - 1 && <HuntAccount />}
-                {isCheatSheet(commandName(line)) && (
-                  <div className="terminal-guide" onClick={event => event.stopPropagation()}>
-                    {Object.entries(cheatSheet).map(([title, tips]) => (
-                      <details key={title} onToggle={event => {
-                        if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: "start" });
-                      }}>
-                        <summary>{title}</summary>
-                        <ul>{tips.map(tip => <li key={tip}>{tip}</li>)}</ul>
-                      </details>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
+            }} />}
+          <div className="terminal-tools">
+            {username ? (
+              <details ref={account} className="terminal-account" onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }}>
+                <summary aria-label={`Account for @${username}`}>
+                  <span>@{username}</span><UserRound size={17} /><ChevronDown size={16} />
+                </summary>
+                <form onSubmit={event => { event.preventDefault(); void signOut(); }}>
+                  <span>@{username}</span>
+                  <button type="submit" disabled={signingOut}>Sign out</button>
+                </form>
+              </details>
+            ) : progress === null && <button type="button" onClick={signIn}>Sign in</button>}
+            <button type="button" aria-label={expanded ? "Restore terminal" : "Maximize terminal"}
+              onClick={() => setExpanded(value => !value)}>
+              {expanded ? <Minimize size={18} /> : <Maximize size={18} />}
+            </button>
+            <button type="button" aria-label="Close terminal" title="Close terminal (Esc)" onClick={() => dialog.current?.close()}>
+              <X size={18} />
+            </button>
           </div>
-          <label className="terminal-prompt">
+          {authError && (
+            <div className="terminal-auth-error" role="alert">
+              {authError}
+              <button type="button" aria-label="Dismiss" onClick={() => setAuthError("")}><X size={16} /></button>
+            </div>
+          )}
+        </div>
+        <div className="terminal-main" onClick={() => {
+          if (!window.getSelection()?.toString() && dialog.current?.open) input.current?.focus();
+        }}>
+          <div className="terminal-screen" id="terminal-screen" ref={viewport}>
+            <div className="terminal-intro">Try <button type="button" onClick={() => run("help")}>help</button> for commands or <button type="button" onClick={() => run("cheatsheet")}>cheatsheet</button> for hidden features.</div>
+            <div className="terminal-command">{prompt} ls</div>
+            {directories()}
+            <div role="log" aria-label="Terminal output">
+              {history.map(({ line, output, packets, instructions, actions, auth, reward, ping, masked }, i) => (
+                <div key={i}>
+                  <div className="terminal-command">{prompt} {line}{masked && <span aria-label="Hidden flag"> ••••••••</span>}</div>
+                  {commandName(line) === "ls" || commandName(line) === "ls -a"
+                    ? directories(commandName(line) === "ls -a") : reward !== undefined ? (
+                      <div className="terminal-reward"><Check size={16} strokeWidth={3.5} aria-hidden="true" />{output}<strong>+{reward} XP</strong></div>
+                    ) : output && <div className="terminal-output">
+                      {auth === "login" && username ? `Signed in as @${username}`
+                        : auth === "logout" && progress === null ? "Signed out." : output}
+                      {packets && <div className="terminal-packets">
+                        {packets.map(([number, letter]) => (
+                          <span key={number}><b>[{number}]</b> {letter}</span>
+                        ))}
+                      </div>}
+                      {instructions && i === history.length - 1 && <p>{instructions}</p>}
+                    </div>}
+                  {ping && (reward === undefined || i === history.length - 1) && <PingMessage>{ping}</PingMessage>}
+                  {actions && i === history.length - 1 && (
+                    <div className="shell-directories">
+                      {actions.map(action => (
+                        <button type="button" key={action} onClick={() => {
+                          if (action === "submit") setQuery("submit ");
+                          else run(action);
+                        }}>{action}</button>
+                      ))}
+                    </div>
+                  )}
+                  {auth && i === history.length - 1 && (auth === "logout" ? username : progress === null) && (
+                    <div className="terminal-intro" onClick={event => event.stopPropagation()}>
+                      <button type="button" disabled={signingOut} onClick={auth === "logout" ? signOut : signIn}>
+                        {auth === "logout" ? "Sign out" : "Continue with GitHub"}
+                      </button>
+                    </div>
+                  )}
+                  {isCheatSheet(commandName(line)) && (
+                    <div className="terminal-guide" onClick={event => event.stopPropagation()}>
+                      {Object.entries(cheatSheet).map(([title, tips]) => (
+                        <details key={title} onToggle={event => {
+                          if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: "start" });
+                        }}>
+                          <summary>{title}</summary>
+                          <ul>{tips.map(tip => <li key={tip}>{tip}</li>)}</ul>
+                        </details>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+          <form id="terminal-command" className="terminal-prompt" data-empty={!query} onSubmit={event => {
+            event.preventDefault();
+            run(query);
+            input.current?.focus();
+          }}>
             {prompt}
-            <input aria-label="Terminal command" autoComplete="off" autoCapitalize="none" autoCorrect="off"
-              spellCheck={false} enterKeyHint="go" value={query} placeholder=" " maxLength={160}
+            <input ref={input} aria-label="Terminal command" autoComplete="off" autoCapitalize="none" autoCorrect="off"
+              spellCheck={false} enterKeyHint="go" value={query} maxLength={160}
               onChange={event => { cursor.current = null; setQuery(event.target.value); }}
               onKeyDown={event => {
                 if (event.nativeEvent.isComposing) return;
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  run(query);
-                } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                if (event.key === "ArrowUp" || event.key === "ArrowDown") {
                   event.preventDefault();
                   const index = cursor.current ?? history.length;
                   cursor.current = Math.max(0, Math.min(history.length, index + (event.key === "ArrowUp" ? -1 : 1)));
                   setQuery(history[cursor.current]?.line ?? "");
                 }
               }} />
-          </label>
+          </form>
+          <div className="terminal-dock">
+            <div className="terminal-quick">
+              {["missions", "hint", "help"].map(command => (
+                <button type="button" key={command} onClick={() => run(command)}>{command}</button>
+              ))}
+            </div>
+            <button type="submit" form="terminal-command" aria-label="Run command"><CornerDownLeft size={19} /></button>
+          </div>
         </div>
+        {showLog && (
+          <>
+            <div className="terminal-divider" role="separator" tabIndex={0} aria-orientation="vertical"
+              aria-label="Mission log width" aria-controls="mission-log" aria-valuenow={logWidth}
+              aria-valuemin={minLogWidth} aria-valuemax={maxLogWidth} aria-valuetext={`${logWidth} pixels`}
+              title="Drag or use ← and → to resize. Double-click to reset."
+              onPointerDown={event => {
+                if (!event.isPrimary || event.button !== 0) return;
+                event.preventDefault();
+                event.currentTarget.focus({ preventScroll: true });
+                dragOffset.current = logWidth + event.clientX;
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={event => {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) resizeLog(dragOffset.current - event.clientX);
+              }}
+              onDoubleClick={() => setPreferredLogWidth(undefined)}
+              onKeyDown={event => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                event.preventDefault();
+                resizeLog(logWidth + (event.key === "ArrowLeft" ? 24 : -24));
+              }} />
+            <MissionLog progress={progress} login={login} run={run} signIn={signIn} />
+          </>
+        )}
       </dialog>
     </>
   );

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Operation Lost Ping · GitHub sign-in</title>
+<style>
+  body { color-scheme: dark; background: #0c1014; color: #e4e8ed; font: 1rem/1.6 monospace; padding: 2rem; }
+  a { color: #67e2bc; background-color: #0c1014; }
+</style>
+<p>You can close this window and return to the terminal.</p>
+<a href="/#hunt">Open the terminal here</a>
+<script>
+  const success = location.hash === "#success";
+  if (!success) document.querySelector("p").textContent = "GitHub sign-in didn’t finish. Return to the terminal and try again.";
+  if ("BroadcastChannel" in window) {
+    const channel = new BroadcastChannel("hunt-auth");
+    channel.postMessage(success ? "signed-in" : "cancelled");
+    channel.close();
+  }
+  window.close();
+</script>
+</html>
+</html>

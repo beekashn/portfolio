@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { siteUrl } from "@/lib/site-url";
 
@@ -33,4 +34,14 @@ export async function huntClient() {
       },
     },
   );
+}
+
+export async function huntPlayer() {
+  const supabase = await huntClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error && !isAuthSessionMissingError(error) && error.status !== 401 && error.status !== 403) {
+    return new Response(null, { status: 503, headers: privateHeaders });
+  }
+  if (!user || user.app_metadata.provider !== "github") return null;
+  return { supabase, user };
 }
