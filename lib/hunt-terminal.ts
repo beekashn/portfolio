@@ -1,3 +1,5 @@
+import { badges } from "./hunt-badges";
+
 export type HuntReply = {
   output: string;
   packets?: [string, string][];
@@ -5,13 +7,14 @@ export type HuntReply = {
   actions?: string[];
   auth?: "login" | "logout";
   reward?: number;
+  badge?: string;
   ping?: string;
   masked?: boolean;
 };
 
 export type Briefing = { text: string; action: string; data?: string; traces?: Record<string, string> };
 type Mission = { id: number; title: string; difficulty: string; points: number; solved: boolean; memory?: string };
-export type Progress = { username: string; xp: number; completed: number; missions: Mission[]; briefing?: Briefing };
+export type Progress = { username: string; listed: boolean; xp: number; completed: number; missions: Mission[]; briefing?: Briefing };
 
 const signIn: HuntReply = {
   output: "Operation Lost Ping\nSign in to save your progress across devices.",
@@ -68,8 +71,9 @@ export async function runHunt(
         return {
           output: result.title ?? "Flag accepted",
           reward: result.points,
+          badge: badges.find(badge => badge.at === solved?.id)?.name,
           ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
-          actions: solved?.id === 8 ? ["memories", "hunt status"] : ["hunt", "missions"],
+          actions: solved?.id === 8 ? ["memories", "profile", "leaderboard"] : ["hunt", "missions"],
         };
       }
       case "incorrect": return { output: "That flag didn’t match the active mission.", actions: ["submit", "hint", "hunt"] };
@@ -128,5 +132,6 @@ export async function runHunt(
   actions.push(command === "missions" ? "hunt status" : "missions");
   if (current) actions.push("hint", "submit");
   if (completed) actions.push("memories");
+  if (!current) actions.push("profile", "leaderboard");
   return { output: lines.join("\n"), actions, ping: command === "hunt" ? ending : undefined };
 }

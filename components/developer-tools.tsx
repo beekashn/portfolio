@@ -3,9 +3,10 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { MorseGuide } from "./morse-guide";
 import { HuntProgress, type MissionState } from "./hunt-trace";
+import { HuntPlayers } from "./hunt-players";
 import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
-import { Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
+import { Award, Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
 import { projects } from "@/lib/projects";
 import { tools } from "@/lib/skills";
 import { navItems } from "@/lib/site-data";
@@ -66,6 +67,8 @@ const huntCommands = new Set(["hunt", "hunt status", "missions", "memories", "wh
   ".classified", "cat memory.log", "cat shore.txt", "cat core.log", "ping.echo()", "listen"]);
 
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
+const huntViews = ["missions", "leaderboard", "profile"] as const;
+type HuntView = typeof huntViews[number];
 const minLogWidth = 264;
 
 function MissionLog({ progress, login, run, signIn }: {
@@ -76,7 +79,7 @@ function MissionLog({ progress, login, run, signIn }: {
 }) {
   const current = progress && progress !== "error" ? progress.missions.find(mission => !mission.solved) : null;
   return (
-    <aside className="mission-log" id="mission-log" aria-label="Mission log" data-lenis-prevent>
+    <>
       {current?.id === 7 ? (
         <button type="button" className="mission-scene" onClick={() => run("listen")} aria-label="Listen to Ping’s last transmission">
           <span>Listen to Ping</span>
@@ -147,7 +150,7 @@ function MissionLog({ progress, login, run, signIn }: {
             </>
           )}
       </div>
-    </aside>
+    </>
   );
 }
 
@@ -247,6 +250,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [expanded, setExpanded] = useState(false);
   const [showLog, setShowLog] = useState(true);
   const [mobileLog, setMobileLog] = useState(false);
+  const [view, setView] = useState<HuntView>("missions");
+  const [savingVisibility, setSavingVisibility] = useState(false);
   const [progress, setProgress] = useContext(HuntProgress);
   const account = useRef<HTMLDetailsElement>(null);
   const loginWindow = useRef<Window | null>(null);
@@ -275,14 +280,42 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     return request;
   }, [setProgress]);
 
+  function openHuntView(next: HuntView) {
+    if (account.current) account.current.open = false;
+    setView(next);
+    setShowLog(true);
+    setMobileLog(true);
+    document.getElementById("mission-log")?.scrollTo(0, 0);
+  }
+
+  async function changeVisibility() {
+    if (!progress || progress === "error" || savingVisibility) return;
+    setSavingVisibility(true);
+    setAuthError("");
+    try {
+      const response = await fetch("/api/hunt/leaderboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listed: !progress.listed }),
+      });
+      if (response.status === 401) {
+        setProgress(null);
+        return;
+      }
+      if (!response.ok) throw new Error("Visibility update failed");
+      await getProgress(true);
+    } catch {
+      setAuthError("Couldn’t confirm leaderboard visibility. Run hunt status to refresh.");
+    } finally {
+      setSavingVisibility(false);
+    }
+  }
+
   function signIn() {
     if (login === "verifying") return;
     setAuthError("");
     // Mount and measure the panel while the click can still open a popup.
-    flushSync(() => {
-      setShowLog(true);
-      setMobileLog(true);
-    });
+    flushSync(() => openHuntView("missions"));
     const panel = document.getElementById("mission-log")!;
     panel.scrollTop = 0;
     if (loginWindow.current) {
@@ -541,9 +574,17 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     }
 
     const name = commandName(line).replace(/^cat \.classified\//, "cat ");
+    if (name === "leaderboard" || name === "profile" || name === "badges") {
+      openHuntView(name === "leaderboard" ? "leaderboard" : "profile");
+      setHistory(previous => [...previous.slice(-49), { line, output: name === "leaderboard"
+        ? "Public leaderboard · Select a player to see their badges."
+        : "Player profile · Badges and leaderboard visibility." }]);
+      return;
+    }
     const submission = /^submit(?:\s+(.+))?$/i.exec(line);
     if (submission || huntCommands.has(name)) {
       setShowLog(true);
+      setView("missions");
       // Keep the flag out of both the transcript and arrow-key history.
       const pending = { line: submission ? "submit" : line, masked: !!submission?.[1], output: "Reading transmission…" };
       setHistory(previous => [...previous.slice(-49), pending]);
@@ -571,6 +612,9 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         "hunt          Open Operation Lost Ping",
         "hunt status   Check progress and XP",
         "missions      List available missions",
+        "leaderboard   Browse public player rankings",
+        "profile       View your stats and manage leaderboard visibility",
+        "badges        View earned and locked badges",
         "memories      Read Ping’s recovered memories",
         "ping.echo()   Read the console transmission",
         "listen        Listen to Ping’s headset",
@@ -627,6 +671,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           setQuery("");
           setAuthError("");
           setMobileLog(false);
+          setView("missions");
           if (account.current) account.current.open = false;
           cursor.current = null;
         }}>
@@ -636,10 +681,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             setMobileLog(false);
             requestAnimationFrame(() => input.current?.focus());
           }}><Terminal size={21} strokeWidth={3} aria-hidden="true" /> Terminal</button>
-          <button type="button" className="hunt-tab" aria-controls="mission-log" title="Show mission log" onClick={() => {
-            setShowLog(true);
-            setMobileLog(true);
-          }}><span>Operation </span>Lost Ping</button>
+          <button type="button" className="hunt-tab" aria-controls="mission-log" title="Show mission log"
+            onClick={() => openHuntView("missions")}><span>Operation </span>Lost Ping</button>
           {!expanded && <div className="terminal-grip" role="separator" tabIndex={0} aria-orientation="horizontal"
             aria-label="Terminal height" aria-controls="terminal-screen" aria-valuenow={terminalHeight}
             aria-valuetext={`${terminalHeight}% of screen height`} title="Drag or use ↑ and ↓ to resize"
@@ -669,7 +712,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                 </summary>
                 <form onSubmit={event => { event.preventDefault(); void signOut(); }}>
                   <span>@{username}</span>
-                  <button type="submit" disabled={signingOut}>Sign out</button>
+                  <button type="button" onClick={() => openHuntView("profile")}>My profile</button>
+                  <button type="submit" disabled={signingOut || savingVisibility}>Sign out</button>
                 </form>
               </details>
             ) : progress === null && <button type="button" onClick={signIn}>Sign in</button>}
@@ -696,7 +740,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             <div className="terminal-command">{prompt} ls</div>
             {directories()}
             <div role="log" aria-label="Terminal output">
-              {history.map(({ line, output, packets, instructions, actions, auth, reward, ping, masked }, i) => (
+              {history.map(({ line, output, packets, instructions, actions, auth, reward, badge, ping, masked }, i) => (
                 <div key={i}>
                   <div className="terminal-command">{prompt} {line}{masked && <span aria-label="Hidden flag"> ••••••••</span>}</div>
                   {commandName(line) === "ls" || commandName(line) === "ls -a"
@@ -712,6 +756,9 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                       </div>}
                       {instructions && i === history.length - 1 && <p>{instructions}</p>}
                     </div>}
+                  {badge && <button type="button" className="terminal-badge" onClick={() => run("badges")}>
+                    <Award size={16} /> Badge earned · {badge}
+                  </button>}
                   {ping && (reward === undefined || i === history.length - 1) && <PingMessage>{ping}</PingMessage>}
                   {actions && i === history.length - 1 && (
                     <div className="shell-directories">
@@ -798,10 +845,25 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                 event.preventDefault();
                 resizeLog(logWidth + (event.key === "ArrowLeft" ? 24 : -24));
               }} />
-            <MissionLog progress={progress} login={login} signIn={signIn} run={line => {
-              run(line);
-              requestAnimationFrame(() => input.current?.focus());
-            }} />
+            <aside className="mission-log" id="mission-log" aria-label="Operation Lost Ping" data-lenis-prevent>
+              <nav className="hunt-views" aria-label="Hunt views">
+                {huntViews.map(tab => (
+                  <button type="button" key={tab} aria-pressed={view === tab} onClick={() => openHuntView(tab)}>
+                    {tab}
+                  </button>
+                ))}
+              </nav>
+              {view === "missions" ? (
+                <MissionLog progress={progress} login={login} signIn={signIn} run={line => {
+                  run(line);
+                  requestAnimationFrame(() => input.current?.focus());
+                }} />
+              ) : (
+                <HuntPlayers key={`${view}-${username}-${progress && progress !== "error" && progress.listed}`}
+                  view={view} progress={progress} signIn={signIn} openProfile={() => openHuntView("profile")}
+                  changeVisibility={changeVisibility} saving={savingVisibility || signingOut} />
+              )}
+            </aside>
           </>
         )}
       </dialog>
