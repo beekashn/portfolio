@@ -115,6 +115,7 @@
 }
 .terminal-account form span { display: block; padding: .75rem 1rem; color: var(--copy); overflow-wrap: anywhere; }
 .terminal-account form button { width: 100%; justify-content: start; border-top: 1px solid var(--rule); color: #ffac80; }
+.terminal-account form button[type="button"] { color: var(--ink); }
 .terminal-auth-error {
   position: absolute;
   top: 100%;
@@ -223,6 +224,7 @@
   font-weight: 700;
 }
 .terminal-reward svg { flex: none; }
+.terminal-badge { display: inline-flex; align-items: center; gap: 1ch; color: #ffd383; margin-top: .45rem; }
 .terminal-reward strong {
   margin-left: 1ch;
   padding-left: 1.5ch;
@@ -299,6 +301,72 @@
   background: var(--panel);
   color: var(--copy);
 }
+.hunt-views {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  justify-content: space-evenly;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+  font-size: clamp(.72rem, 3.6cqw, .83rem);
+}
+.hunt-views button { padding: .7rem .3rem; text-transform: capitalize; border-bottom: 2px solid transparent; }
+.hunt-views button:hover, .hunt-views [aria-pressed="true"] { color: var(--ink); }
+.hunt-views [aria-pressed="true"] { border-color: var(--mint); }
+.hunt-players { padding: .9rem clamp(.8rem, 4cqw, 1.25rem) 1.2rem; font-size: .8125rem; }
+.hunt-players h2 { font: 700 1.1rem/1.4 var(--font-body); color: var(--ink); }
+.hunt-players p { margin-block: .5rem; }
+.hunt-players button {
+  display: inline-flex;
+  align-items: center;
+  gap: .4ch;
+  min-height: 2.25rem;
+  color: var(--mint);
+}
+.hunt-players button:enabled:hover { text-decoration: underline; }
+#portfolio-terminal .hunt-players button:disabled { cursor: default; opacity: .55; }
+.player-handle, .player-stats, .rank-heading, .rank-summary, .rank-pages, .hunt-badges h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem .65rem;
+}
+.player-handle { margin-top: .85rem; color: var(--mint); }
+.player-handle strong { font-size: 1rem; }
+.player-stats { margin-block: .4rem .8rem; }
+.player-stats strong, .rank-entry b { color: #ffaa54; }
+.player-privacy { border-block: 1px solid var(--rule); padding-block: .35rem .75rem; }
+.player-privacy button { gap: .5rem; font-weight: 600; }
+.hunt-badges { padding-top: .85rem; }
+.hunt-badges h3 { color: var(--ink); margin-bottom: .75rem; }
+.hunt-badges ul { display: grid; gap: .75rem; }
+.hunt-badges li { display: flex; align-items: center; gap: .75rem; }
+.hunt-badges svg { flex: none; }
+.hunt-badges [data-earned="true"] svg { color: #ffd383; }
+.hunt-badges [data-earned="true"] strong, .rank-entry strong { color: var(--ink); }
+.hunt-badges [data-earned="false"] strong { font-weight: 400; }
+.hunt-players small { display: block; color: var(--copy); font-size: .75rem; }
+.rank-heading button { justify-content: center; width: 2.25rem; }
+.rank-summary { padding-bottom: .5rem; }
+.rank-summary strong, .rank-entry[data-mine="true"] strong { color: var(--mint); }
+.rank-entry, .rank-pages { border-top: 1px solid var(--rule); }
+.rank-entry summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .65rem;
+  padding-block: .7rem;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.rank-entry summary::-webkit-details-marker { display: none; }
+.rank-entry summary:hover strong { text-decoration: underline; }
+.rank-entry[open] summary svg { transform: rotate(90deg); }
+.rank-entry .hunt-badges { padding: 0 0 1rem 2.5ch; }
+.rank-pages { padding-top: .5rem; }
 .mission-scene {
   flex: none;
   height: min(45cqw, 32cqh, 11rem);

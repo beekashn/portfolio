@@ -8,7 +8,7 @@ export async function GET() {
 
   const { supabase, user } = player;
   const [profile, challenges] = await Promise.all([
-    supabase.from("profiles").select("username").eq("id", user.id).single(),
+    supabase.from("profiles").select("username,leaderboard_opt_in").eq("id", user.id).single(),
     supabase.from("challenges").select("id,title,difficulty,points,solves(challenge_id)")
       .eq("active", true).eq("solves.user_id", user.id).order("id"),
   ]);
@@ -24,6 +24,7 @@ export async function GET() {
   const solved = missions.filter(mission => mission.solved);
   return Response.json({
     username: profile.data.username,
+    listed: profile.data.leaderboard_opt_in,
     briefing: current ? chapters[current.id]?.briefing : undefined,
     missions,
     completed: solved.length,
