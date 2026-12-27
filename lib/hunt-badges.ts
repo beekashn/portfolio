@@ -6,6 +6,7 @@ export const badges = [
   { at: 6, name: "Timekeeper", goal: "Repair the broken timeline" },
   { at: 7, name: "Radio Operator", goal: "Read the last transmission" },
   { at: 8, name: "Ping’s Hero", goal: "Bring Ping home" },
+  { at: 8, name: "Golden Ping", goal: "Restore all eight memories to unlock the gold skin" },
 ];
 
 export type Leaderboard = {

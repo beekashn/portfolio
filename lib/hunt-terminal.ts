@@ -18,6 +18,7 @@ type Mission = { id: number; title: string; difficulty: string; points: number; 
 export type Progress = {
   username: string;
   listed: boolean;
+  golden: boolean;
   xp: number;
   completed: number;
   completedAt?: string;
@@ -82,7 +83,7 @@ export async function runHunt(
         return {
           output: result.title ?? "Flag accepted",
           reward: result.points,
-          badge: badges.find(badge => badge.at === solved?.id)?.name,
+          badge: badges.filter(badge => badge.at === solved?.id).map(badge => badge.name).join(" · "),
           ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
           actions: player?.completedAt ? ["vault", "rewards", "stats", "memories", "leaderboard"] : ["hunt", "missions"],
         };

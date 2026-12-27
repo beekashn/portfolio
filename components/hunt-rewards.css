@@ -1,3 +1,5 @@
+.hunt-rewards a.reward-theme { display: flex; align-items: center; }
+.hunt-rewards a.reward-theme:hover { text-decoration: underline; }
 .hunt-rewards canvas { display: block; width: 100%; height: auto; margin-top: .8rem; }
 .reward-actions { margin-block: .6rem; }
 .reward-actions a {

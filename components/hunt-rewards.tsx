@@ -74,6 +74,9 @@ export default function HuntRewards({ player, completedAt, sunrise, toggleTheme,
       <button type="button" onClick={back}><ChevronLeft size={15} /> Profile</button>
       <h2>Ping’s Hero</h2>
       <p>All eight memories restored on {completionDate(completedAt, "short")}.</p>
+      <a className="reward-theme" href="/vault">
+        Golden Ping <span>{player.golden ? "Equipped" : "Equip in Vault"} ↗</span>
+      </a>
       <button type="button" className="reward-theme" onClick={toggleTheme} aria-pressed={sunrise}>
         <Sunrise size={18} /> Sunrise theme <span>{sunrise ? "On" : "Off"}</span>
       </button>

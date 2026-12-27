@@ -30,7 +30,7 @@ const manual = [
   ["profile", "View stats and leaderboard settings", "Join or leave the public leaderboard without losing progress."],
   ["stats", "View hunt statistics", "See elapsed time, attempts, accuracy and the share of players who solved each mission. Time includes breaks."],
   ["badges", "View earned and locked badges", "Open your profile to see badge milestones."],
-  ["rewards", "View completion rewards", "Solve all eight missions to unlock your completion certificate and the Sunrise theme."],
+  ["rewards", "View completion rewards", "Solve all eight missions to unlock Golden Ping, your certificate and the Sunrise theme."],
   ["memories", "Read Ping’s recovered memories", "Replay the story fragments earned from solved missions."],
   ["ping.echo()", "Read the console transmission", "Run this here or in the browser console when the active mission asks for it."],
   ["listen", "Listen to Ping’s headset", "Play the transmission when your active mission unlocks it."],

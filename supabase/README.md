@@ -1,5 +1,12 @@
 # Supabase
 
+## Golden Ping
+
+Apply `20261227180000_unlock_golden_ping.sql` before deploying the skin selector.
+The eight campaign solves unlock Golden Ping retroactively. The private profile flag
+only records whether it is equipped. Existing players start with Classic.
+Use the same preview and push commands below.
+
 ## Operation Lost Ping statistics
 
 Apply `20261227110000_add_hunt_statistics.sql` before deploying the statistics panel.
