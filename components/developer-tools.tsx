@@ -1,23 +1,26 @@
 "use client";
 
-import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { MorseGuide } from "./morse-guide";
-import { HuntProgress, type MissionState } from "./hunt-trace";
+import { HuntProgress } from "./hunt-trace";
 import { HuntPlayers } from "./hunt-players";
-import { createPortal, flushSync } from "react-dom";
+import { bouncePing, dragPose, spinPing, traceLoop } from "./ping-motion";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { Award, Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
 import { projects } from "@/lib/projects";
 import { tools } from "@/lib/skills";
-import { navItems } from "@/lib/site-data";
-import { cheatCode, konami } from "@/lib/ping";
+import { commandParts, fileCommand, helpText, listDirectory, manualPage, sections, shouldRun, themes, type Listing } from "@/lib/terminal-commands";
+import { historyLines, Neofetch, ShellPrompt, TerminalPrompt, TerminalWelcome, useShell, type TerminalEntry } from "./terminal-shell";
+import { cheatCode, konami, pingPreference, subscribeToPingPreferences } from "@/lib/ping";
 import type { HuntReply, Progress } from "@/lib/hunt-terminal";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./developer-tools.css";
+import "./terminal-ping.css";
 
-const sections = [{ id: "home", label: "Home" }, ...navItems];
 const overlayKey = "Alt + Shift + G";
 const PingRunner = dynamic(() => import("./ping-runner"), { ssr: false });
+const MissionScene = dynamic(() => import("./mission-scene"), { ssr: false });
 const arrows: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
 
 const cheatSheet = {
@@ -33,7 +36,10 @@ const cheatSheet = {
     "Ctrl or Cmd + K toggles the terminal. On touchscreens, hold Ping and choose Open terminal.",
     "Drag the top handle to resize the terminal, or focus it and press ↑ or ↓.",
     "Drag the divider or use ← and → to resize the mission log. Double-click to reset.",
-    "Use help for commands, ls for sections and cd projects to jump. Use ↑ and ↓ for history, clear to reset and exit to close.",
+    "Use cd projects to explore files, ls to list them and open projects to visit the page. Use pwd for your path and cd .. to go up.",
+    "Use → to accept a suggestion, history to list commands, ↑ and ↓ to recall them, clear to reset and exit to close.",
+    "Chain commands with && after success or || after failure. Try cd /projects && ls.",
+    "Press Tab to complete names, Ctrl + R to search history or Esc to cancel. Try man split for two prompts.",
     "Use focus for the résumé and interactive to return. Print the page for the résumé layout.",
     `Use grid or ${overlayKey} to inspect the layout. Move the pointer to see component names and sizes.`,
     "In the browser console, try ping.help(), ping.skills(), ping.projects(), ping.secret() for the grid or ping.cheatsheet() for this guide.",
@@ -64,91 +70,77 @@ function isCheatSheet(name: string) {
 }
 
 const huntCommands = new Set(["hunt", "hunt status", "missions", "memories", "whoami", "logout", "hint",
-  ".classified", "cat memory.log", "cat shore.txt", "cat core.log", "ping.echo()", "listen"]);
+  ".classified", "ping.echo()", "listen"]);
 
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
 const huntViews = ["missions", "leaderboard", "profile"] as const;
 type HuntView = typeof huntViews[number];
 const minLogWidth = 264;
 
-function MissionLog({ progress, login, run, signIn }: {
-  progress: MissionState;
-  login: LoginState;
+function MissionLog({ progress, welcome, run }: {
+  progress: Progress;
+  welcome: boolean;
   run: (line: string) => void;
-  signIn: () => void;
 }) {
-  const current = progress && progress !== "error" ? progress.missions.find(mission => !mission.solved) : null;
+  const current = progress.missions.find(mission => !mission.solved);
   return (
     <>
-      {current?.id === 7 ? (
-        <button type="button" className="mission-scene" onClick={() => run("listen")} aria-label="Listen to Ping’s last transmission">
-          <span>Listen to Ping</span>
-        </button>
-      ) : <div className="mission-scene" aria-hidden="true" />}
+      <div className="mission-scene">
+        <MissionScene completed={progress.completed} />
+        {current?.id === 7 && (
+          <button type="button" onClick={() => run("listen")} aria-label="Listen to Ping’s last transmission">
+            <span>Listen to Ping</span>
+          </button>
+        )}
+      </div>
       <div className="mission-details">
         <div className="mission-heading">
           <h2>Mission log</h2>
-          {login === "idle" && progress && progress !== "error" && (
+          {!welcome && (
             <div className="mission-score" aria-live="polite">
               <span>{progress.completed}/{progress.missions.length} solved</span>
               <strong>{progress.xp} XP</strong>
             </div>
           )}
         </div>
-        {login !== "idle" ? (
-          <div className="mission-login" data-state={login}>
-            <div role="status">
-              {login === "verified" && progress && progress !== "error" ? (
-                <PingMessage label="✓ Identity verified">{`Welcome back, @${progress.username}!`}</PingMessage>
-              ) : (
-                <PingMessage>{login === "connecting" ? "Connecting to GitHub…"
-                  : login === "waiting" ? "Waiting for GitHub authorization…" : "Verifying your account…"}</PingMessage>
-              )}
-            </div>
-            {login === "waiting" && <button type="button" onClick={signIn}>Return to GitHub <ChevronRight size={16} /></button>}
+        {welcome ? (
+          <div className="mission-login" role="status">
+            <PingMessage label="✓ Identity verified">{`Welcome back, @${progress.username}!`}</PingMessage>
           </div>
-        ) : progress === undefined ? <p role="status">Loading missions…</p>
-          : progress === "error" ? (
-            <p>Couldn’t load missions. <button type="button" onClick={() => run("hunt status")}>Retry</button></p>
-          ) : !progress ? (
-            <div>
-              <p>Help Ping recover his memories. Sign in to save your progress across devices.</p>
-              <button type="button" onClick={signIn}>Continue with GitHub <ChevronRight size={16} /></button>
+        ) : (
+          <>
+            <progress aria-label="Missions solved" value={progress.completed} max={progress.missions.length || 1} />
+            {progress.missions.some(mission => mission.id === 8 && mission.solved) && (
+              <button type="button" className="mission-ending" onClick={() => run("hunt")}>
+                <CircleCheck size={16} /> Ping is home · Replay ending
+              </button>
+            )}
+            <ul>
+              {progress.missions.map(mission => {
+                const Icon = mission.solved ? CircleCheck : mission === current ? Circle : Lock;
+                return (
+                  <li key={mission.id} data-solved={mission.solved} aria-current={mission === current ? "step" : undefined}>
+                    <Icon size={17} aria-hidden="true" />
+                    <div>
+                      <strong>
+                        <span className="sr-only">{mission.solved ? "Solved" : mission === current ? "Current" : "Locked"} · </span>
+                        {mission === current ? (
+                          <button type="button" onClick={() => run("hunt")}>{mission.title} <ChevronRight size={14} /></button>
+                        ) : mission.title}
+                      </strong>
+                      <p>{mission.difficulty} · {mission.points} XP</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mission-foot">
+              {current && <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>}
+              {progress.completed > 0 && <button type="button" onClick={() => run("memories")}>Memories</button>}
+              {!progress.missions.length && "Waiting for the first transmission."}
             </div>
-          ) : (
-            <>
-              <progress aria-label="Missions solved" value={progress.completed} max={progress.missions.length || 1} />
-              {progress.missions.some(mission => mission.id === 8 && mission.solved) && (
-                <button type="button" className="mission-ending" onClick={() => run("hunt")}>
-                  <CircleCheck size={16} /> Ping is home · Replay ending
-                </button>
-              )}
-              <ul>
-                {progress.missions.map(mission => {
-                  const Icon = mission.solved ? CircleCheck : mission === current ? Circle : Lock;
-                  return (
-                    <li key={mission.id} data-solved={mission.solved} aria-current={mission === current ? "step" : undefined}>
-                      <Icon size={17} aria-hidden="true" />
-                      <div>
-                        <strong>
-                          <span className="sr-only">{mission.solved ? "Solved" : mission === current ? "Current" : "Locked"} · </span>
-                          {mission === current ? (
-                            <button type="button" onClick={() => run("hunt")}>{mission.title} <ChevronRight size={14} /></button>
-                          ) : mission.title}
-                        </strong>
-                        <p>{mission.difficulty} · {mission.points} XP</p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="mission-foot">
-                {current && <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>}
-                {progress.completed > 0 && <button type="button" onClick={() => run("memories")}>Memories</button>}
-                {!progress.missions.length && "Waiting for the first transmission."}
-              </div>
-            </>
-          )}
+          </>
+        )}
       </div>
     </>
   );
@@ -157,10 +149,114 @@ function MissionLog({ progress, login, run, signIn }: {
 function PingMessage({ children, label = "Ping" }: { children: string; label?: string }) {
   return (
     <div className="terminal-ping">
-      <svg viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
-        <path d="M7 0h2v2H7zM7 2h1v2H7zM3 4h10v1H3zM2 5h1v1H2zM13 5h1v1h-1zM1 6h1v7H1zM14 6h1v7h-1zM0 8h1v3H0zM15 8h1v3h-1zM2 13h1v1H2zM13 13h1v1h-1zM3 14h10v1H3zM5 8h1v2H5zM10 8h1v2h-1zM6 10h1v1H6zM9 10h1v1H9zM7 11h2v1H7z" />
+      <svg viewBox="0 0 32 32" shapeRendering="crispEdges" aria-hidden="true">
+        <path fill="#899bb6" d="M15 4h2v4h-2zM11 21h10v3H11zM11 29h4v2h-4zM17 29h4v2h-4z" />
+        <path fill="#ff772e" d="M15 1h2v1h1v2h-1v1h-2V4h-1V2h1zM3 11h2v7H3v-1H2v-5h1zM27 11h2v1h1v5h-1v1h-2z" />
+        <path fill="#ffca67" d="M15 2h2v1h-2zM3 12h1v3H3zM28 12h1v3h-1z" />
+        <path fill="#b5c6de" d="M9 7h14v1h2v1h1v1h1v8h-1v2h-2v1H8v-1H6v-2H5v-8h1V9h1V8h2zM10 23h12v4h-1v1H11v-1h-1zM6 24h2v4H6zM24 24h2v4h-2z" />
+        <path fill="#f8fcff" d="M9 7h14v1h2v1h1v8h-2v2H8v-1H6v-8h1V8h2zM10 23h12v3H10zM6 23h2v3H6zM24 23h2v3h-2z" />
+        <path fill="#101b2b" d="M10 10h12v1h2v1h1v5h-2v1H9v-1H7v-5h1v-1h2zM13 24h6v3h-6z" />
+        <g fill="#46ffdb">
+          <path className="ping-message-eyes" d="M10 12h2v4h-2zM20 12h2v4h-2z" />
+          <path d="M14 14h1v1h2v-1h1v1h-1v1h-2v-1h-1zM14 25h4v1h-4z" />
+        </g>
       </svg>
       <div><strong>{label}</strong>{children}</div>
+    </div>
+  );
+}
+
+const dismissLift = 20;
+
+function TerminalPing({ drop, onDismiss }: { drop: number | null; onDismiss: (lift: number) => void }) {
+  const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => true);
+  const [position, setPosition] = useState(70);
+  const [lift, setLift] = useState<number | null>(null);
+  const grab = useRef({ offsetX: 0, startX: 0, startY: 0, moved: false, trace: traceLoop(0, 0) });
+  const pose = useRef<Animation | undefined>(undefined);
+  const landing = useRef<Animation | undefined>(undefined);
+  if (hidden) return null;
+
+  if (drop !== null) {
+    return (
+      <div className="ping-ledge ping-drop" aria-hidden="true">
+        <div className="ping-slip" data-left={position > 50} style={{
+          left: `${position}%`, translate: `-${position}% 0`, "--release": `-${drop}px`,
+        } as CSSProperties}>
+          <div className="ping-perch" />
+          <span>Oh no, gravity!</span>
+        </div>
+      </div>
+    );
+  }
+
+  function moveTo(percent: number) {
+    setPosition(Math.max(0, Math.min(100, percent)));
+  }
+
+  return (
+    <div className="ping-ledge">
+      <div className="ping-handle" role="slider" tabIndex={0} aria-label="Ping’s position on the terminal edge"
+        aria-valuenow={Math.round(position)} aria-keyshortcuts="Delete"
+        title="Drag or use ← and → to move. Drag up or press Delete to hide Ping until you reopen the terminal."
+        data-dragging={lift !== null || undefined}
+        style={{ left: `${position}%`, translate: `-${position}% ${-(lift ?? 0)}px` }}
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          event.preventDefault();
+          landing.current?.cancel();
+          grab.current = {
+            offsetX: event.clientX - event.currentTarget.getBoundingClientRect().left,
+            startX: event.clientX, startY: event.clientY, moved: false,
+            trace: traceLoop(event.clientX, event.clientY),
+          };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={event => {
+          const ping = event.currentTarget;
+          if (!event.isPrimary || !ping.hasPointerCapture(event.pointerId)) return;
+          const start = grab.current;
+          const dy = event.clientY - start.startY;
+          if (!start.moved) {
+            if (Math.hypot(event.clientX - start.startX, dy) < 6) return;
+            start.moved = true;
+            pose.current = dragPose(ping.querySelector<HTMLElement>(".ping-perch")!);
+          }
+          spinPing(ping, start.trace(event.clientX, event.clientY));
+          const ledge = ping.parentElement!.getBoundingClientRect();
+          const travel = ledge.width - ping.offsetWidth;
+          if (travel > 0) moveTo(100 * (event.clientX - ledge.left - start.offsetX) / travel);
+          setLift(-dy);
+        }}
+        onPointerUp={event => {
+          if (!event.isPrimary || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          const distance = grab.current.startY - event.clientY;
+          pose.current?.cancel();
+          setLift(null);
+          if (distance >= dismissLift) {
+            onDismiss(distance);
+          } else if (grab.current.moved) {
+            landing.current = bouncePing(event.currentTarget.parentElement!, -distance);
+          }
+        }}
+        onLostPointerCapture={() => {
+          pose.current?.cancel();
+          setLift(null);
+        }}
+        onKeyDown={event => {
+          switch (event.key) {
+            case "Delete": onDismiss(0); break;
+            case "ArrowLeft": case "ArrowDown": moveTo(position - 5); break;
+            case "ArrowRight": case "ArrowUp": moveTo(position + 5); break;
+            case "Home": moveTo(0); break;
+            case "End": moveTo(100); break;
+            default: return;
+          }
+          event.preventDefault();
+        }}>
+        <div className="ping-climb"><div className="ping-perch" /></div>
+        <div className="ping-legs" />
+      </div>
     </div>
   );
 }
@@ -170,7 +266,7 @@ export function openTerminal() {
   if (!dialog || dialog.open || document.querySelector("dialog[open]")) return;
   document.querySelector<HTMLElement>("#ping-tip:popover-open")?.hidePopover();
   dialog.show();
-  dialog.querySelector("input")?.focus();
+  dialog.querySelector<HTMLInputElement>('.terminal-main[data-active="true"] input')?.focus();
 }
 
 const components = {
@@ -235,10 +331,9 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [signal, setSignal] = useContext(MorseGuide);
   const [inspect, setInspect] = useState(false);
   const [arcade, setArcade] = useState(false);
-  const [query, setQuery] = useState("");
-  const [history, setHistory] = useState<(HuntReply & { line: string })[]>([]);
-  const cursor = useRef<number | null>(null);
-  const viewport = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(1);
+  const [paired, setPaired] = useState(false);
+  const [theme, setTheme] = useState("classic");
   const dialog = useRef<HTMLDialogElement>(null);
   const dragOffset = useRef(0);
   const [terminalHeight, setTerminalHeight] = useState(76);
@@ -248,18 +343,40 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const defaultLogWidth = Math.min(448, Math.max(minLogWidth, Math.round(terminalWidth * .31)));
   const logWidth = Math.min(preferredLogWidth ?? defaultLogWidth, maxLogWidth);
   const [expanded, setExpanded] = useState(false);
+  const [pingDrop, setPingDrop] = useState<number | null>(null);
   const [showLog, setShowLog] = useState(true);
   const [mobileLog, setMobileLog] = useState(false);
   const [view, setView] = useState<HuntView>("missions");
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [progress, setProgress] = useContext(HuntProgress);
+  const player = progress && progress !== "error" ? progress : null;
+  const split = !!player && showLog;
+  const lastPlayer = useRef<string | null>(null);
   const account = useRef<HTMLDetailsElement>(null);
   const loginWindow = useRef<Window | null>(null);
   const [login, setLogin] = useState<LoginState>("idle");
   const [signingOut, setSigningOut] = useState(false);
   const [authError, setAuthError] = useState("");
-  const input = useRef<HTMLInputElement>(null);
+  const layout = { login, split, mobileLog, expanded };
+  const first = useShell(1, layout);
+  const second = useShell(2, layout);
+  const selected = active === 1 ? first : second;
+  const { input, viewport } = selected;
+  const resetFirst = first.resetPlayer;
+  const resetSecond = second.resetPlayer;
   const loading = useRef<Promise<Progress | null> | null>(null);
+
+  const updatePlayer = useCallback((next: Progress | null) => {
+    if (lastPlayer.current && lastPlayer.current !== next?.username) {
+      resetFirst();
+      resetSecond();
+      setView("missions");
+      setMobileLog(false);
+      setLogin("idle");
+    }
+    lastPlayer.current = next?.username ?? null;
+    setProgress(next);
+  }, [setProgress, resetFirst, resetSecond]);
 
   const getProgress = useCallback((refresh = false) => {
     if (!refresh && loading.current) return loading.current;
@@ -268,7 +385,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         if (!response.ok) throw new Error("Hunt unavailable");
         const data = await response.json();
         const player: Progress | null = data.username ? data : null;
-        if (loading.current === request) setProgress(player);
+        if (loading.current === request) updatePlayer(player);
         return player;
       })
       .catch(error => {
@@ -278,7 +395,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       .finally(() => { if (loading.current === request) loading.current = null; });
     loading.current = request;
     return request;
-  }, [setProgress]);
+  }, [setProgress, updatePlayer]);
 
   function openHuntView(next: HuntView) {
     if (account.current) account.current.open = false;
@@ -299,7 +416,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         body: JSON.stringify({ listed: !progress.listed }),
       });
       if (response.status === 401) {
-        setProgress(null);
+        updatePlayer(null);
         return;
       }
       if (!response.ok) throw new Error("Visibility update failed");
@@ -314,18 +431,14 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   function signIn() {
     if (login === "verifying") return;
     setAuthError("");
-    // Mount and measure the panel while the click can still open a popup.
-    flushSync(() => openHuntView("missions"));
-    const panel = document.getElementById("mission-log")!;
-    panel.scrollTop = 0;
     if (loginWindow.current) {
       loginWindow.current.focus();
       return;
     }
-    const rect = panel.getBoundingClientRect();
-    const width = Math.min(screen.availWidth, 720, Math.max(360, Math.round(rect.width)));
+    const rect = dialog.current!.getBoundingClientRect();
+    const width = Math.min(screen.availWidth, 720, Math.max(360, logWidth));
     const height = Math.min(screen.availHeight, 760, Math.max(520, Math.round(rect.height)));
-    const left = Math.round(window.screenX + rect.left + (rect.width - width) / 2);
+    const left = Math.round(window.screenX + rect.right - width);
     const top = Math.round(window.screenY + window.outerHeight - window.innerHeight + rect.top + (rect.height - height) / 2);
     const popup = window.open("about:blank", "_blank", `popup,width=${width},height=${height},left=${left},top=${top}`);
     if (!popup) {
@@ -354,6 +467,11 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       }
       setLogin("verifying");
       getProgress(true).then(player => {
+        if (player) {
+          setShowLog(true);
+          setMobileLog(true);
+          setView("missions");
+        }
         setLogin(player ? "verified" : "idle");
         if (!player) setAuthError("GitHub sign-in didn’t finish. Try again.");
       }).catch(() => {
@@ -381,7 +499,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   }, [login]);
 
   async function signOut() {
-    if (signingOut) return;
+    if (signingOut || savingVisibility) return;
     setSigningOut(true);
     setAuthError("");
     if (account.current) account.current.open = false;
@@ -389,8 +507,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       const response = await fetch("/auth/logout", { method: "POST", redirect: "error" });
       if (!response.ok) throw new Error("Sign-out failed");
       loading.current = null;
-      setLogin("idle");
-      setProgress(null);
+      updatePlayer(null);
+      requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
     } catch {
       setAuthError("Couldn’t sign out. Try again.");
     } finally {
@@ -452,15 +570,6 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     setArcade(true);
     if (focusMode) onModeChange(false);
   });
-
-  useEffect(() => {
-    const screen = viewport.current;
-    if (!screen) return;
-    const latest = screen.querySelector<HTMLElement>('[role="log"] > :last-child');
-    if (latest && (latest.querySelector(".terminal-guide") || latest.offsetHeight > screen.clientHeight)) {
-      screen.scrollTop = latest.offsetTop;
-    } else screen.scrollTop = screen.scrollHeight;
-  }, [history, showLog, mobileLog, expanded]);
 
   const echo = useEffectEvent(() => {
     const briefing = progress && progress !== "error" ? progress.briefing : undefined;
@@ -555,134 +664,321 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     };
   }, []);
 
-  const commandName = (line: string) => line.trim().toLowerCase()
-    .replace(/^cd\s+/, "").replace(/^\//, "").replace(/\/$/, "");
+  const commandName = (line: string) => line.trim().toLowerCase();
 
-  function run(command: string) {
-    const line = command.trim();
-    if (!line) return;
-    setMobileLog(false);
-    setQuery("");
-    cursor.current = null;
-    if (line === "clear") {
-      setHistory([]);
-      return;
-    }
-    if (line === "exit") {
-      dialog.current?.close();
-      return;
-    }
-
-    const name = commandName(line).replace(/^cat \.classified\//, "cat ");
-    if (name === "leaderboard" || name === "profile" || name === "badges") {
-      openHuntView(name === "leaderboard" ? "leaderboard" : "profile");
-      setHistory(previous => [...previous.slice(-49), { line, output: name === "leaderboard"
-        ? "Public leaderboard · Select a player to see their badges."
-        : "Player profile · Badges and leaderboard visibility." }]);
-      return;
-    }
-    const submission = /^submit(?:\s+(.+))?$/i.exec(line);
-    if (submission || huntCommands.has(name)) {
-      setShowLog(true);
-      setView("missions");
-      // Keep the flag out of both the transcript and arrow-key history.
-      const pending = { line: submission ? "submit" : line, masked: !!submission?.[1], output: "Reading transmission…" };
-      setHistory(previous => [...previous.slice(-49), pending]);
-      function finish(reply: HuntReply) {
-        if (reply.auth === "login") setProgress(null);
-        setHistory(previous => previous.map(entry => entry === pending ? { ...entry, ...reply } : entry));
-      }
-      import("@/lib/hunt-terminal")
-        .then(({ runHunt }) => runHunt(submission ? "submit" : name, submission?.[1] ?? "", getProgress, focusMode))
-        .then(finish)
-        .catch(() => finish({ output: "Couldn’t reach the hunt. Try hunt status again." }));
-      return;
-    }
-    const target = name === "" || name === "cd" || name === "~" || name === ".." ? "home" : name;
-    const section = sections.find(item => item.id === target)
-      ?? sections.find(item => item.id.includes(target));
-    let output = "";
-    if (name === "help") {
-      output = [
-        "ls            List sections",
-        "cd <section>  Jump to a section, e.g. cd /projects",
-        "focus         Open Focus Mode",
-        "interactive   Return to the interactive portfolio",
-        "grid          Toggle developer mode",
-        "hunt          Open Operation Lost Ping",
-        "hunt status   Check progress and XP",
-        "missions      List available missions",
-        "leaderboard   Browse public player rankings",
-        "profile       View your stats and manage leaderboard visibility",
-        "badges        View earned and locked badges",
-        "memories      Read Ping’s recovered memories",
-        "ping.echo()   Read the console transmission",
-        "listen        Listen to Ping’s headset",
-        "hint          Reveal a hint for your current mission",
-        "submit <flag> Check a recovered flag",
-        "whoami        Show your hunt account",
-        "logout        Show the sign-out button",
-        "cheatsheet    Hidden interactions, shortcuts and game cheats (also secrets or ?)",
-        "clear         Clear the screen",
-        "exit          Close the terminal",
-        "↑ / ↓         Recall commands",
-      ].join("\n");
-    } else if (isCheatSheet(name)) {
-      output = "Cheat sheet · Choose a topic";
-    } else if (name === "focus" || name === "interactive") {
-      dialog.current?.close();
-      setInspect(false);
-      onModeChange(name === "focus");
-    } else if (name === "grid" || name === "developer mode") {
-      setInspect(value => !value);
-      dialog.current?.close();
-    } else if (name !== "ls" && name !== "ls -a") {
-      if (section) {
-        dialog.current?.close();
-        if (focusMode) document.getElementById("focus-" + section.id)?.scrollIntoView();
-        else if (section.id === "home") scrollToTop();
-        else scrollToSection(section.id);
-      } else {
-        output = `Unknown command or section: ${line}. Try help.`;
-      }
-    }
-    setHistory(previous => [...previous.slice(-49), { line, output }]);
+  function selectPane(pane: typeof first) {
+    setActive(pane.id);
+    requestAnimationFrame(() => pane.input.current?.focus({ preventScroll: true }));
   }
 
-  const prompt = <span className="shell-user" aria-hidden="true"><strong>bikash@portfolio</strong>:~$</span>;
-  const username = progress && progress !== "error" ? progress.username : null;
-  const directories = (showHidden = false) => (
-    <div className="shell-directories">
-      {sections.map(({ id }) => (
-        <button type="button" key={id} onClick={() => run("cd " + id)}>{id}/</button>
-      ))}
-      {showHidden && <button type="button" onClick={() => run("cd .classified")}>.classified/</button>}
-    </div>
-  );
+  function closePane(pane: typeof first) {
+    pane.setQuery("");
+    pane.setHistory([]);
+    pane.setCwd("/");
+    pane.setShowWelcome(true);
+    setPaired(false);
+    selectPane(pane.id === 1 ? second : first);
+  }
+
+  async function run(command: string, pane = selected) {
+    const parts = commandParts(command);
+    if (!parts) {
+      const entry = { line: "", cwd: pane.cwd, output: "Expected a command on both sides of && or ||." };
+      pane.setHistory(previous => [...previous.slice(-49), entry]);
+      return;
+    }
+    if (!parts.length) return;
+    setMobileLog(false);
+    pane.setQuery("");
+    const accountAtStart = lastPlayer.current;
+    let currentTheme = theme;
+    let twoPanes = paired;
+    // Batched commands can change directories and switch panes before React renders.
+    const paths: Record<number, string> = { [first.id]: first.cwd, [second.id]: second.cwd };
+
+    let failed = false;
+    for (const { line, operator } of parts) {
+      if (!shouldRun(operator, failed)) continue;
+      failed = false;
+      const cwd = paths[pane.id];
+      const name = commandName(line);
+      const { setHistory } = pane;
+      if (name === "history") {
+        setHistory(previous => {
+          const lines = historyLines(previous);
+          const output = lines.map((item, i) => String(i + 1).padStart(2) + "  " + item).join("\n") || "No commands yet.";
+          return [...previous.slice(-49), { line, cwd, output, hunt: previous.some(entry => entry.hunt) }];
+        });
+        continue;
+      }
+      if (name === "clear" || name === "boot") {
+        pane.bootRequested.current = name === "boot";
+        if (name === "boot") {
+          paths[pane.id] = "/";
+          pane.setCwd("/");
+        }
+        pane.setShowWelcome(name === "boot");
+        setHistory([]);
+        continue;
+      }
+      if (name === "exit" || (twoPanes && name === "split close")) {
+        if (!twoPanes) {
+          dialog.current?.close();
+          break;
+        }
+        closePane(pane);
+        paths[pane.id] = "/";
+        pane = pane.id === 1 ? second : first;
+        twoPanes = false;
+        continue;
+      }
+      if (name === "split") {
+        twoPanes = true;
+        setPaired(true);
+        pane = pane.id === 1 ? second : first;
+        selectPane(pane);
+        continue;
+      }
+
+      if (name === "leaderboard" || name === "profile" || name === "badges") {
+        const board = name === "leaderboard";
+        if (player) openHuntView(board ? "leaderboard" : "profile");
+        const entry: TerminalEntry = { line, cwd, hunt: true, output: board
+          ? "Public leaderboard · Select a player to see their badges."
+          : "Player profile · Badges and leaderboard visibility." };
+        if (!player && board) entry.board = true;
+        if (!player && !board) {
+          failed = true;
+          entry.output = "Sign in to see your profile and badges.";
+          entry.auth = "login";
+        }
+        setHistory(previous => [...previous.slice(-49), entry]);
+        continue;
+      }
+      const file = fileCommand(name, cwd, player?.briefing?.action);
+      if (file?.directory) {
+        paths[pane.id] = file.directory;
+        pane.setCwd(file.directory);
+        pane.setShowWelcome(false);
+      }
+      if (file && !file.mission) {
+        failed = !!file.failed;
+        const { output, listing, hunt } = file;
+        setHistory(previous => [...previous.slice(-49), { line, cwd, output, listing, hunt }]);
+        continue;
+      }
+      const submission = /^submit(?:\s+(.+))?$/i.exec(line);
+      if (submission || file?.mission || huntCommands.has(name)) {
+        setShowLog(true);
+        setView("missions");
+        // Keep the flag out of both the transcript and arrow-key history.
+        const pending = { line: submission ? "submit" : line, cwd, hunt: true, masked: !!submission?.[1], output: "Reading transmission…" };
+        setHistory(previous => [...previous.slice(-49), pending]);
+        function finish(reply: HuntReply) {
+          failed = !!reply.failed;
+          if (reply.auth === "login") updatePlayer(null);
+          setHistory(previous => previous.map(entry => entry === pending ? { ...entry, ...reply } : entry));
+        }
+        await import("@/lib/hunt-terminal")
+          .then(({ runHunt }) => runHunt(submission ? "submit" : file?.mission ?? name, submission?.[1] ?? "", getProgress, focusMode))
+          .then(finish)
+          .catch(() => finish({ failed: true, output: "Couldn’t reach the hunt. Try hunt status again." }));
+        if (!dialog.current?.open || lastPlayer.current !== accountAtStart) break;
+        continue;
+      }
+      let output = "";
+      let actions: string[] | undefined;
+      if (name === "help") {
+        output = helpText;
+      } else if (name === "man" || name.startsWith("man ")) {
+        ({ output, failed } = manualPage(name.slice(4).trim()));
+      } else if (name === "theme" || name.startsWith("theme ")) {
+        const next = name.slice(6).trim();
+        if (themes.includes(next)) {
+          currentTheme = next;
+          setTheme(next);
+          output = `Theme changed to ${next}.`;
+        } else {
+          failed = !!next;
+          output = `${next ? "Unknown theme. " : ""}Current theme · ${currentTheme}\nChoose a theme or type theme <name>.`;
+          actions = themes.map(t => "theme " + t);
+        }
+      } else if (name === "split close") {
+        failed = true;
+        output = "Only one pane is open. Use split to open a second pane.";
+      } else if (name === "neofetch") {
+        output = "";
+      } else if (isCheatSheet(name)) {
+        output = "Cheat sheet · Choose a topic";
+      } else if (name === "focus" || name === "interactive") {
+        dialog.current?.close();
+        setInspect(false);
+        onModeChange(name === "focus");
+      } else if (name === "grid" || name === "developer mode") {
+        setInspect(value => !value);
+        dialog.current?.close();
+      } else {
+        const destination = name.replace(/^open(?:\s+|$)/, "");
+        const target = (!destination || destination === "." ? cwd : destination)
+          .replace(/^~?\//, "").replace(/\/$/, "");
+        const section = sections.find(item => item.id === (target === "~" || !target ? "home" : target))
+          ?? sections.find(item => item.id.includes(target));
+        if (section) {
+          dialog.current?.close();
+          if (focusMode) document.getElementById("focus-" + section.id)?.scrollIntoView();
+          else if (section.id === "home") scrollToTop();
+          else scrollToSection(section.id);
+        } else {
+          failed = true;
+          output = `Unknown command or section: ${line}. Try help.`;
+        }
+      }
+      setHistory(previous => [...previous.slice(-49), { line, cwd, output, actions }]);
+      if (!dialog.current?.open) break;
+    }
+  }
+
+  const username = player?.username;
+
+  function renderPane(pane: typeof first) {
+    const { input, viewport, history, setQuery } = pane;
+    const send = (line: string) => run(line, pane);
+    const directories = ({ path, names }: Listing) => (
+      <div className="shell-directories">
+        {names.map(name => {
+          const folder = name.endsWith("/");
+          const base = path === pane.cwd ? "" : path === "/" ? "/" : path + "/";
+          const command = folder ? "cd " + base + name.slice(0, -1) : "cat " + base + name;
+          return <button type="button" key={name} onClick={() => send(command)}>{name}</button>;
+        })}
+      </div>
+    );
+
+    return (
+      <div className="terminal-main" key={pane.id} data-active={active === pane.id}
+        role="region" aria-label={`Terminal pane ${pane.id}`} onFocusCapture={() => setActive(pane.id)}
+        onClick={() => {
+          if (!window.getSelection()?.toString() && dialog.current?.open) input.current?.focus();
+        }}>
+        <div className="terminal-screen" id={`terminal-screen-${pane.id}`} ref={viewport}>
+          <TerminalWelcome run={send} showWelcome={pane.showWelcome} />
+          {pane.showWelcome && (
+            <>
+              <div className="terminal-command"><ShellPrompt cwd="/" /> ls</div>
+              {directories(listDirectory("/"))}
+            </>
+          )}
+          <div role="log" aria-label="Terminal output">
+            {history.map(({ line, cwd, listing, output, packets, instructions, actions, auth, reward, badge, ping, masked, board }, i) => (
+              <div key={i}>
+                <div className="terminal-command"><ShellPrompt cwd={cwd} /> {line}{masked && <span aria-label="Hidden flag"> ••••••••</span>}</div>
+                {commandName(line) === "neofetch" ? <Neofetch theme={theme} mode={focusMode ? "Focus" : "Interactive"} />
+                  : listing ? directories(listing) : reward !== undefined ? (
+                    <div className="terminal-reward"><Check size={16} strokeWidth={3.5} aria-hidden="true" />{output}<strong>+{reward} XP</strong></div>
+                  ) : output && <div className="terminal-output">
+                    {auth === "login" && username ? `Signed in as @${username}`
+                      : auth === "logout" && progress === null ? "Signed out." : output}
+                    {packets && <div className="terminal-packets">
+                      {packets.map(([number, letter]) => (
+                        <span key={number}><b>[{number}]</b> {letter}</span>
+                      ))}
+                    </div>}
+                    {instructions && i === history.length - 1 && <p>{instructions}</p>}
+                  </div>}
+                {badge && <button type="button" className="terminal-badge" onClick={() => send("badges")}>
+                  <Award size={16} /> Badge earned · {badge}
+                </button>}
+                {ping && (reward === undefined || i === history.length - 1) && <PingMessage>{ping}</PingMessage>}
+                {board && !player && i === history.length - 1 && (
+                  <div className="terminal-board" onClick={event => event.stopPropagation()}>
+                    <HuntPlayers view="leaderboard" progress={null} openProfile={signIn} />
+                  </div>
+                )}
+                {actions && i === history.length - 1 && (
+                  <div className="shell-directories">
+                    {actions.map(action => (
+                      <button type="button" key={action} onClick={() => {
+                        if (action === "submit") setQuery("submit ");
+                        else send(action);
+                      }}>{action}</button>
+                    ))}
+                  </div>
+                )}
+                {auth && login === "idle" && i === history.length - 1 && (auth === "logout" ? username : !player) && (
+                  <div className="terminal-intro" onClick={event => event.stopPropagation()}>
+                    <button type="button" disabled={signingOut || savingVisibility} onClick={auth === "logout" ? signOut : signIn}>
+                      {auth === "logout" ? "Sign out" : "Continue with GitHub"}
+                    </button>
+                  </div>
+                )}
+                {isCheatSheet(commandName(line)) && (
+                  <div className="terminal-guide" onClick={event => event.stopPropagation()}>
+                    {Object.entries(cheatSheet).map(([title, tips]) => (
+                      <details key={title} onToggle={event => {
+                        if (event.currentTarget.open && viewport.current) {
+                          viewport.current.scrollTop = event.currentTarget.offsetTop;
+                        }
+                      }}>
+                        <summary>{title}</summary>
+                        <ul>{tips.map(tip => <li key={tip}>{tip}</li>)}</ul>
+                      </details>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          {active === pane.id && !player && (pendingLogin || login === "verifying") && (
+            <div className="mission-login terminal-intro" role="status">
+              <PingMessage>{login === "connecting" ? "Connecting to GitHub…"
+                : login === "waiting" ? "Waiting for GitHub authorization…" : "Verifying your account…"}</PingMessage>
+              {login === "waiting" && <button type="button" onClick={signIn}>Return to GitHub</button>}
+            </div>
+          )}
+        </div>
+        <TerminalPrompt shell={pane} run={send} action={player?.briefing?.action} />
+        <div className="terminal-dock">
+          <div className="terminal-quick">
+            {(player ? ["missions", "hint", "help"] : ["ls", "help", "cheatsheet", "hunt"]).map(command => (
+              <button type="button" key={command} onClick={() => send(command)}>{command}</button>
+            ))}
+          </div>
+          <button type="submit" form={`terminal-command-${pane.id}`} aria-label="Run command"><CornerDownLeft size={19} /></button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
       {arcade && !focusMode && createPortal(<PingRunner onExit={() => setArcade(false)} />, document.getElementById("home")!)}
       {inspect && <LayoutGrid key={String(focusMode)} close={() => setInspect(false)} />}
       <dialog id="portfolio-terminal" ref={dialog} aria-label="Portfolio terminal" data-lenis-prevent data-no-click-spark
-        data-expanded={expanded} data-split={showLog} data-mobile-log={mobileLog}
+        data-expanded={expanded} data-split={split} data-mobile-log={split && mobileLog} data-theme={theme}
         style={{ "--log-width": `${logWidth}px` } as CSSProperties}
         onClose={() => {
-          setQuery("");
+          setPingDrop(null);
+          first.setQuery("");
+          second.setQuery("");
           setAuthError("");
           setMobileLog(false);
           setView("missions");
           if (account.current) account.current.open = false;
-          cursor.current = null;
         }}>
+        <TerminalPing drop={pingDrop} onDismiss={lift => {
+          setPingDrop(lift);
+          input.current?.focus({ preventScroll: true });
+        }} />
         <div className="terminal-title">
           <button type="button" className="terminal-tab" aria-controls="terminal-screen" title="Show terminal only" onClick={() => {
             setShowLog(false);
             setMobileLog(false);
             requestAnimationFrame(() => input.current?.focus());
           }}><Terminal size={21} strokeWidth={3} aria-hidden="true" /> Terminal</button>
-          <button type="button" className="hunt-tab" aria-controls="mission-log" title="Show mission log"
-            onClick={() => openHuntView("missions")}><span>Operation </span>Lost Ping</button>
+          {player && (
+            <button type="button" className="hunt-tab" aria-controls="mission-log" title="Show mission log"
+              onClick={() => openHuntView("missions")}><span>Operation </span>Lost Ping</button>
+          )}
           {!expanded && <div className="terminal-grip" role="separator" tabIndex={0} aria-orientation="horizontal"
             aria-label="Terminal height" aria-controls="terminal-screen" aria-valuenow={terminalHeight}
             aria-valuetext={`${terminalHeight}% of screen height`} title="Drag or use ↑ and ↓ to resize"
@@ -716,7 +1012,13 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                   <button type="submit" disabled={signingOut || savingVisibility}>Sign out</button>
                 </form>
               </details>
-            ) : progress === null && <button type="button" onClick={signIn}>Sign in</button>}
+            ) : progress === "error" ? (
+              <button type="button" onClick={() => run("hunt status")}>Retry</button>
+            ) : progress === null && (
+              <button type="button" disabled={login === "verifying"} onClick={signIn}>
+                {pendingLogin ? "GitHub" : "Sign in"}
+              </button>
+            )}
             <button type="button" aria-label={expanded ? "Restore terminal" : "Maximize terminal"}
               onClick={() => setExpanded(value => !value)}>
               {expanded ? <Minimize size={18} /> : <Maximize size={18} />}
@@ -732,98 +1034,23 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             </div>
           )}
         </div>
-        <div className="terminal-main" onClick={() => {
-          if (!window.getSelection()?.toString() && dialog.current?.open) input.current?.focus();
-        }}>
-          <div className="terminal-screen" id="terminal-screen" ref={viewport}>
-            <div className="terminal-intro">Try <button type="button" onClick={() => run("help")}>help</button> for commands or <button type="button" onClick={() => run("cheatsheet")}>cheatsheet</button> for hidden features.</div>
-            <div className="terminal-command">{prompt} ls</div>
-            {directories()}
-            <div role="log" aria-label="Terminal output">
-              {history.map(({ line, output, packets, instructions, actions, auth, reward, badge, ping, masked }, i) => (
-                <div key={i}>
-                  <div className="terminal-command">{prompt} {line}{masked && <span aria-label="Hidden flag"> ••••••••</span>}</div>
-                  {commandName(line) === "ls" || commandName(line) === "ls -a"
-                    ? directories(commandName(line) === "ls -a") : reward !== undefined ? (
-                      <div className="terminal-reward"><Check size={16} strokeWidth={3.5} aria-hidden="true" />{output}<strong>+{reward} XP</strong></div>
-                    ) : output && <div className="terminal-output">
-                      {auth === "login" && username ? `Signed in as @${username}`
-                        : auth === "logout" && progress === null ? "Signed out." : output}
-                      {packets && <div className="terminal-packets">
-                        {packets.map(([number, letter]) => (
-                          <span key={number}><b>[{number}]</b> {letter}</span>
-                        ))}
-                      </div>}
-                      {instructions && i === history.length - 1 && <p>{instructions}</p>}
-                    </div>}
-                  {badge && <button type="button" className="terminal-badge" onClick={() => run("badges")}>
-                    <Award size={16} /> Badge earned · {badge}
-                  </button>}
-                  {ping && (reward === undefined || i === history.length - 1) && <PingMessage>{ping}</PingMessage>}
-                  {actions && i === history.length - 1 && (
-                    <div className="shell-directories">
-                      {actions.map(action => (
-                        <button type="button" key={action} onClick={() => {
-                          if (action === "submit") setQuery("submit ");
-                          else run(action);
-                        }}>{action}</button>
-                      ))}
-                    </div>
-                  )}
-                  {auth && i === history.length - 1 && (auth === "logout" ? username : progress === null) && (
-                    <div className="terminal-intro" onClick={event => event.stopPropagation()}>
-                      <button type="button" disabled={signingOut} onClick={auth === "logout" ? signOut : signIn}>
-                        {auth === "logout" ? "Sign out" : "Continue with GitHub"}
-                      </button>
-                    </div>
-                  )}
-                  {isCheatSheet(commandName(line)) && (
-                    <div className="terminal-guide" onClick={event => event.stopPropagation()}>
-                      {Object.entries(cheatSheet).map(([title, tips]) => (
-                        <details key={title} onToggle={event => {
-                          if (event.currentTarget.open && viewport.current) {
-                            viewport.current.scrollTop = event.currentTarget.offsetTop;
-                          }
-                        }}>
-                          <summary>{title}</summary>
-                          <ul>{tips.map(tip => <li key={tip}>{tip}</li>)}</ul>
-                        </details>
-                      ))}
-                    </div>
-                  )}
+        <div className="terminal-panes" id="terminal-screen" data-paired={paired}>
+          {paired && (
+            <div className="terminal-switcher">
+              {[first, second].map(pane => (
+                <div key={pane.id} data-active={active === pane.id}>
+                  <button type="button" aria-pressed={active === pane.id} aria-controls={`terminal-screen-${pane.id}`}
+                    onClick={() => selectPane(pane)}>Shell {pane.id}</button>
+                  <button type="button" aria-label={`Close shell ${pane.id}`} onClick={() => closePane(pane)}>
+                    <X size={15} />
+                  </button>
                 </div>
               ))}
             </div>
-          </div>
-          <form id="terminal-command" className="terminal-prompt" data-empty={!query} onSubmit={event => {
-            event.preventDefault();
-            run(query);
-            input.current?.focus();
-          }}>
-            {prompt}
-            <input ref={input} aria-label="Terminal command" autoComplete="off" autoCapitalize="none" autoCorrect="off"
-              spellCheck={false} enterKeyHint="go" value={query} maxLength={160}
-              onChange={event => { cursor.current = null; setQuery(event.target.value); }}
-              onKeyDown={event => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                  event.preventDefault();
-                  const index = cursor.current ?? history.length;
-                  cursor.current = Math.max(0, Math.min(history.length, index + (event.key === "ArrowUp" ? -1 : 1)));
-                  setQuery(history[cursor.current]?.line ?? "");
-                }
-              }} />
-          </form>
-          <div className="terminal-dock">
-            <div className="terminal-quick">
-              {["missions", "hint", "help"].map(command => (
-                <button type="button" key={command} onClick={() => run(command)}>{command}</button>
-              ))}
-            </div>
-            <button type="submit" form="terminal-command" aria-label="Run command"><CornerDownLeft size={19} /></button>
-          </div>
+          )}
+          {(paired ? [first, second] : [selected]).map(renderPane)}
         </div>
-        {showLog && (
+        {split && player && (
           <>
             <div className="terminal-divider" role="separator" tabIndex={0} aria-orientation="vertical"
               aria-label="Mission log width" aria-controls="mission-log" aria-valuenow={logWidth}
@@ -854,13 +1081,13 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                 ))}
               </nav>
               {view === "missions" ? (
-                <MissionLog progress={progress} login={login} signIn={signIn} run={line => {
+                <MissionLog progress={player} welcome={login === "verified"} run={line => {
                   run(line);
                   requestAnimationFrame(() => input.current?.focus());
                 }} />
               ) : (
-                <HuntPlayers key={`${view}-${username}-${progress && progress !== "error" && progress.listed}`}
-                  view={view} progress={progress} signIn={signIn} openProfile={() => openHuntView("profile")}
+                <HuntPlayers key={`${view}-${username}-${player.listed}`}
+                  view={view} progress={player} openProfile={() => openHuntView("profile")}
                   changeVisibility={changeVisibility} saving={savingVisibility || signingOut} />
               )}
             </aside>

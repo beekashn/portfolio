@@ -2,6 +2,7 @@ import { badges } from "./hunt-badges";
 
 export type HuntReply = {
   output: string;
+  failed?: boolean;
   packets?: [string, string][];
   instructions?: string;
   actions?: string[];
@@ -17,7 +18,8 @@ type Mission = { id: number; title: string; difficulty: string; points: number; 
 export type Progress = { username: string; listed: boolean; xp: number; completed: number; missions: Mission[]; briefing?: Briefing };
 
 const signIn: HuntReply = {
-  output: "Operation Lost Ping\nSign in to save your progress across devices.",
+  failed: true,
+  output: "Operation Lost Ping\nHelp Ping recover his lost memories.",
   auth: "login",
 };
 const usage = "Type submit BIKASH{your_answer} using lowercase letters or digits.";
@@ -49,7 +51,7 @@ export async function runHunt(
       actions: ["submit", "hint", "hunt status"],
     };
   }
-  if (command === "submit" && !flag) return { output: usage };
+  if (command === "submit" && !flag) return { failed: true, output: usage };
 
   if (command === "hint" || command === "submit") {
     const response = await fetch("/api/hunt/" + command, {
@@ -58,12 +60,12 @@ export async function runHunt(
       body: JSON.stringify({ flag }),
     });
     if (response.status === 401) return signIn;
-    if (response.status === 429) return { output: "Five attempts in a minute. Wait a minute before trying again." };
-    if (response.status === 400) return { output: usage };
+    if (response.status === 429) return { failed: true, output: "Five attempts in a minute. Wait a minute before trying again." };
+    if (response.status === 400) return { failed: true, output: usage };
     if (!response.ok) throw new Error("Hunt unavailable");
     const result = await response.json();
     switch (result.status) {
-      case "hint": return { output: result.hint ?? "No hint available.", actions: ["submit"] };
+      case "hint": return { failed: !result.hint, output: result.hint ?? "No hint available.", actions: ["submit"] };
       case "solved": {
         // The solve is committed even if the follow-up progress request fails.
         const player = await getProgress(true).catch(() => null);
@@ -76,9 +78,9 @@ export async function runHunt(
           actions: solved?.id === 8 ? ["memories", "profile", "leaderboard"] : ["hunt", "missions"],
         };
       }
-      case "incorrect": return { output: "That flag didn’t match the active mission.", actions: ["submit", "hint", "hunt"] };
-      case "complete": return { output: complete, actions: ["hunt status"] };
-      default: return { output: usage };
+      case "incorrect": return { failed: true, output: "That flag didn’t match the active mission.", actions: ["submit", "hint", "hunt"] };
+      case "complete": return { failed: true, output: complete, actions: ["hunt status"] };
+      default: return { failed: true, output: usage };
     }
   }
 
@@ -89,7 +91,8 @@ export async function runHunt(
     return { output: `Signed in as @${username}`, auth: "logout" };
   }
   const current = missions.find(mission => !mission.solved);
-  const needsInteractive = focusMode && briefing?.action.startsWith("cd ");
+  const opensSection = briefing?.action.startsWith("open ");
+  const needsInteractive = focusMode && opensSection;
   const ending = missions.find(mission => mission.id === 8 && mission.solved)?.memory;
   if (command === "memories" || command === "cat core.log") {
     const archive = missions.filter(mission => mission.memory)
@@ -105,7 +108,7 @@ export async function runHunt(
   }
   if (command.startsWith("cat ") || command === "listen" || command === "ping.echo()") {
     if (briefing?.action !== command || !briefing.data) {
-      return { output: "That transmission isn’t active. Run hunt for your current clue.", actions: ["hunt"] };
+      return { failed: true, output: "That transmission isn’t active. Run hunt for your current clue.", actions: ["hunt"] };
     }
     return { output: briefing.text + "\n\n" + briefing.data, actions: ["submit", "hint"] };
   }
@@ -125,7 +128,7 @@ export async function runHunt(
   else if (briefing && command !== "missions") {
     lines.push(briefing.text);
     if (needsInteractive) lines.push("Run interactive to leave Focus Mode, then reopen the terminal and run hunt.");
-    else if (briefing.action.startsWith("cd ")) lines.push("Reopen the terminal with Ctrl / Cmd + K or hold Ping.");
+    else if (opensSection) lines.push("Reopen the terminal with Ctrl / Cmd + K or hold Ping.");
     if (command === "hunt") lines.push(usage);
   }
   const actions = briefing && command !== "missions" ? [needsInteractive ? "interactive" : briefing.action] : [];

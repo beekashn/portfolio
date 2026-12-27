@@ -1,4 +1,5 @@
 import { bossLevel, levels } from "./runner-levels";
+import { noise, pixelBrush } from "./pixel-landscape";
 
 const worlds = [
   { sky: ["#10488a", "#55c7f2", "#fff5bb"], rim: "#d5ff76", face: "#679322", rock: "#234332" },
@@ -11,12 +12,6 @@ if (process.env.NODE_ENV === "development") {
   console.assert(worlds.length === levels.length, "Each level needs a landscape.");
 }
 
-// Keep the same rock faces and silhouettes on retries and resize.
-function noise(i: number) {
-  const value = Math.sin(i * 78.233) * 43758.5453;
-  return value - Math.floor(value);
-}
-
 function panorama(index: number, w: number, h: number) {
   const layer = document.createElement("canvas");
   layer.width = w;
@@ -24,16 +19,7 @@ function panorama(index: number, w: number, h: number) {
   const ctx = layer.getContext("2d")!;
   const valley = index === 0, storm = index === 1, ice = index === 2, lava = index === bossLevel;
   const size = Math.min(w, h);
-  function rect(x: number, y: number, width: number, height: number, color: string) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
-  }
-  function gradient(top: number, bottom: number, colors: string[]) {
-    const paint = ctx.createLinearGradient(0, top, 0, bottom);
-    colors.forEach((color, i) => paint.addColorStop(i / (colors.length - 1), color));
-    ctx.fillStyle = paint;
-    ctx.fillRect(0, top, w, h - top);
-  }
+  const { rect, gradient } = pixelBrush(ctx);
 
   gradient(0, h * .67, worlds[index].sky);
   if (ice || lava) {
