@@ -6,5 +6,5 @@ export async function GET() {
     provider: "github",
     options: { redirectTo: huntOrigin + "/auth/callback" },
   });
-  return huntRedirect(error ? "/#hunt-error" : data.url);
+  return huntRedirect(error ? "/hunt-auth.html#error" : data.url);
 }

@@ -1,4 +1,4 @@
-import { huntClient, huntOrigin, huntRedirect, privateHeaders } from "@/lib/supabase/server";
+import { huntClient, huntOrigin, privateHeaders } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   if (request.headers.get("origin") !== huntOrigin) {
@@ -6,5 +6,5 @@ export async function POST(request: Request) {
   }
   const supabase = await huntClient();
   const { error } = await supabase.auth.signOut({ scope: "local" });
-  return huntRedirect(error ? "/#logout-error" : "/#hunt");
+  return new Response(null, { status: error ? 503 : 204, headers: privateHeaders });
 }
