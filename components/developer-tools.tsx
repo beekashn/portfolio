@@ -7,10 +7,10 @@ import { HuntPlayers, HuntStats } from "./hunt-players";
 import { bouncePing, dragPose, spinPing, traceLoop } from "./ping-motion";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { Award, Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
+import { Award, Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, LockKeyholeOpen, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
 import { projects } from "@/lib/projects";
 import { tools } from "@/lib/skills";
-import { commandParts, fileCommand, helpText, listDirectory, manualPage, sections, shouldRun, themes, type Listing } from "@/lib/terminal-commands";
+import { commandParts, fileCommand, helpText, listDirectory, manualPage, sections, shouldRun, themes, vaultPath, type Listing } from "@/lib/terminal-commands";
 import { historyLines, Neofetch, ShellPrompt, TerminalPrompt, TerminalWelcome, useShell, type TerminalEntry } from "./terminal-shell";
 import { cheatCode, konami, pingPreference, subscribeToPingPreferences } from "@/lib/ping";
 import type { HuntReply, Progress } from "@/lib/hunt-terminal";
@@ -139,6 +139,7 @@ function MissionLog({ progress, welcome, run }: {
               })}
             </ul>
             <div className="mission-foot">
+              {progress.completedAt && <button type="button" onClick={() => run("vault")}><LockKeyholeOpen size={15} /> Vault</button>}
               {progress.completedAt && <button type="button" onClick={() => run("rewards")}><Award size={16} /> Rewards</button>}
               {current && <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>}
               {progress.completed > 0 && <button type="button" onClick={() => run("memories")}>Memories</button>}
@@ -748,12 +749,26 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         continue;
       }
 
+      if (name === "vault" || /^open\s+(?:~?\/)?\.?vault\/?$/.test(name) ||
+          (cwd === vaultPath && (name === "open" || name === "open ."))) {
+        if (!currentPlayer && loading.current) currentPlayer = await loading.current.catch(() => null);
+        if (currentPlayer?.completedAt) {
+          window.location.assign("/vault");
+          return;
+        }
+        failed = true;
+        const entry: TerminalEntry = currentPlayer
+          ? { line, cwd, hunt: true, output: "Vault locked. Recover all eight memories to enter.", actions: ["hunt", "missions"] }
+          : { line, cwd, hunt: true, output: "Sign in to check Vault access.", auth: "login" };
+        setHistory(previous => [...previous.slice(-49), entry]);
+        continue;
+      }
       if (name === "rewards") {
         const unlocked = !!currentPlayer?.completedAt;
         failed = !unlocked;
         if (unlocked) openHuntView("rewards");
         const entry: TerminalEntry = { line, cwd, hunt: true, output: unlocked
-          ? "Ping’s Hero · Sunrise, certificate and achievement card unlocked."
+          ? "Ping’s Hero · Certificate and Sunrise theme unlocked."
           : "Finish all eight missions to unlock your rewards." };
         if (!currentPlayer) {
           entry.output = "Sign in to check your rewards.";
@@ -778,7 +793,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         setHistory(previous => [...previous.slice(-49), entry]);
         continue;
       }
-      const file = fileCommand(name, cwd, currentPlayer?.briefing?.action);
+      const file = fileCommand(name, cwd, currentPlayer);
       if (file?.directory) {
         paths[pane.id] = file.directory;
         pane.setCwd(file.directory);
@@ -786,8 +801,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       }
       if (file && !file.mission) {
         failed = !!file.failed;
-        const { output, listing, hunt } = file;
-        setHistory(previous => [...previous.slice(-49), { line, cwd, output, listing, hunt }]);
+        const { output, listing, hunt, actions } = file;
+        setHistory(previous => [...previous.slice(-49), { line, cwd, output, listing, hunt, actions }]);
         continue;
       }
       const submission = /^submit(?:\s+(.+))?$/i.exec(line);
@@ -815,9 +830,9 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       let output = "";
       let actions: string[] | undefined;
       if (name === "help") {
-        output = helpText;
+        output = helpText(!!currentPlayer?.completedAt);
       } else if (name === "man" || name.startsWith("man ")) {
-        ({ output, failed } = manualPage(name.slice(4).trim()));
+        ({ output, failed } = manualPage(name.slice(4).trim(), !!currentPlayer?.completedAt));
       } else if (name === "theme" || name.startsWith("theme ")) {
         const next = name.slice(6).trim();
         if (next === "sunrise" && !currentPlayer?.completedAt) {
@@ -863,7 +878,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           output = `Unknown command or section: ${line}. Try help.`;
         }
       }
-      setHistory(previous => [...previous.slice(-49), { line, cwd, output, actions }]);
+      const hunt = !!currentPlayer?.completedAt && (name === "help" || name === "man vault");
+      setHistory(previous => [...previous.slice(-49), { line, cwd, output, actions, hunt }]);
       if (!dialog.current?.open) break;
     }
   }
@@ -966,7 +982,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             </div>
           )}
         </div>
-        <TerminalPrompt shell={pane} run={send} action={player?.briefing?.action} />
+        <TerminalPrompt shell={pane} run={send} player={player} />
         <div className="terminal-dock">
           <div className="terminal-quick">
             {(player ? ["missions", "hint", "help"] : ["ls", "help", "cheatsheet", "hunt"]).map(command => (

@@ -35,6 +35,6 @@ export function subscribeToPingPreferences(refresh: () => void) {
   return () => window.removeEventListener("ping:preferences", refresh);
 }
 
-export function notifyPing(...[action, detail]: ["home" | "skills" | "projects" | "journey", string] | ["contact" | "email-copied" | "arcade"]) {
+export function notifyPing(...[action, detail]: ["home" | "skills" | "projects" | "journey" | "rewards", string] | ["contact" | "email-copied" | "arcade"]) {
   window.dispatchEvent(new CustomEvent(`ping:${action}`, { detail }));
 }

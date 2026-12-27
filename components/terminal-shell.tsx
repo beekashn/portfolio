@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { completionDirectory, completions, type Listing } from "@/lib/terminal-commands";
-import type { HuntReply } from "@/lib/hunt-terminal";
+import { completionDirectory, completions, vaultPath, type Listing } from "@/lib/terminal-commands";
+import type { HuntReply, Progress } from "@/lib/hunt-terminal";
 import { profile } from "@/lib/site-data";
 
 export type TerminalEntry = HuntReply & { line: string; cwd: string; listing?: Listing; hunt?: boolean; board?: boolean };
@@ -44,7 +44,8 @@ export function useShell(id: number, { login, split, mobileLog, expanded }: Layo
   const bootRequested = useRef(false);
   const setQuery = useCallback((text: string) => setEdit({ text }), []);
   const resetPlayer = useCallback(() => {
-    setHistory(entries => entries.filter(entry => !entry.hunt));
+    setHistory(entries => entries.filter(entry => !entry.hunt && entry.cwd !== vaultPath));
+    setCwd(path => path === vaultPath ? "/" : path);
     setQuery("");
   }, [setQuery]);
 
@@ -106,10 +107,10 @@ export function TerminalWelcome({ run, showWelcome }: { run: (line: string) => v
   );
 }
 
-export function TerminalPrompt({ shell, run, action }: {
+export function TerminalPrompt({ shell, run, player }: {
   shell: ReturnType<typeof useShell>;
   run: (line: string) => void;
-  action?: string;
+  player: Progress | null;
 }) {
   const { id, input, history, edit, setEdit, setQuery } = shell;
   const { text, search, cycle, recall } = edit;
@@ -119,8 +120,8 @@ export function TerminalPrompt({ shell, run, action }: {
   const [atEnd, setAtEnd] = useState(true);
   const partial = text.split(/;|&&|\|\|/).pop()!.trimStart();
   const prefix = text.slice(0, text.length - partial.length);
-  const cwd = prefix && !search ? completionDirectory(text, shell.cwd) : shell.cwd;
-  const choices = cycle?.choices ?? (search ? [] : completions(partial, cwd, action)
+  const cwd = prefix && !search ? completionDirectory(text, shell.cwd, player) : shell.cwd;
+  const choices = cycle?.choices ?? (search ? [] : completions(partial, cwd, player)
     .filter(choice => prefix.length + choice.length <= 160));
   const suffix = !cycle && atEnd && choices.length ? suggest(choices, lines).slice(partial.length) : "";
 

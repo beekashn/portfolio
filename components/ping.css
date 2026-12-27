@@ -28,7 +28,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ping[data-stop="home"]:not([data-ready]) .ping-guide { visibility: hidden; }
+  .ping:is([data-stop="home"], [data-stop="orbit"]):not([data-ready]) .ping-guide { visibility: hidden; }
+  .ping[data-entering] .ping-guide { transition: none; }
   .ping-bot {
     transition: rotate .25s var(--ease-out);
     animation: ping-float 2.6s ease-in-out infinite, ping-blink 4.8s step-end infinite;

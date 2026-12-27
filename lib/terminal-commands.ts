@@ -1,4 +1,5 @@
 import { projects } from "./projects";
+import type { Progress } from "./hunt-terminal";
 import { contactEmail, education, experience, githubUrl, linkedinUrl, navItems, profile, skillGroups, stats } from "./site-data";
 
 export const sections = [{ id: "home", label: "Home" }, ...navItems];
@@ -29,7 +30,7 @@ const manual = [
   ["profile", "View stats and leaderboard settings", "Join or leave the public leaderboard without losing progress."],
   ["stats", "View hunt statistics", "See elapsed time, attempts, accuracy and the share of players who solved each mission. Time includes breaks."],
   ["badges", "View earned and locked badges", "Open your profile to see badge milestones."],
-  ["rewards", "View completion rewards", "Solve all eight missions to unlock the Sunrise theme, a completion certificate and a shareable achievement card."],
+  ["rewards", "View completion rewards", "Solve all eight missions to unlock your completion certificate and the Sunrise theme."],
   ["memories", "Read Ping’s recovered memories", "Replay the story fragments earned from solved missions."],
   ["ping.echo()", "Read the console transmission", "Run this here or in the browser console when the active mission asks for it."],
   ["listen", "Listen to Ping’s headset", "Play the transmission when your active mission unlocks it."],
@@ -54,12 +55,16 @@ const shortcuts = [
   ["↑ / ↓", "Recall commands or return to your draft."],
 ];
 
-export const helpText = [...manual, ...shortcuts].map(([usage, summary]) => usage.padEnd(18) + summary).join("\n");
+const vaultManual = ["vault", "Open the secret Vault", "Visit your recovered memories and rewards. Use ls -a ~ to find .vault/."];
+export function helpText(unlocked: boolean) {
+  const pages = unlocked ? [...manual, vaultManual] : manual;
+  return [...pages, ...shortcuts].map(([usage, summary]) => usage.padEnd(18) + summary).join("\n");
+}
 
-export function manualPage(command: string) {
+export function manualPage(command: string, unlocked = false) {
   if (!command) return { failed: true, output: "Usage: man <command>\nTry man theme or man split." };
   const key = Object.hasOwn(aliases, command) ? aliases[command] : command;
-  const page = manual[commands.indexOf(key)];
+  const page = unlocked && key === "vault" ? vaultManual : manual[commands.indexOf(key)];
   return page ? { failed: false, output: `${page[0]}  ·  ${page[1]}\n${page[2]}` }
     : { failed: true, output: `No manual for “${command}”. Try help.` };
 }
@@ -104,18 +109,21 @@ for (const { id, title, description, stack, highlights } of projects) {
 
 const folders = sections.map(({ id }) => id);
 const hidden = ".classified";
+export const vaultPath = "/.vault";
+const vaultGuide = "Run vault to open your memories and rewards. Use cd .. to return to the portfolio.";
 const missionFiles = ["memory.log", "shore.txt", "core.log"];
 
-function isFolder(path: string) {
-  return path === "/" || path === "/" + hidden || folders.includes(path.slice(1));
+function isFolder(path: string, player?: Progress | null) {
+  return path === "/" || path === "/" + hidden || folders.includes(path.slice(1))
+    || (path === vaultPath && !!player?.completedAt);
 }
 
 // Only resolve paths inside the in-memory portfolio.
-function resolvePath(cwd: string, input: string) {
+function resolvePath(cwd: string, input: string, player?: Progress | null) {
   const absolute = input.startsWith("/") || input === "~" || input.startsWith("~/");
   let path = absolute ? "/" : cwd;
   for (const part of input.replace(/^~(?=\/|$)/, "").split("/")) {
-    if (!isFolder(path)) return;
+    if (!isFolder(path, player)) return;
     if (!part || part === ".") continue;
     if (part === "..") path = path.slice(0, path.lastIndexOf("/")) || "/";
     else path = path === "/" ? "/" + part : path + "/" + part;
@@ -125,12 +133,16 @@ function resolvePath(cwd: string, input: string) {
 
 export type Listing = { path: string; names: string[] };
 
-export function listDirectory(path: string, all = false, action?: string): Listing {
+export function listDirectory(path: string, all = false, player?: Progress | null): Listing {
   if (path === "/") {
-    const names = all ? [...folders, hidden] : folders;
+    const names = [...folders];
+    if (all) names.push(hidden);
+    if (all && player?.completedAt) names.push(vaultPath.slice(1));
     return { path, names: names.map(name => name + "/") };
   }
+  if (path === vaultPath && player?.completedAt) return { path, names: ["readme.txt", "memories.log"] };
   if (path === "/" + hidden) {
+    const action = player?.briefing?.action;
     const names = ["memory.log"];
     if (action?.startsWith("cat ") && action !== "cat memory.log") names.push(action.slice(4));
     return { path, names };
@@ -139,13 +151,13 @@ export function listDirectory(path: string, all = false, action?: string): Listi
   return { path, names };
 }
 
-function treeText({ path, names }: Listing, action?: string) {
+function treeText({ path, names }: Listing, player?: Progress | null) {
   const lines = [path === "/" ? "portfolio/" : path.slice(1) + "/"];
   names.forEach((name, i) => {
     const last = i === names.length - 1;
     lines.push((last ? "└── " : "├── ") + name);
     if (!name.endsWith("/")) return;
-    const children = listDirectory("/" + name.slice(0, -1), false, action).names;
+    const children = listDirectory("/" + name.slice(0, -1), false, player).names;
     children.forEach((child, j) => {
       lines.push((last ? "    " : "│   ") + (j === children.length - 1 ? "└── " : "├── ") + child);
     });
@@ -159,10 +171,11 @@ type FileResult = {
   directory?: string;
   listing?: Listing;
   mission?: string;
+  actions?: string[];
   hunt?: boolean;
 };
 
-export function fileCommand(line: string, cwd: string, action?: string): FileResult | undefined {
+export function fileCommand(line: string, cwd: string, player?: Progress | null): FileResult | undefined {
   const [cmd, ...args] = line.split(/\s+/);
   if (cmd === "pwd") return { output: args.length ? "Usage: pwd" : cwd, failed: !!args.length };
   if (!["cd", "ls", "cat", "tree"].includes(cmd)) return;
@@ -173,18 +186,27 @@ export function fileCommand(line: string, cwd: string, action?: string): FileRes
   // Mission shortcuts from Ping and saved hints work from any directory.
   const shortcut = cmd === "cat" && missionFiles.includes(input);
   const path = shortcut ? "/" + hidden + "/" + input
-    : resolvePath(input.startsWith(hidden + "/") ? "/" : cwd, input);
+    : resolvePath(input.startsWith(hidden + "/") ? "/" : cwd, input, player);
   if (!path) return { failed: true, output: `${cmd}: ${input}: invalid path` };
-  if (isFolder(path)) {
+  if (isFolder(path, player)) {
+    if (cmd === "cd" && path === vaultPath) {
+      return { output: vaultGuide, directory: path, hunt: true, actions: ["vault", "ls"] };
+    }
     if (cmd === "cd") return {
       output: "", directory: path, mission: path === "/" + hidden ? hidden : undefined,
     };
     if (cmd === "cat") return { failed: true, output: `cat: ${input} is a directory. Try ls ${input}.` };
-    const listing = listDirectory(path, all, action);
-    const hunt = path === "/" + hidden || (path === "/" && all);
-    return cmd === "tree" ? { output: treeText(listing, action), hunt } : { output: "", listing, hunt };
+    const listing = listDirectory(path, all, player);
+    const hunt = path === vaultPath || path === "/" + hidden || (path === "/" && all);
+    return cmd === "tree" ? { output: treeText(listing, player), hunt } : { output: "", listing, hunt };
   }
   const name = path.slice(path.lastIndexOf("/") + 1);
+  if (player?.completedAt && path.startsWith(vaultPath + "/") && listDirectory(vaultPath, false, player).names.includes(name)) {
+    if (cmd === "cd") return { failed: true, output: `cd: ${input} is a file. Try cat ${input}.`, hunt: true };
+    if (cmd !== "cat") return { output: name, hunt: true };
+    return name === "memories.log" ? { output: "", mission: "memories" }
+      : { output: vaultGuide, hunt: true, actions: ["vault"] };
+  }
   const mission = path === "/" + hidden + "/" + name && missionFiles.includes(name);
   const content = files.get(path);
   if (content === undefined && !mission) return { failed: true, output: `${cmd}: ${input}: no such file or directory. Try ls.` };
@@ -193,7 +215,7 @@ export function fileCommand(line: string, cwd: string, action?: string): FileRes
   return { output: cmd === "cat" ? content ?? "" : name, hunt: mission };
 }
 
-export function completions(query: string, cwd: string, action?: string) {
+export function completions(query: string, cwd: string, player?: Progress | null) {
   const prefix = query.trimStart().toLowerCase();
   if (!prefix || /^submit\s/.test(prefix)) return [];
   const match = /^(cd|ls|tree|cat|open)\s+(-a\s+)?(\S*)$/.exec(prefix);
@@ -201,25 +223,28 @@ export function completions(query: string, cwd: string, action?: string) {
     const [, cmd, flag, input] = match;
     const base = input.slice(0, input.lastIndexOf("/") + 1);
     const start = prefix.slice(0, prefix.length - input.length);
-    const path = resolvePath(cmd === "open" || base === ".classified/" ? "/" : cwd, base);
-    if (!path || !isFolder(path)) return [];
+    const path = resolvePath(cmd === "open" || base === ".classified/" ? "/" : cwd, base, player);
+    if (!path || !isFolder(path, player)) return [];
     const showHidden = cmd !== "open" && input.slice(base.length).startsWith(".");
-    const { names } = listDirectory(path, showHidden, action);
+    const { names } = listDirectory(path, showHidden, player);
     const options = new Set<string>();
     if (cmd === "cat") {
       if (path === "/") {
         for (const file of files.keys()) options.add(base + file.slice(1));
         if (showHidden) {
-          for (const file of listDirectory("/.classified", false, action).names) options.add(base + ".classified/" + file);
+          for (const folder of names.filter(name => name.startsWith("."))) {
+            for (const file of listDirectory("/" + folder.slice(0, -1), false, player).names) options.add(base + folder + file);
+          }
         }
       } else {
         for (const file of names) options.add(base + file);
       }
       if (!base) {
-        for (const file of listDirectory("/.classified", false, action).names) options.add(file);
+        for (const file of listDirectory("/.classified", false, player).names) options.add(file);
       }
     } else {
       const list = cmd === "ls" || cmd === "tree";
+      if (cmd === "open" && player?.completedAt && path === "/") options.add(base + vaultPath.slice(1));
       if (list && !flag && !base) options.add("-a");
       for (const name of names) {
         if (list || name.endsWith("/")) options.add(base + name.replace(/\/$/, ""));
@@ -232,6 +257,7 @@ export function completions(query: string, cwd: string, action?: string) {
     return [...options].filter(value => value.startsWith(input) && value !== input).map(value => start + value);
   }
   const candidates = [
+    ...(player?.completedAt ? ["vault", "man vault"] : []),
     ...commands, "ls -a", "tree -a", "split close", ...folders,
     ...themes.map(theme => "theme " + theme),
     ...commands.map(command => "man " + command),
@@ -240,14 +266,14 @@ export function completions(query: string, cwd: string, action?: string) {
 }
 
 // Predict directory changes for completion only. Never execute a command while typing.
-export function completionDirectory(text: string, cwd: string) {
+export function completionDirectory(text: string, cwd: string, player?: Progress | null) {
   const parts = commandParts(text);
   if (!parts) return cwd;
   let failed = false;
   for (const { line, operator } of parts.slice(0, -1)) {
     if (!shouldRun(operator, failed)) continue;
     const name = line.toLowerCase();
-    const file = fileCommand(name, cwd);
+    const file = fileCommand(name, cwd, player);
     failed = !!file?.failed;
     if (name === "boot") cwd = "/";
     else if (file?.directory) cwd = file.directory;
