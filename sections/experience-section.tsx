@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { Download, Minus, Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import CountUp from "@/components/CountUp";
+import { HuntTrace } from "@/components/hunt-trace";
 import { SectionReveal } from "@/components/section-reveal";
 import { cvLink, education, experience, sectionNumber } from "@/lib/site-data";
 import { notifyPing, pingPreference } from "@/lib/ping";
@@ -127,6 +128,7 @@ export function ExperienceSection() {
                   </p>
                   <h3 data-length={item.title.length > 40 ? "long" : item.title.length > 20 ? "medium" : "short"}>{item.title}</h3>
                   <p className="journey-place">{item.meta.replace(" | ", " · ")}</p>
+                  <HuntTrace stop={item.milestone} />
                 </div>
                 <div className="journey-copy">
                   <p>{item.summary}</p>

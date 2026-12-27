@@ -9,29 +9,40 @@ export type HuntReply = {
   masked?: boolean;
 };
 
-type Mission = { id: number; title: string; difficulty: string; points: number; solved: boolean };
-export type Progress = { username: string; xp: number; completed: number; missions: Mission[] };
+export type Briefing = { text: string; action: string; data?: string; traces?: Record<string, string> };
+type Mission = { id: number; title: string; difficulty: string; points: number; solved: boolean; memory?: string };
+export type Progress = { username: string; xp: number; completed: number; missions: Mission[]; briefing?: Briefing };
 
 const signIn: HuntReply = {
   output: "Operation Lost Ping\nSign in to save your progress across devices.",
   auth: "login",
 };
-const usage = "Type submit BIKASH{your_answer} with the word you recovered.";
+const usage = "Type submit BIKASH{your_answer} using lowercase letters or digits.";
 const complete = "All available missions solved.";
 
-export async function runHunt(command: string, flag: string, getProgress: () => Promise<Progress | null>): Promise<HuntReply> {
+export async function runHunt(
+  command: string,
+  flag: string,
+  getProgress: (refresh?: boolean) => Promise<Progress | null>,
+  focusMode = false,
+): Promise<HuntReply> {
   if (command === ".classified") {
+    const action = (await getProgress())?.briefing?.action;
+    if (action?.startsWith("cat ")) return {
+      output: "memory.log   " + action.slice(4),
+      actions: [action, "hunt"],
+    };
     return {
       output: "",
       ping: "I lost part of my memory on the way to Pokhara. Can you read the last transmission?",
       actions: ["cat memory.log", "hunt"],
     };
   }
-  if (command === "cat memory.log" || command === "cat .classified/memory.log") {
+  if (command === "cat memory.log") {
     return {
       output: "Six packets arrived out of order.",
       packets: [["03", "G"], ["01", "S"], ["05", "A"], ["06", "L"], ["04", "N"], ["02", "I"]],
-      instructions: "Rebuild the word in lowercase. " + usage,
+      instructions: "Rebuild the word. " + usage,
       actions: ["submit", "hint", "hunt status"],
     };
   }
@@ -50,12 +61,18 @@ export async function runHunt(command: string, flag: string, getProgress: () => 
     const result = await response.json();
     switch (result.status) {
       case "hint": return { output: result.hint ?? "No hint available.", actions: ["submit"] };
-      case "solved": return {
-        output: result.title ?? "Flag accepted",
-        reward: result.points,
-        ping: "I remember that transmission now!",
-      };
-      case "incorrect": return { output: "That flag didn’t match. Check the packet order.", actions: ["submit", "hint"] };
+      case "solved": {
+        // The solve is committed even if the follow-up progress request fails.
+        const player = await getProgress(true).catch(() => null);
+        const solved = player?.missions.find(mission => mission.solved && mission.title === result.title);
+        return {
+          output: result.title ?? "Flag accepted",
+          reward: result.points,
+          ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
+          actions: solved?.id === 8 ? ["memories", "hunt status"] : ["hunt", "missions"],
+        };
+      }
+      case "incorrect": return { output: "That flag didn’t match the active mission.", actions: ["submit", "hint", "hunt"] };
       case "complete": return { output: complete, actions: ["hunt status"] };
       default: return { output: usage };
     }
@@ -63,11 +80,31 @@ export async function runHunt(command: string, flag: string, getProgress: () => 
 
   const progress = await getProgress();
   if (!progress) return signIn;
-  const { username, xp, completed, missions } = progress;
+  const { username, xp, completed, missions, briefing } = progress;
   if (command === "whoami" || command === "logout") {
     return { output: `Signed in as @${username}`, auth: "logout" };
   }
   const current = missions.find(mission => !mission.solved);
+  const needsInteractive = focusMode && briefing?.action.startsWith("cd ");
+  const ending = missions.find(mission => mission.id === 8 && mission.solved)?.memory;
+  if (command === "memories" || command === "cat core.log") {
+    const archive = missions.filter(mission => mission.memory)
+      .map(mission => `[${String(mission.id).padStart(2, "0")}] ${mission.memory}`).join("\n");
+    if (command === "memories") return {
+      output: archive || "No memories recovered yet.",
+      actions: ["hunt"],
+    };
+    if (briefing?.action === command) return {
+      output: [briefing.text, briefing.data, archive].join("\n\n"),
+      actions: ["submit", "hint"],
+    };
+  }
+  if (command.startsWith("cat ") || command === "listen" || command === "ping.echo()") {
+    if (briefing?.action !== command || !briefing.data) {
+      return { output: "That transmission isn’t active. Run hunt for your current clue.", actions: ["hunt"] };
+    }
+    return { output: briefing.text + "\n\n" + briefing.data, actions: ["submit", "hint"] };
+  }
   const lines = command === "hunt status"
     ? [`${completed}/${missions.length} solved   ·   ${xp} XP`]
     : ["Operation Lost Ping", `@${username} · ${xp} XP · ${completed}/${missions.length} solved`];
@@ -80,11 +117,16 @@ export async function runHunt(command: string, flag: string, getProgress: () => 
     lines.push(`Next · ${current.title} · ${current.points} XP`);
   }
   if (!missions.length) lines.push("Waiting for the first transmission.");
-  else if (!current) lines.push(complete);
-  else if (current.id === 1) lines.push("Look for a hidden directory with ls -a.");
-  if (command === "hunt status" && !current) return { output: lines.join("\n") };
-  const actions = current?.id === 1 ? ["ls -a"] : [];
+  else if (!current) lines.push(ending ? "Ping is home. All memories restored." : complete);
+  else if (briefing && command !== "missions") {
+    lines.push(briefing.text);
+    if (needsInteractive) lines.push("Run interactive to leave Focus Mode, then reopen the terminal and run hunt.");
+    else if (briefing.action.startsWith("cd ")) lines.push("Reopen the terminal with Ctrl / Cmd + K or hold Ping.");
+    if (command === "hunt") lines.push(usage);
+  }
+  const actions = briefing && command !== "missions" ? [needsInteractive ? "interactive" : briefing.action] : [];
   actions.push(command === "missions" ? "hunt status" : "missions");
   if (current) actions.push("hint", "submit");
-  return { output: lines.join("\n"), actions };
+  if (completed) actions.push("memories");
+  return { output: lines.join("\n"), actions, ping: command === "hunt" ? ending : undefined };
 }

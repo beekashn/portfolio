@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { MorseGuide } from "./morse-guide";
+import { HuntProgress, type MissionState } from "./hunt-trace";
 import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import { Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
@@ -61,10 +62,9 @@ function isCheatSheet(name: string) {
   return name === "cheatsheet" || name === "secrets" || name === "?";
 }
 
-const huntCommands = new Set(["hunt", "hunt status", "missions", "whoami", "logout", "hint",
-  ".classified", "cat memory.log", "cat .classified/memory.log"]);
+const huntCommands = new Set(["hunt", "hunt status", "missions", "memories", "whoami", "logout", "hint",
+  ".classified", "cat memory.log", "cat shore.txt", "cat core.log", "ping.echo()", "listen"]);
 
-type MissionState = Progress | null | "error" | undefined;
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
 const minLogWidth = 264;
 
@@ -77,7 +77,11 @@ function MissionLog({ progress, login, run, signIn }: {
   const current = progress && progress !== "error" ? progress.missions.find(mission => !mission.solved) : null;
   return (
     <aside className="mission-log" id="mission-log" aria-label="Mission log" data-lenis-prevent>
-      <div className="mission-scene" aria-hidden="true" />
+      {current?.id === 7 ? (
+        <button type="button" className="mission-scene" onClick={() => run("listen")} aria-label="Listen to Ping’s last transmission">
+          <span>Listen to Ping</span>
+        </button>
+      ) : <div className="mission-scene" aria-hidden="true" />}
       <div className="mission-details">
         <div className="mission-heading">
           <h2>Mission log</h2>
@@ -111,16 +115,23 @@ function MissionLog({ progress, login, run, signIn }: {
           ) : (
             <>
               <progress aria-label="Missions solved" value={progress.completed} max={progress.missions.length || 1} />
+              {progress.missions.some(mission => mission.id === 8 && mission.solved) && (
+                <button type="button" className="mission-ending" onClick={() => run("hunt")}>
+                  <CircleCheck size={16} /> Ping is home · Replay ending
+                </button>
+              )}
               <ul>
                 {progress.missions.map(mission => {
                   const Icon = mission.solved ? CircleCheck : mission === current ? Circle : Lock;
                   return (
-                    <li key={mission.id} data-solved={mission.solved}>
+                    <li key={mission.id} data-solved={mission.solved} aria-current={mission === current ? "step" : undefined}>
                       <Icon size={17} aria-hidden="true" />
                       <div>
                         <strong>
                           <span className="sr-only">{mission.solved ? "Solved" : mission === current ? "Current" : "Locked"} · </span>
-                          {mission.title}
+                          {mission === current ? (
+                            <button type="button" onClick={() => run("hunt")}>{mission.title} <ChevronRight size={14} /></button>
+                          ) : mission.title}
                         </strong>
                         <p>{mission.difficulty} · {mission.points} XP</p>
                       </div>
@@ -129,8 +140,9 @@ function MissionLog({ progress, login, run, signIn }: {
                 })}
               </ul>
               <div className="mission-foot">
-                {current ? <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>
-                  : progress.missions.length ? "All available missions solved." : "Waiting for the first transmission."}
+                {current && <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>}
+                {progress.completed > 0 && <button type="button" onClick={() => run("memories")}>Memories</button>}
+                {!progress.missions.length && "Waiting for the first transmission."}
               </div>
             </>
           )}
@@ -235,7 +247,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [expanded, setExpanded] = useState(false);
   const [showLog, setShowLog] = useState(true);
   const [mobileLog, setMobileLog] = useState(false);
-  const [progress, setProgress] = useState<MissionState>();
+  const [progress, setProgress] = useContext(HuntProgress);
   const account = useRef<HTMLDetailsElement>(null);
   const loginWindow = useRef<Window | null>(null);
   const [login, setLogin] = useState<LoginState>("idle");
@@ -244,8 +256,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const input = useRef<HTMLInputElement>(null);
   const loading = useRef<Promise<Progress | null> | null>(null);
 
-  const getProgress = useCallback(() => {
-    if (loading.current) return loading.current;
+  const getProgress = useCallback((refresh = false) => {
+    if (!refresh && loading.current) return loading.current;
     const request: Promise<Progress | null> = fetch("/api/hunt", { cache: "no-store" })
       .then(async response => {
         if (!response.ok) throw new Error("Hunt unavailable");
@@ -261,7 +273,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       .finally(() => { if (loading.current === request) loading.current = null; });
     loading.current = request;
     return request;
-  }, []);
+  }, [setProgress]);
 
   function signIn() {
     if (login === "verifying") return;
@@ -308,8 +320,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         return;
       }
       setLogin("verifying");
-      loading.current = null;
-      getProgress().then(player => {
+      getProgress(true).then(player => {
         setLogin(player ? "verified" : "idle");
         if (!player) setAuthError("GitHub sign-in didn’t finish. Try again.");
       }).catch(() => {
@@ -414,14 +425,20 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     if (!screen) return;
     const latest = screen.querySelector<HTMLElement>('[role="log"] > :last-child');
     if (latest && (latest.querySelector(".terminal-guide") || latest.offsetHeight > screen.clientHeight)) {
-      latest.scrollIntoView({ block: "start" });
-    }
-    else screen.scrollTop = screen.scrollHeight;
+      screen.scrollTop = latest.offsetTop;
+    } else screen.scrollTop = screen.scrollHeight;
   }, [history, showLog, mobileLog, expanded]);
+
+  const echo = useEffectEvent(() => {
+    const briefing = progress && progress !== "error" ? progress.briefing : undefined;
+    console.log(briefing?.action === "ping.echo()" ? briefing.data : "No echo on this channel. Run hunt in the portfolio terminal.");
+  });
 
   useEffect(() => {
     const commands = {
+      echo: () => echo(),
       help: () => console.table({
+        "ping.echo()": "Listen for an active Lost Ping transmission",
         "ping.skills()": "Explore Bikash’s tech stack",
         "ping.projects()": "Browse projects and their tools",
         "ping.cheatsheet()": "Discover hidden interactions and shortcuts",
@@ -523,7 +540,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       return;
     }
 
-    const name = commandName(line);
+    const name = commandName(line).replace(/^cat \.classified\//, "cat ");
     const submission = /^submit(?:\s+(.+))?$/i.exec(line);
     if (submission || huntCommands.has(name)) {
       setShowLog(true);
@@ -531,14 +548,11 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       const pending = { line: submission ? "submit" : line, masked: !!submission?.[1], output: "Reading transmission…" };
       setHistory(previous => [...previous.slice(-49), pending]);
       function finish(reply: HuntReply) {
-        if (reply.reward !== undefined) {
-          loading.current = null;
-          void getProgress().catch(() => {});
-        } else if (reply.auth === "login") setProgress(null);
+        if (reply.auth === "login") setProgress(null);
         setHistory(previous => previous.map(entry => entry === pending ? { ...entry, ...reply } : entry));
       }
       import("@/lib/hunt-terminal")
-        .then(({ runHunt }) => runHunt(submission ? "submit" : name, submission?.[1] ?? "", getProgress))
+        .then(({ runHunt }) => runHunt(submission ? "submit" : name, submission?.[1] ?? "", getProgress, focusMode))
         .then(finish)
         .catch(() => finish({ output: "Couldn’t reach the hunt. Try hunt status again." }));
       return;
@@ -557,6 +571,9 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         "hunt          Open Operation Lost Ping",
         "hunt status   Check progress and XP",
         "missions      List available missions",
+        "memories      Read Ping’s recovered memories",
+        "ping.echo()   Read the console transmission",
+        "listen        Listen to Ping’s headset",
         "hint          Reveal a hint for your current mission",
         "submit <flag> Check a recovered flag",
         "whoami        Show your hunt account",
@@ -717,7 +734,9 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                     <div className="terminal-guide" onClick={event => event.stopPropagation()}>
                       {Object.entries(cheatSheet).map(([title, tips]) => (
                         <details key={title} onToggle={event => {
-                          if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: "start" });
+                          if (event.currentTarget.open && viewport.current) {
+                            viewport.current.scrollTop = event.currentTarget.offsetTop;
+                          }
                         }}>
                           <summary>{title}</summary>
                           <ul>{tips.map(tip => <li key={tip}>{tip}</li>)}</ul>
@@ -779,7 +798,10 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                 event.preventDefault();
                 resizeLog(logWidth + (event.key === "ArrowLeft" ? 24 : -24));
               }} />
-            <MissionLog progress={progress} login={login} run={run} signIn={signIn} />
+            <MissionLog progress={progress} login={login} signIn={signIn} run={line => {
+              run(line);
+              requestAnimationFrame(() => input.current?.focus());
+            }} />
           </>
         )}
       </dialog>
