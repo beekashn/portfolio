@@ -272,17 +272,6 @@ function createScene(ctx: CanvasRenderingContext2D, completed: number) {
   };
 }
 
-export function drawHomecoming(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, scale: number) {
-  const scene = document.createElement("canvas");
-  scene.width = width / scale;
-  scene.height = height;
-  const brush = scene.getContext("2d");
-  if (!brush) throw new Error("Canvas unavailable");
-  createScene(brush, 8)(0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(scene, x, y, width, height * scale);
-}
-
 export default function MissionScene({ completed }: { completed: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
 

@@ -1,5 +1,20 @@
 import { REDUCED_MOTION } from "@/lib/gsap";
 
+// 9 × 20 atlas. The first five rows track the pointer, the next five blink.
+export function poses(firstRow: number, length: number) {
+  return Array.from({ length }, (_, i) => ({
+    backgroundPosition: `${(i % 9) * 100 / 8}% ${(firstRow + Math.floor(i / 9)) * 100 / 19}%`,
+    easing: "step-end",
+  }));
+}
+
+export const wave = poses(10, 36);
+
+export function lookAtPointer(ping: HTMLElement, x: number, y: number) {
+  ping.style.setProperty("--col", String(Math.round(4 + 4 * Math.tanh(x / window.innerWidth * 2))));
+  ping.style.setProperty("--row", String(Math.round(2 + 2 * Math.tanh(y / window.innerHeight * 3))));
+}
+
 const reactionSheet = "/images/ping/ping-reactions.webp";
 let decodedReactions: Promise<HTMLImageElement> | undefined;
 

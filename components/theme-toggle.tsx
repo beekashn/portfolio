@@ -2,18 +2,13 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { usePokharaSky } from "./theme-provider";
-
-function subscribe() {
-  return () => {};
-}
+import { useHydrated, usePokharaSky } from "./theme-provider";
 
 export function useThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const { sky, seek } = usePokharaSky();
-  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+  const mounted = useHydrated();
   const isDark = mounted && (sky?.night ?? resolvedTheme === "dark");
 
   async function toggleTheme(button: HTMLButtonElement, beforeChange?: () => void) {

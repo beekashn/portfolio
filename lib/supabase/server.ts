@@ -18,7 +18,7 @@ export function huntRedirect(location: string) {
 }
 
 // Route handlers own refresh and cookie writes. There is no browser auth client.
-export async function huntClient() {
+export async function huntClient(readOnly = false) {
   const store = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -29,6 +29,8 @@ export async function huntClient() {
         encode: "tokens-only",
         getAll: () => store.getAll(),
         setAll(changes) {
+          // Only route handlers can persist refreshed cookies.
+          if (readOnly) return;
           for (const { name, value, options } of changes) store.set(name, value, options);
         },
       },
@@ -36,8 +38,8 @@ export async function huntClient() {
   );
 }
 
-export async function huntPlayer() {
-  const supabase = await huntClient();
+export async function huntPlayer(readOnly = false) {
+  const supabase = await huntClient(readOnly);
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error && !isAuthSessionMissingError(error) && error.status !== 401 && error.status !== 403) {
     return new Response(null, { status: 503, headers: privateHeaders });

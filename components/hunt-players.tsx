@@ -7,7 +7,7 @@ import type { Progress } from "@/lib/hunt-terminal";
 
 const icons = [Waves, Radio, Compass, History, Award, Trophy];
 
-function Badges({ completed, earnedOnly = false }: { completed: number; earnedOnly?: boolean }) {
+export function Badges({ completed, earnedOnly = false }: { completed: number; earnedOnly?: boolean }) {
   const count = badges.filter(badge => completed >= badge.at).length;
   if (earnedOnly && !count) return <p>No badges yet.</p>;
   return (
@@ -53,7 +53,7 @@ function elapsed(start: string, end: string) {
   return [hours && hours + "h", (hours || minutes) && minutes + "m", seconds % 60 + "s"].filter(Boolean).join(" ");
 }
 
-export function HuntStats({ player, back }: { player: Progress; back: () => void }) {
+export function useHuntStats(completed: number) {
   const [stats, setStats] = useState<Statistics | "error">();
   const [reload, setReload] = useState(0);
 
@@ -67,36 +67,61 @@ export function HuntStats({ player, back }: { player: Progress; back: () => void
       .then(data => { if (!controller.signal.aborted) setStats(data); })
       .catch(() => { if (!controller.signal.aborted) setStats("error"); });
     return () => controller.abort();
-  }, [reload, player.completed]);
+  }, [reload, completed]);
 
+  function refresh() {
+    setStats(undefined);
+    setReload(value => value + 1);
+  }
+
+  return { stats, refresh };
+}
+
+export function HuntMetrics({ stats, completedAt }: { stats: Statistics; completedAt?: string }) {
+  return (
+    <dl>
+      {completedAt && <div><dt>Completed</dt><dd>{new Date(completedAt).toLocaleDateString("en-GB", {
+        day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kathmandu",
+      })}</dd></div>}
+      <div>
+        <dt>{completedAt ? "Time taken" : "Elapsed"}{stats.estimated && " (est.)"}</dt>
+        <dd>{stats.startedAt ? elapsed(stats.startedAt, completedAt ?? stats.asOf) : "Not started"}</dd>
+      </div>
+      <div><dt>Attempts</dt><dd>{stats.attempts}</dd></div>
+      <div><dt>Accuracy</dt><dd>{stats.attempts > 0 && `${stats.correct}/${stats.attempts} · `}{percent(stats.correct, stats.attempts)}</dd></div>
+    </dl>
+  );
+}
+
+export function HuntStats({ player, back }: { player: Progress; back: () => void }) {
+  const report = useHuntStats(player.completed);
   return (
     <div className="hunt-players hunt-stats">
       <button type="button" onClick={back}><ChevronLeft size={15} /> Profile</button>
+      <HuntStatsDetails {...report} completedAt={player.completedAt} />
+    </div>
+  );
+}
+
+export function HuntStatsDetails({ completedAt, stats, refresh, title = "Hunt statistics" }: ReturnType<typeof useHuntStats> & {
+  completedAt?: string;
+  title?: string;
+}) {
+  return (
+    <>
       <div className="rank-heading">
-        <h2>Hunt statistics</h2>
-        <button type="button" aria-label="Refresh statistics" disabled={!stats} onClick={() => {
-          setStats(undefined);
-          setReload(value => value + 1);
-        }}><RefreshCw size={15} /></button>
+        <h2>{title}</h2>
+        <button type="button" aria-label="Refresh statistics" disabled={!stats} onClick={refresh}><RefreshCw size={15} /></button>
       </div>
       {!stats ? <p role="status">Loading statistics…</p> : stats === "error" ? (
         <p role="alert">Couldn’t load statistics. Use the refresh button to retry.</p>
       ) : (
-        <>
-          <dl>
-            {player.completedAt && <div><dt>Completed</dt><dd>{new Date(player.completedAt).toLocaleDateString("en-GB", {
-              day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kathmandu",
-            })}</dd></div>}
-            <div>
-              <dt>{player.completedAt ? "Time taken" : "Elapsed"}{stats.estimated && " (est.)"}</dt>
-              <dd>{stats.startedAt ? elapsed(stats.startedAt, player.completedAt ?? stats.asOf) : "Not started"}</dd>
-            </div>
-            <div><dt>Attempts</dt><dd>{stats.attempts}</dd></div>
-            <div><dt>Accuracy</dt><dd>{stats.attempts > 0 && `${stats.correct}/${stats.attempts} · `}{percent(stats.correct, stats.attempts)}</dd></div>
-          </dl>
+        <div className="hunt-stats-content">
+          <HuntMetrics stats={stats} completedAt={completedAt} />
           <small>{stats.estimated
             ? "Your start time wasn’t recorded. This estimate begins at your first saved hint, attempt or solve."
-            : stats.startedAt ? "Time includes breaks between visits." : "Run hunt to start your timer."}</small>
+            : stats.startedAt ? "Time includes breaks between visits."
+              : completedAt ? "Your start time wasn’t recorded." : "Run hunt to start your timer."}</small>
           <h3>Mission solve rates</h3>
           <p>Players who solved each mission out of everyone who tried it. Each player counts once.</p>
           {stats.missions.length ? (
@@ -113,9 +138,9 @@ export function HuntStats({ player, back }: { player: Progress; back: () => void
               </tbody>
             </table>
           ) : <p>No active missions yet.</p>}
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -177,7 +202,7 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
           <button type="button" className="player-rewards" onClick={openRewards}>
             <Trophy size={16} /> View completion rewards <ChevronRight size={15} />
           </button>
-        ) : <p>Finish all eight missions to unlock your certificate, share card and Sunrise theme.</p>}
+        ) : <p>Finish all eight missions to unlock your certificate and the Sunrise theme.</p>}
         <div className="player-privacy">
           <p id="hunt-visibility">{player.listed
             ? "Anyone can see your GitHub username, rank, XP, solve count and badges. Leaving keeps your progress."
