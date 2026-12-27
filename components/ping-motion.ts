@@ -1,4 +1,5 @@
 import { REDUCED_MOTION } from "@/lib/gsap";
+import { pingSheet } from "@/lib/ping-sheets";
 
 // 9 × 20 atlas. The first five rows track the pointer, the next five blink.
 export function poses(firstRow: number, length: number) {
@@ -15,19 +16,18 @@ export function lookAtPointer(ping: HTMLElement, x: number, y: number) {
   ping.style.setProperty("--row", String(Math.round(2 + 2 * Math.tanh(y / window.innerHeight * 3))));
 }
 
-const reactionSheet = "/images/ping/ping-reactions.webp";
-let decodedReactions: Promise<HTMLImageElement> | undefined;
+const decodedReactions = new Map<string, Promise<HTMLImageElement>>();
 
-function loadReactions() {
-  if (!decodedReactions) {
+function loadReactions(src: string) {
+  if (!decodedReactions.has(src)) {
     const sheet = new Image();
-    sheet.src = reactionSheet;
-    decodedReactions = sheet.decode().then(() => sheet, error => {
-      decodedReactions = undefined;
+    sheet.src = src;
+    decodedReactions.set(src, sheet.decode().then(() => sheet, error => {
+      decodedReactions.delete(src);
       throw error;
-    });
+    }));
   }
-  return decodedReactions;
+  return decodedReactions.get(src)!;
 }
 
 const reactionStarts = { surprised: 0, puzzled: 8, stretch: 16, glow: 24, squint: 28 };
@@ -36,7 +36,6 @@ export function reaction(name: keyof typeof reactionStarts) {
   const start = reactionStarts[name];
   const count = start >= 24 ? 4 : 8;
   return Array.from({ length: count }, (_, i) => ({
-    backgroundImage: `url("${reactionSheet}")`,
     backgroundSize: "800% 400%",
     backgroundPosition: `${((start + i) % 8) * 100 / 7}% ${Math.floor(start / 8) * 100 / 3}%`,
     easing: "step-end",
@@ -47,14 +46,16 @@ export function playPingPose(bot: HTMLElement, frames: Keyframe[], duration: num
   if (document.hidden || window.matchMedia(REDUCED_MOTION).matches) return;
   bot.getAnimations().find(animation => animation.id === "ping-pose")?.cancel();
   const timing = { duration, iterations, direction: "alternate", id: "ping-pose" } as const;
-  if (!frames[0]?.backgroundImage) return bot.animate(frames, timing);
+  if (!frames[0]?.backgroundSize) return bot.animate(frames, timing);
 
   // Keep the normal sprite visible while the reaction sheet loads. A drop can cancel this pose.
   const pose = bot.animate([], timing);
   pose.pause();
-  loadReactions().then(() => {
+  loadReactions(pingSheet("reactions", !!bot.closest("[data-golden]"))).then(sheet => {
     if (pose.playState === "idle") return;
-    (pose.effect as KeyframeEffect).setKeyframes(frames);
+    (pose.effect as KeyframeEffect).setKeyframes(frames.map(frame => ({
+      ...frame, backgroundImage: `url("${sheet.src}")`,
+    })));
     pose.play();
   }, () => pose.cancel());
   return pose;

@@ -90,7 +90,7 @@ function MissionLog({ progress, welcome, run }: {
   return (
     <>
       <div className="mission-scene">
-        <MissionScene completed={progress.completed} />
+        <MissionScene completed={progress.completed} golden={progress.golden} />
         {current?.id === 7 && (
           <button type="button" onClick={() => run("listen")} aria-label="Listen to Ping’s last transmission">
             <span>Listen to Ping</span>
@@ -358,7 +358,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const player = progress && progress !== "error" ? progress : null;
   const theme = selectedTheme === "sunrise" && !player?.completedAt ? "classic" : selectedTheme;
   const split = !!player && showLog;
-  const lastPlayer = useRef<string | null>(null);
+  const lastPlayer = useRef<string | null>(player?.username ?? null);
   const account = useRef<HTMLDetailsElement>(null);
   const loginWindow = useRef<Window | null>(null);
   const [login, setLogin] = useState<LoginState>("idle");
@@ -404,6 +404,21 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     loading.current = request;
     return request;
   }, [setProgress, updatePlayer]);
+
+  useEffect(() => {
+    function refresh() {
+      if (!document.hidden && lastPlayer.current) void getProgress().catch(() => {});
+    }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) refresh();
+    }
+    window.addEventListener("pageshow", restored);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("pageshow", restored);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [getProgress]);
 
   function openHuntView(next: HuntView) {
     if (account.current) account.current.open = false;
@@ -768,7 +783,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         failed = !unlocked;
         if (unlocked) openHuntView("rewards");
         const entry: TerminalEntry = { line, cwd, hunt: true, output: unlocked
-          ? "Ping’s Hero · Certificate and Sunrise theme unlocked."
+          ? "Ping’s Hero · Golden Ping, certificate and Sunrise theme unlocked. Run vault to change skins."
           : "Finish all eight missions to unlock your rewards." };
         if (!currentPlayer) {
           entry.output = "Sign in to check your rewards.";
@@ -1001,6 +1016,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       {inspect && <LayoutGrid key={String(focusMode)} close={() => setInspect(false)} />}
       <dialog id="portfolio-terminal" ref={dialog} aria-label="Portfolio terminal" data-lenis-prevent data-no-click-spark
         data-expanded={expanded} data-split={split} data-mobile-log={split && mobileLog} data-theme={theme}
+        data-golden={player?.golden || undefined}
         style={{ "--log-width": `${logWidth}px` } as CSSProperties}
         onClose={() => {
           setPingDrop(null);
