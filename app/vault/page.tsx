@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LetterButton, VaultLetter } from "@/components/vault-letter";
-import { VaultPing } from "./vault-ping";
+import { VaultArrival } from "./vault-arrival";
 import { VaultRewards } from "./vault-rewards";
 import { loadVault } from "@/lib/hunt-progress";
 import VaultSession from "./vault-session";
@@ -44,16 +44,17 @@ export default async function Vault() {
   });
   const date = completionDate("short");
   return (
-    <main className="vault">
-      <VaultSession username={username} completedAt={completedAt} />
+    <VaultSession username={username} completedAt={completedAt} initialGolden={vault.golden}>
       <header className="vault-frame flex items-center gap-3">
         <Link href="/" className="vault-brand" aria-label="Bikash Basaula, portfolio">
           <Image src="/images/portraits/bikash-avatar.webp" alt="" width={28} height={28}
             className="rounded-full outline outline-offset-2 outline-border-strong" />
           <span>Bikash<span className="max-[27rem]:hidden"> Basaula</span><span className="text-signal-foreground">.</span></span>
         </Link>
-        <VaultPing />
-        <a className="vault-back ml-auto" href="/#hunt"><ArrowLeft size={16} /> Back to missions</a>
+        <VaultArrival />
+        <a className="vault-back vault-exit" href="/#hunt" aria-label="Back to missions">
+          <ArrowLeft size={16} /> <span>Back to missions</span>
+        </a>
         <span className="h-5 w-px bg-border-strong" aria-hidden="true" />
         <ThemeToggle />
       </header>
@@ -92,7 +93,7 @@ export default async function Vault() {
       </VaultLetter>
 
       <VaultRewards username={username} xp={xp} completedAt={completedAt} memories={memories} />
-    </main>
+    </VaultSession>
   );
 }
 

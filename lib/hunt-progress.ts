@@ -9,7 +9,8 @@ export async function loadHuntProgress(start = false, readOnly = false): Promise
 
   const { supabase, user } = player;
   const [profile, challenges, clock] = await Promise.all([
-    supabase.from("profiles").select("username,leaderboard_opt_in").eq("id", user.id).single(),
+    // Read the player's row even on pre-skin schemas. Only the fields below leave the server.
+    supabase.from("profiles").select().eq("id", user.id).single(),
     supabase.from("challenges").select("id,title,difficulty,points,solves(solved_at)")
       .eq("active", true).eq("solves.user_id", user.id).order("id"),
     start ? supabase.rpc("start_hunt") : null,
@@ -35,6 +36,7 @@ export async function loadHuntProgress(start = false, readOnly = false): Promise
   return {
     username: profile.data.username,
     listed: profile.data.leaderboard_opt_in,
+    golden: Number.isFinite(lastSolve) && profile.data.golden_ping === true,
     briefing: current ? chapters[current.id]?.briefing : undefined,
     missions,
     completed: solved.length,
@@ -52,6 +54,7 @@ export async function loadVault(readOnly = false) {
 
   return {
     username: progress.username,
+    golden: progress.golden,
     completedAt: progress.completedAt,
     xp: progress.xp,
     memories: progress.missions.filter(mission => mission.memory)

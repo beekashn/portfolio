@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Award, ChartNoAxesColumn, ChevronLeft, ChevronRight, Compass, History, Lock, Radio, RefreshCw, Trophy, Waves } from "lucide-react";
+import { Award, Bot, ChartNoAxesColumn, ChevronLeft, ChevronRight, Compass, History, Lock, Radio, RefreshCw, Trophy, Waves } from "lucide-react";
 import { badges, type Leaderboard } from "@/lib/hunt-badges";
 import type { Progress } from "@/lib/hunt-terminal";
 
-const icons = [Waves, Radio, Compass, History, Award, Trophy];
+const icons = [Waves, Radio, Compass, History, Award, Trophy, Bot];
 
 export function Badges({ completed, earnedOnly = false }: { completed: number; earnedOnly?: boolean }) {
   const count = badges.filter(badge => completed >= badge.at).length;
@@ -202,7 +202,7 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
           <button type="button" className="player-rewards" onClick={openRewards}>
             <Trophy size={16} /> View completion rewards <ChevronRight size={15} />
           </button>
-        ) : <p>Finish all eight missions to unlock your certificate and the Sunrise theme.</p>}
+        ) : <p>Finish all eight missions to unlock Golden Ping, your certificate and the Sunrise theme.</p>}
         <div className="player-privacy">
           <p id="hunt-visibility">{player.listed
             ? "Anyone can see your GitHub username, rank, XP, solve count and badges. Leaving keeps your progress."
@@ -235,7 +235,10 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
             <details className="rank-entry" key={index} data-mine={entry.mine}>
               <summary>
                 <span>#{entry.rank}</span>
-                <span><strong>@{entry.username}</strong>{entry.mine && " (you)"}<small>{entry.completed} solved</small></span>
+                <span>
+                  <strong>@{entry.username}</strong>{entry.mine && " (you)"}
+                  <small>{entry.completed} solved</small>
+                </span>
                 <b>{entry.xp} XP</b>
                 <ChevronRight size={14} aria-hidden="true" />
               </summary>

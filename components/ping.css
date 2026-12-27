@@ -17,12 +17,13 @@
   cursor: pointer;
 }
 
+.ping[data-golden] { --ping-wave: url("/golden-ping/wave.webp"); }
 .ping-bot, .ping-twins::before, .ping-twins::after {
   display: block;
   flex: none;
   width: 90%;
   aspect-ratio: 1;
-  background: var(--ping-sprite, url("/images/ping/ping-wave.webp") center / 100% 100%) no-repeat;
+  background: var(--ping-sprite, var(--ping-wave, url("/images/ping/ping-wave.webp")) center / 100% 100%) no-repeat;
   background-position: calc(var(--col, 1) * 100% / 8) calc(var(--row, 2) * 100% / 19);
   filter: drop-shadow(0 2px 2px #16293936);
 }

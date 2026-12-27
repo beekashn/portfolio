@@ -9,6 +9,8 @@ import { openTerminal } from "@/components/developer-tools";
 import { useContactGuide } from "@/components/contact-guide";
 import { MorseDecoder, MorseGuide } from "@/components/morse-guide";
 import { PingLine } from "@/components/ping-line";
+import { GoldenPing } from "@/components/hunt-trace";
+import { pingSheet } from "@/lib/ping-sheets";
 import { PingGear, usePokharaWeather } from "@/components/ping-environment";
 import { usePokharaSky } from "@/components/theme-provider";
 import { LetterButton } from "@/components/vault-letter";
@@ -154,7 +156,7 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
   const bot = guide.querySelector<HTMLElement>(".ping-bot")!;
   ping.dataset.entering = "";
   const strip = new Image();
-  strip.src = "/images/ping/ping-entry.webp";
+  strip.src = pingSheet("entry", ping.hasAttribute("data-golden"));
   let cancelled = false;
   let travel: Animation | undefined;
   let steps: Animation | undefined;
@@ -222,7 +224,6 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
 }
 
 type DropOrigin = ReturnType<typeof center>;
-const parachuteSheet = "/images/ping/accessories/ping-parachute.webp";
 
 // Mobile browser controls resize the viewport without changing its usable width.
 function dropWidthChanged(start: number, current: number) {
@@ -287,7 +288,7 @@ function parachuteIn(ping: HTMLDivElement, origin: DropOrigin, land: () => void)
   const { signal } = events;
   let poses: Animation | undefined;
   const sheet = new Image();
-  sheet.src = parachuteSheet;
+  sheet.src = pingSheet("parachute", ping.hasAttribute("data-golden"));
   sheet.decode().then(() => {
     if (signal.aborted) return;
     sprite.style.backgroundImage = `url("${sheet.src}")`;
@@ -435,7 +436,7 @@ function makeJetSound(context: AudioContext) {
 
 let consoleGreeted = false;
 
-function greetConsole() {
+function greetConsole(golden: boolean) {
   if (consoleGreeted) return;
   consoleGreeted = true;
 
@@ -467,15 +468,16 @@ ${githubUrl}`,
     ctx.drawImage(icon, 0, 0);
     greet(`background: url("${frame.toDataURL()}") no-repeat center / contain; padding: 64px; font-size: 1px;`);
   };
-  icon.src = "/images/ping/ping-wave.webp";
+  icon.src = pingSheet("wave", golden);
 }
 
 export function Ping({ section, onShow }: { section: string; onShow?: () => void }) {
+  const golden = useContext(GoldenPing);
   const [signal] = useContext(MorseGuide);
   const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
   const [origin, setOrigin] = useState<DropOrigin | null>(null);
   const vault = section === "orbit" || section === "rewards";
-  useEffect(() => { if (!vault) greetConsole(); }, [vault]);
+  useEffect(() => { if (!vault) greetConsole(golden); }, [vault, golden]);
 
   function show({ currentTarget }: React.MouseEvent<HTMLButtonElement>) {
     setOrigin(center(currentTarget));
@@ -484,7 +486,7 @@ export function Ping({ section, onShow }: { section: string; onShow?: () => void
   }
 
   if (hidden === null) return <div className="ping" />;
-  if (hidden && !matchMedia(REDUCED_MOTION).matches) preload(parachuteSheet, { as: "image" });
+  if (hidden && !matchMedia(REDUCED_MOTION).matches) preload(pingSheet("parachute", golden), { as: "image" });
   if (hidden && !signal) return (
     <>
       <div className="ping" data-no-click-spark>
@@ -503,6 +505,7 @@ export function Ping({ section, onShow }: { section: string; onShow?: () => void
 }
 
 function PingGuide({ section, origin, vault }: { section: string; origin: DropOrigin | null; vault: boolean }) {
+  const golden = useContext(GoldenPing);
   const [signal, setSignal] = useContext(MorseGuide);
   const decoding = signal !== null;
   const [contactPrompt] = useContactGuide();
@@ -885,16 +888,25 @@ function PingGuide({ section, origin, vault }: { section: string; origin: DropOr
     return () => window.clearTimeout(timer);
   }, [section, sky?.moment, preview, exploring]);
 
+  // Swap the atlas without restarting the current pose, flight or conversation.
+  useEffect(() => {
+    const ping = root.current!;
+    const atlas = new Image();
+    let active = true;
+    atlas.srcset = pingSheet("guide@2x", golden) + " 2x";
+    atlas.src = pingSheet("guide", golden);
+    atlas.decode().then(() => {
+      if (active) ping.style.setProperty("--ping-sprite", `url("${atlas.currentSrc}") 0 0 / 900% 2000%`);
+    }, () => { if (active) ping.style.removeProperty("--ping-sprite"); });
+    return () => {
+      active = false;
+      ping.style.removeProperty("--ping-sprite");
+    };
+  }, [golden]);
+
   useEffect(() => {
     const ping = root.current!;
     const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
-    // Entry and reaction strips can finish before the larger guide atlas is usable.
-    const atlas = new Image();
-    atlas.srcset = "/images/ping/ping-guide@2x.webp 2x";
-    atlas.src = "/images/ping/ping-guide.webp";
-    atlas.decode().then(() => {
-      ping.style.setProperty("--ping-sprite", `url("${atlas.currentSrc}") 0 0 / 900% 2000%`);
-    }, () => { /* Keep the static wave if the atlas fails. */ });
     if (!vault) savePingPreference("visited", true);
     const reduced = window.matchMedia(REDUCED_MOTION);
     const stopScroll = followScroll(ping, reduced);
@@ -1239,6 +1251,7 @@ function PingGuide({ section, origin, vault }: { section: string; origin: DropOr
 
   return (
     <div ref={root} className="ping" data-stop={section} data-power={power ?? undefined} data-no-click-spark
+      data-golden={golden || undefined}
       data-sky-moment={moment ?? undefined}
       data-placed={position ? (position.y < 50 ? "top" : "bottom") : undefined}
       style={{

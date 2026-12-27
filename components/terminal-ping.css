@@ -7,6 +7,14 @@
 body:has(#portfolio-terminal[open]) .ping-guide { visibility: hidden; }
 #portfolio-terminal[data-expanded="true"] .ping-ledge { visibility: hidden; }
 
+#portfolio-terminal[data-golden] .ping-ledge {
+  --guide: image-set(url("/golden-ping/guide.webp") 1x, url("/golden-ping/guide@2x.webp") 2x);
+  --grip: #fff6c2, #ffc644 44%, #834418 78%;
+}
+#portfolio-terminal[data-golden] .terminal-ping [fill="#899bb6"] { fill: #99521b; }
+#portfolio-terminal[data-golden] .terminal-ping [fill="#b5c6de"] { fill: #db8e21; }
+#portfolio-terminal[data-golden] .terminal-ping [fill="#f8fcff"] { fill: #ffdc70; }
+
 .ping-ledge {
   --guide: image-set(url("/images/ping/ping-guide.webp") 1x, url("/images/ping/ping-guide@2x.webp") 2x);
   --size: min(clamp(2.56rem, 4.2vw, 3.9rem), 8.4dvh);
@@ -125,7 +133,7 @@ body:has(#portfolio-terminal[open]) .ping-guide { visibility: hidden; }
     height: 14%;
     border-radius: 55% 55% 30% 30%;
     background: linear-gradient(165deg, transparent 50%, #ff7919 51% 64%, #394150 65% 72%, transparent 73%),
-      radial-gradient(circle at 32% 25%, white, #c2c9d2 44%, #5d6270 78%);
+      radial-gradient(circle at 32% 25%, var(--grip, white, #c2c9d2 44%, #5d6270 78%));
     animation: ledge-grip 2.35s ease-in-out .32s both;
   }
   .ping-climb::after { left: 68%; scale: -1 1; animation-delay: .46s; }

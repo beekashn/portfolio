@@ -60,7 +60,7 @@ const pingArt = [
   "..........#########..#########",
 ];
 
-function createScene(ctx: CanvasRenderingContext2D, completed: number) {
+function createScene(ctx: CanvasRenderingContext2D, completed: number, golden: boolean) {
   const w = ctx.canvas.width;
   const phase = phases[completed >= 8 ? 5 : Math.ceil(completed / 2)];
   const night = completed < 5;
@@ -201,6 +201,9 @@ function createScene(ctx: CanvasRenderingContext2D, completed: number) {
     v: "#8689b0", s: night ? "#b9c9ec" : "#d1cde8", w: night ? "#e1ecff" : "#fff9f1",
     "+": phase.snow, r: "#c64b32", o: "#ff873e", y: "#ffcf76",
   };
+  if (golden) Object.assign(shell, {
+    b: "#864619", v: "#b56c18", s: "#ec9d24", w: "#ffda63", "+": "#fff6bf",
+  });
   const left = pingX - 19;
   const top = 79 - pingArt.length;
   dot(pingX - 15, 78, 29, 2, "#100c32a6");
@@ -272,7 +275,7 @@ function createScene(ctx: CanvasRenderingContext2D, completed: number) {
   };
 }
 
-export default function MissionScene({ completed }: { completed: number }) {
+export default function MissionScene({ completed, golden }: { completed: number; golden: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -292,7 +295,7 @@ export default function MissionScene({ completed }: { completed: number }) {
       if (!draw || width !== canvas.width) {
         canvas.width = width;
         canvas.height = height;
-        draw = createScene(ctx, completed);
+        draw = createScene(ctx, completed, golden);
       }
       const render = draw;
       render(reduced.matches ? 0 : time);
@@ -320,7 +323,7 @@ export default function MissionScene({ completed }: { completed: number }) {
       document.removeEventListener("visibilitychange", update);
       reduced.removeEventListener("change", update);
     };
-  }, [completed]);
+  }, [completed, golden]);
 
   return <canvas ref={ref} aria-hidden="true" />;
 }

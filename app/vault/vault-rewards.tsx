@@ -1,32 +1,25 @@
 ﻿"use client";
 
-import { type CSSProperties, useRef, useState } from "react";
-import { Award, ChartNoAxesColumn, Download, Pause, Play, X } from "lucide-react";
+import { type CSSProperties, useContext, useRef, useState } from "react";
+import { Award, ChartNoAxesColumn, Check, Download, Pause, Play, X } from "lucide-react";
+import { GoldenPing } from "@/components/hunt-trace";
+import { EquipSkin } from "./vault-session";
 import { notifyPing } from "@/lib/ping";
 import { Badges, HuntMetrics, HuntStatsDetails, useHuntStats } from "@/components/hunt-players";
 import { CertificateDownload } from "@/components/hunt-rewards";
 import { badges } from "@/lib/hunt-badges";
+import { planets } from "./planets";
 
 // The paths and moving planets share the same coordinates before viewport scaling.
 const tracks = [
   { rx: 128, ry: 84, period: 42 },
   { rx: 218, ry: 151, period: 42 * (218 / 128) ** 1.5 },
 ];
-const planets = [
-  [0, -98, 3, "#e7814a", "Six packets. I was so glad you heard me."],
-  [0, -8, 4.5, "#ddb262", "I wrote that note one line at a time."],
-  [0, 82, 4.7, "#548dc7", "Do I really sound like that on the radio?"],
-  [0, 172, 3.5, "#c76540", "There’s Pokhara! I know those lights."],
-  [1, 181, 7, "#d59766", "You got every relay back online!"],
-  [1, 258, 5.8, "#e8c48c", "For a while, I remembered tomorrow first."],
-  [1, 1, 4.6, "#6fb6b2", "Past me had a plan after all."],
-  [1, 91, 3.8, "#6c78d4", "That’s the moment you brought me home."],
-] as const;
-
 const orbitNumber = (value: number) => String(value).padStart(2, "0");
 
-type Panel = "certificate" | "badges" | "stats";
+type Panel = "certificate" | "badges" | "stats" | "skin";
 const reportTitle = "Mission report";
+const panelTitles = { certificate: "Completion certificate", badges: "Your badges", stats: reportTitle, skin: "Golden Ping" };
 
 export function VaultRewards({ username, xp, completedAt, memories }: {
   username: string;
@@ -40,8 +33,25 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
   const current = memories[active];
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const golden = useContext(GoldenPing);
+  const equip = useContext(EquipSkin)!;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function changeSkin() {
+    setSaving(true);
+    setError(false);
+    try {
+      await equip(!golden);
+    } catch {
+      setError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function open(panel: Panel) {
+    setError(false);
     setPanel(panel);
     dialog.current?.showModal();
   }
@@ -105,13 +115,28 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
       </div>
       <footer className="vault-footer">
         <span>{memories.length} missions solved · {xp.toLocaleString("en-US")} XP</span>
+        <button aria-haspopup="dialog" onClick={() => open("skin")}>
+          {golden && <Check size={18} aria-label="Equipped" />} Golden Ping
+        </button>
         <button onClick={() => open("badges")}><Award size={18} /> {badges.length} badges</button>
         <button className="vault-read" onClick={() => open("certificate")}><Download /> Get certificate</button>
       </footer>
       <dialog ref={dialog} className={panel === "stats" ? "vault-stats-dialog" : undefined}
-        aria-label={panel === "stats" ? reportTitle : panel === "badges" ? "Your badges" : "Completion certificate"}
+        aria-label={panel ? panelTitles[panel] : undefined}
         onClose={() => setPanel(null)}>
         <button className="vault-close" aria-label="Close" onClick={() => dialog.current?.close()}><X size={20} /></button>
+        {panel === "skin" && (
+          <div className="vault-skin">
+            <div className="vault-skin-preview" aria-hidden="true" />
+            <h3>Golden Ping</h3>
+            <p>You restored all eight memories. This finish is yours to keep across the portfolio, terminal and Vault.</p>
+            <p role="status">{saving ? "Saving…" : golden ? "Golden Ping equipped" : "Classic Ping equipped"}</p>
+            <button className="vault-read" disabled={saving} onClick={changeSkin}>
+              {golden ? "Switch to Classic" : "Equip Golden Ping"}
+            </button>
+            {error && <p role="alert">Couldn’t save your skin. Check your connection and try again.</p>}
+          </div>
+        )}
         {panel === "stats" && (
           <div className="vault-stats">
             <HuntStatsDetails {...report} completedAt={completedAt} title={reportTitle} />

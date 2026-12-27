@@ -3,7 +3,6 @@
 import { Activity, useEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { DeveloperTools } from "./developer-tools";
-import { HuntProvider } from "./hunt-trace";
 import { ScrollProgress } from "./scroll-progress";
 import { SmoothScroll } from "./smooth-scroll";
 import { SiteHeader } from "./site-header";
@@ -77,16 +76,14 @@ export function PortfolioViews({ initialFocusMode, children }: { initialFocusMod
           <SiteHeader onFocusMode={() => switchView(true)} />
         </>
       )}
-      <HuntProvider>
-        <main id="main" tabIndex={-1} style={{ outline: "none" }}>
-          {/* Keep form drafts and section state while pausing the interactive effects. */}
-          <Activity mode={focusMode ? "hidden" : "visible"}>
-            <div className="interactive-content">{children}</div>
-          </Activity>
-          {(focusMode || printing) && <FocusMode onExit={() => switchView(false)} />}
-        </main>
-        <DeveloperTools focusMode={focusMode} onModeChange={switchView} />
-      </HuntProvider>
+      <main id="main" tabIndex={-1} style={{ outline: "none" }}>
+        {/* Keep form drafts and section state while pausing the interactive effects. */}
+        <Activity mode={focusMode ? "hidden" : "visible"}>
+          <div className="interactive-content">{children}</div>
+        </Activity>
+        {(focusMode || printing) && <FocusMode onExit={() => switchView(false)} />}
+      </main>
+      <DeveloperTools focusMode={focusMode} onModeChange={switchView} />
     </PokharaWeatherProvider>
   );
 }

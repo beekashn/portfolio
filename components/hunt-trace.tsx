@@ -6,9 +6,16 @@ import type { Progress } from "@/lib/hunt-terminal";
 export type MissionState = Progress | null | "error" | undefined;
 export const HuntProgress = createContext<[MissionState, (player: MissionState) => void]>([undefined, () => {}]);
 
-export function HuntProvider({ children }: { children: ReactNode }) {
-  const state = useState<MissionState>();
-  return <HuntProgress value={state}>{children}</HuntProgress>;
+export const GoldenPing = createContext(false);
+
+export function HuntProvider({ initial, children }: { initial: Progress | null; children: ReactNode }) {
+  const state = useState<MissionState>(initial);
+  const player = state[0];
+  return (
+    <HuntProgress value={state}>
+      <GoldenPing value={!!player && player !== "error" && player.golden}>{children}</GoldenPing>
+    </HuntProgress>
+  );
 }
 
 export function HuntTrace({ stop }: { stop: string }) {

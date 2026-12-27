@@ -1,5 +1,10 @@
 # Supabase
 
+## Golden Ping
+
+The eight campaign solves unlock Golden Ping retroactively. The private profile flag
+only records whether it is equipped. Existing players start with Classic.
+
 ## Operation Lost Ping statistics
 
 - The first authenticated `hunt`, `hunt status`, `missions`, classified directory visit or `cat memory.log` starts the timer. Opening the portfolio or viewing statistics alone leaves it untouched.
