@@ -15,7 +15,15 @@ export type HuntReply = {
 
 export type Briefing = { text: string; action: string; data?: string; traces?: Record<string, string> };
 type Mission = { id: number; title: string; difficulty: string; points: number; solved: boolean; memory?: string };
-export type Progress = { username: string; listed: boolean; xp: number; completed: number; missions: Mission[]; briefing?: Briefing };
+export type Progress = {
+  username: string;
+  listed: boolean;
+  xp: number;
+  completed: number;
+  completedAt?: string;
+  missions: Mission[];
+  briefing?: Briefing;
+};
 
 const signIn: HuntReply = {
   failed: true,
@@ -28,11 +36,11 @@ const complete = "All available missions solved.";
 export async function runHunt(
   command: string,
   flag: string,
-  getProgress: (refresh?: boolean) => Promise<Progress | null>,
+  getProgress: (refresh?: boolean, start?: boolean) => Promise<Progress | null>,
   focusMode = false,
 ): Promise<HuntReply> {
   if (command === ".classified") {
-    const action = (await getProgress())?.briefing?.action;
+    const action = (await getProgress(false, true))?.briefing?.action;
     if (action?.startsWith("cat ")) return {
       output: "memory.log   " + action.slice(4),
       actions: [action, "hunt"],
@@ -44,6 +52,7 @@ export async function runHunt(
     };
   }
   if (command === "cat memory.log") {
+    await getProgress(false, true).catch(() => null);
     return {
       output: "Six packets arrived out of order.",
       packets: [["03", "G"], ["01", "S"], ["05", "A"], ["06", "L"], ["04", "N"], ["02", "I"]],
@@ -75,7 +84,7 @@ export async function runHunt(
           reward: result.points,
           badge: badges.find(badge => badge.at === solved?.id)?.name,
           ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
-          actions: solved?.id === 8 ? ["memories", "profile", "leaderboard"] : ["hunt", "missions"],
+          actions: player?.completedAt ? ["rewards", "stats", "memories", "leaderboard"] : ["hunt", "missions"],
         };
       }
       case "incorrect": return { failed: true, output: "That flag didn’t match the active mission.", actions: ["submit", "hint", "hunt"] };
@@ -84,7 +93,7 @@ export async function runHunt(
     }
   }
 
-  const progress = await getProgress();
+  const progress = await getProgress(false, command === "hunt" || command === "hunt status" || command === "missions");
   if (!progress) return signIn;
   const { username, xp, completed, missions, briefing } = progress;
   if (command === "whoami" || command === "logout") {
@@ -132,6 +141,7 @@ export async function runHunt(
     if (command === "hunt") lines.push(usage);
   }
   const actions = briefing && command !== "missions" ? [needsInteractive ? "interactive" : briefing.action] : [];
+  if (progress.completedAt) actions.push("rewards", "stats");
   actions.push(command === "missions" ? "hunt status" : "missions");
   if (current) actions.push("hint", "submit");
   if (completed) actions.push("memories");

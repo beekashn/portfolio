@@ -66,6 +66,18 @@
   --link: #b9fc83;
   --orange: #57ed70;
 }
+#portfolio-terminal[data-theme="sunrise"] {
+  --surface: #151329;
+  --panel: #211e3c;
+  --rule: #50486b;
+  --ink: #fff1e1;
+  --copy: #d5c7e6;
+  --command: #fff7ee;
+  --mint: #ffd48a;
+  --shell: #ffada3;
+  --link: #bfc7ff;
+  --orange: #ff9569;
+}
 #portfolio-terminal[open] { display: grid; }
 #portfolio-terminal[data-expanded="true"] {
   inset: 0;
@@ -495,6 +507,65 @@
 .hunt-badges [data-earned="true"] strong, .rank-entry strong { color: var(--ink); }
 .hunt-badges [data-earned="false"] strong { font-weight: 400; }
 .hunt-players small { display: block; color: var(--copy); font-size: .75rem; }
+.hunt-players .player-stat-link { gap: .7ch; margin-bottom: .5rem; }
+.hunt-stats dl { margin-block: .55rem; font-variant-numeric: tabular-nums; }
+.hunt-stats dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .65rem;
+  padding-block: .35rem;
+}
+.hunt-stats dd { color: var(--mint); font-weight: 600; }
+.hunt-stats h3 {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  font: 700 1rem/1.4 var(--font-body);
+}
+.hunt-stats table { width: 100%; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.hunt-stats :is(th, td) { padding-block: .6rem; border-bottom: 1px solid var(--rule); text-align: right; }
+.hunt-stats th:first-child { text-align: left; }
+.hunt-stats th[scope="row"] { color: var(--ink); font-weight: 500; }
+.hunt-stats :is(th, td) + :is(th, td) { padding-left: .7ch; }
+.hunt-stats td:last-child { color: var(--mint); white-space: nowrap; }
+.hunt-stats th:nth-child(2) { width: 8ch; }
+.player-rewards { margin-bottom: .65rem; }
+.hunt-players .player-rewards, .hunt-rewards .reward-theme {
+  width: 100%;
+  gap: .7ch;
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  background: color-mix(in srgb, var(--mint) 9%, transparent);
+}
+.player-rewards svg:last-child, .reward-theme span { margin-left: auto; }
+.hunt-rewards h2 { margin-top: .4rem; }
+.hunt-rewards .reward-theme { margin-top: .35rem; color: #ffd48a; background: #ffad6914; }
+.reward-theme[aria-pressed="true"] { box-shadow: inset 3px 0 #ffd48a; }
+.reward-picker { display: flex; margin: .8rem 0; border-bottom: 1px solid var(--rule); }
+.reward-picker button {
+  flex: 1;
+  justify-content: center;
+  min-height: 2.6rem;
+  color: var(--copy);
+  border-bottom: 2px solid transparent;
+}
+.reward-picker [aria-pressed="true"] { color: var(--ink); border-color: var(--mint); }
+.hunt-rewards canvas { display: block; width: 100%; height: auto; }
+.reward-actions { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-block: .6rem; }
+.reward-actions a, .reward-actions button, .hunt-rewards label {
+  display: flex;
+  align-items: center;
+  gap: .6ch;
+  min-height: 2.6rem;
+  cursor: pointer;
+}
+.reward-actions a { padding: .55rem .8rem; background: var(--mint); color: var(--surface); font-weight: 700; }
+.reward-actions a:hover { text-decoration: underline; }
+.reward-actions a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.hunt-rewards label { margin-top: .35rem; }
+.hunt-rewards input { flex: none; accent-color: var(--mint); width: 1rem; height: 1rem; }
 .rank-heading button { justify-content: center; width: 2.25rem; }
 .rank-summary { padding-bottom: .5rem; }
 .rank-summary strong, .rank-entry[data-mine="true"] strong { color: var(--mint); }
