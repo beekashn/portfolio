@@ -5,7 +5,7 @@ import {
   useTheme,
   type ThemeProviderProps,
 } from "next-themes";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { pokharaMidnight, skyAt, skyDay, type Sky } from "@/lib/pokhara-sky";
 
 type SkyClock = {
@@ -63,10 +63,24 @@ function SkyProvider({ children, force }: { children: ReactNode; force: (theme?:
   return <SkyContext value={{ now, sky, preview, seek, manual, live }}>{children}</SkyContext>;
 }
 
-export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
+function subscribe() {
+  return () => {};
+}
+
+export function useHydrated() {
+  return useSyncExternalStore(subscribe, () => true, () => false);
+}
+
+export function ThemeProvider({ children, scriptProps, ...props }: ThemeProviderProps) {
   const [forced, force] = useState<string>();
+  const hydrated = useHydrated();
+  // Only the initial HTML needs the pre-paint script. Client mounts use the provider's effects.
   return (
-    <NextThemesProvider {...props} forcedTheme={forced}>
+    <NextThemesProvider
+      {...props}
+      forcedTheme={forced}
+      scriptProps={hydrated ? { ...scriptProps, type: "text/plain" } : scriptProps}
+    >
       <SkyProvider force={force}>{children}</SkyProvider>
     </NextThemesProvider>
   );

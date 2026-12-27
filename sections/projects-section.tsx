@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
 import { inView } from "motion";
 import { motion, MotionConfig } from "motion/react";
 import { brandIcons } from "@/components/brand-icons";
+import { HuntTrace } from "@/components/hunt-trace";
 import { projects } from "@/lib/projects";
 import { notifyPing, pingPreference } from "@/lib/ping";
 import { githubUrl, sectionNumber } from "@/lib/site-data";
@@ -221,6 +222,7 @@ export function ProjectsSection() {
           <div className="project-copy" id="project-info" aria-live="polite" aria-atomic="true">
             <div key={project.id} className="project-intro">
               <motion.h3 layout="position">{project.title}</motion.h3>
+              {expanded && <HuntTrace stop={project.id} />}
               {!expanded && <p>{project.description}</p>}
               {tools.length > 0 && (
                 <ul className="project-tools">

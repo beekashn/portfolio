@@ -11,8 +11,9 @@ import { MorseDecoder, MorseGuide } from "@/components/morse-guide";
 import { PingLine } from "@/components/ping-line";
 import { PingGear, usePokharaWeather } from "@/components/ping-environment";
 import { usePokharaSky } from "@/components/theme-provider";
+import { LetterButton } from "@/components/vault-letter";
 import { followSection, onLeft } from "@/components/ping-placement";
-import { followScroll, skillMagnet, throwPath, traceLoop, trackThrow, type Power } from "@/components/ping-motion";
+import { bouncePing, dragPose, followScroll, lookAtPointer, playPingPose, poses, reaction, skillMagnet, spinPing, throwPath, traceLoop, trackThrow, wave, type Power } from "@/components/ping-motion";
 import { gsap, REDUCED_MOTION } from "@/lib/gsap";
 import { notifyPing, pingPreference, savePingPreference, subscribeToPingPreferences } from "@/lib/ping";
 import { githubUrl, navItems, sectionNumber } from "@/lib/site-data";
@@ -28,6 +29,17 @@ function homeGreeting(hour: number, returning: boolean) {
 }
 
 const tips: Record<string, string[]> = {
+  orbit: [
+    "Nobody else knows about this place.\nWell, except Bikash.",
+    "He left you a letter.",
+    "That stamp is from Pokhara. Look at the date!",
+    "Come see where I keep my memories.",
+  ],
+  rewards: [
+    "Eight planets, eight memories. Pick one!",
+    "You can pause the orbits to catch a planet.",
+    "Your certificate is ready. You earned it!",
+  ],
   home: [
     "Double-tap me. I’ve got moves!",
     "Drag the sun or moon up or down!",
@@ -67,66 +79,16 @@ const tips: Record<string, string[]> = {
   ],
 };
 
-// 9 × 20 atlas. The first five rows track the pointer, the next five blink.
-function poses(firstRow: number, length: number) {
-  return Array.from({ length }, (_, i) => ({
-    backgroundPosition: `${(i % 9) * 100 / 8}% ${(firstRow + Math.floor(i / 9)) * 100 / 19}%`,
-    easing: "step-end",
-  }));
-}
-
-const wave = poses(10, 36);
 const mirroredWave = wave.map(frame => ({ ...frame, scale: "-1 1" }));
 const glide = poses(14, 18);
 const boost = poses(16, 36);
 
-const reactionSheet = "/images/ping/ping-reactions.webp";
-let decodedReactions: Promise<HTMLImageElement> | undefined;
-
-function loadReactions() {
-  if (!decodedReactions) {
-    const sheet = new Image();
-    sheet.src = reactionSheet;
-    decodedReactions = sheet.decode().then(() => sheet, error => {
-      decodedReactions = undefined;
-      throw error;
-    });
-  }
-  return decodedReactions;
-}
-
-const reactionStarts = { surprised: 0, puzzled: 8, stretch: 16, glow: 24, squint: 28 };
-
-function reaction(name: keyof typeof reactionStarts) {
-  const start = reactionStarts[name];
-  const count = start >= 24 ? 4 : 8;
-  return Array.from({ length: count }, (_, i) => ({
-    backgroundImage: `url("${reactionSheet}")`,
-    backgroundSize: "800% 400%",
-    backgroundPosition: `${((start + i) % 8) * 100 / 7}% ${Math.floor(start / 8) * 100 / 3}%`,
-    easing: "step-end",
-  }));
-}
-
 const glance = poses(2, 9);
 
 function play(ping: HTMLDivElement, frames: Keyframe[], duration: number, iterations = 1) {
-  if (document.hidden || window.matchMedia(REDUCED_MOTION).matches) return;
   const bot = ping.querySelector<HTMLElement>(".ping-bot")!;
   const mirror = frames === wave && center(bot).left < window.innerWidth / 2;
-  bot.getAnimations().find(animation => animation.id === "ping-pose")?.cancel();
-  const timing = { duration, iterations, direction: "alternate", id: "ping-pose" } as const;
-  if (!frames[0]?.backgroundImage) return bot.animate(mirror ? mirroredWave : frames, timing);
-
-  // Keep the normal sprite visible while the reaction sheet loads. A drop can cancel this pose.
-  const pose = bot.animate([], timing);
-  pose.pause();
-  loadReactions().then(() => {
-    if (pose.playState === "idle") return;
-    (pose.effect as KeyframeEffect).setKeyframes(frames);
-    pose.play();
-  }, () => pose.cancel());
-  return pose;
+  return playPingPose(bot, mirror ? mirroredWave : frames, duration, iterations);
 }
 
 if (process.env.NODE_ENV === "development") {
@@ -190,33 +152,48 @@ function dance(ping: HTMLDivElement, secret = false) {
 function enterFromRight(ping: HTMLDivElement, greet: () => void) {
   const guide = ping.querySelector<HTMLButtonElement>(".ping-guide")!;
   const bot = guide.querySelector<HTMLElement>(".ping-bot")!;
+  ping.dataset.entering = "";
   const strip = new Image();
   strip.src = "/images/ping/ping-entry.webp";
   let cancelled = false;
   let travel: Animation | undefined;
   let steps: Animation | undefined;
   let hello: Animation | undefined;
+  let arrival: Animation | undefined;
 
   function stop() {
+    arrival?.cancel();
     if (cancelled) return;
     cancelled = true;
     travel?.cancel();
     steps?.cancel();
     hello?.cancel();
     bot.style.removeProperty("background");
+    delete ping.dataset.entering;
   }
 
   function arrive() {
     if (cancelled) return;
     stop();
     ping.dataset.ready = "";
-    greet();
+    const welcome = guide.querySelector(".ping-arrival");
+    if (!welcome) return greet();
+    arrival = welcome.animate([
+      { opacity: 0 }, { opacity: 1, offset: .12 },
+      { opacity: 1, offset: .86 }, { opacity: 0 },
+    ], { duration: 1250 });
+    arrival.onfinish = greet;
   }
 
   strip.decode().then(() => {
     if (cancelled) return;
     ping.dataset.ready = "";
-    const edge = `translateX(${document.documentElement.clientWidth - center(guide).left}px)`;
+    // Anchor the peek to the viewport even if the section's landing spot changes.
+    // A guide docked in the mobile header is statically positioned, so it needs a translation.
+    const docked = ping.hasAttribute("data-docked");
+    const edge = docked
+      ? { transform: `translateX(${document.documentElement.clientWidth - center(guide).left}px)` }
+      : { left: "100%" };
     const timing = { duration: 2250, fill: "forwards" } as const;
     const walkStart = .6;
     // Hold frame 9 with both hands on the edge, then take three steps home.
@@ -235,9 +212,9 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
       { opacity: 0, offset: walkStart },
     ], timing);
     travel = guide.animate([
-      { transform: edge },
-      { transform: edge, offset: walkStart, easing: "ease-in-out" },
-      { transform: "translateX(0)" },
+      edge,
+      { ...edge, offset: walkStart, easing: "ease-in-out" },
+      docked ? { transform: "translateX(0)" } : { left: "var(--x)" },
     ], timing);
     travel.onfinish = arrive;
   }, arrive);
@@ -493,15 +470,16 @@ ${githubUrl}`,
   icon.src = "/images/ping/ping-wave.webp";
 }
 
-export function Ping({ section, onShow }: { section: string; onShow: () => void }) {
+export function Ping({ section, onShow }: { section: string; onShow?: () => void }) {
   const [signal] = useContext(MorseGuide);
   const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
   const [origin, setOrigin] = useState<DropOrigin | null>(null);
-  useEffect(greetConsole, []);
+  const vault = section === "orbit" || section === "rewards";
+  useEffect(() => { if (!vault) greetConsole(); }, [vault]);
 
   function show({ currentTarget }: React.MouseEvent<HTMLButtonElement>) {
     setOrigin(center(currentTarget));
-    onShow();
+    onShow?.();
     savePingPreference("hidden", false);
   }
 
@@ -513,7 +491,7 @@ export function Ping({ section, onShow }: { section: string; onShow: () => void 
         <button type="button" className="max-md:hidden!" title="Show Ping" aria-label="Show Ping" onClick={show}>
           <Bot size={19} aria-hidden="true" />
         </button>
-        <BackToTopButton onLaunch={() => scrollToTop()} />
+        {!vault && <BackToTopButton onLaunch={() => scrollToTop()} />}
       </div>
       <button type="button" title="Show Ping" aria-label="Show Ping" onClick={show}
         className="show-ping inline-flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full hover:bg-muted active:bg-border md:hidden">
@@ -521,10 +499,10 @@ export function Ping({ section, onShow }: { section: string; onShow: () => void 
       </button>
     </>
   );
-  return <PingGuide section={section} origin={origin} />;
+  return <PingGuide section={section} origin={origin} vault={vault} />;
 }
 
-function PingGuide({ section, origin }: { section: string; origin: DropOrigin | null }) {
+function PingGuide({ section, origin, vault }: { section: string; origin: DropOrigin | null; vault: boolean }) {
   const [signal, setSignal] = useContext(MorseGuide);
   const decoding = signal !== null;
   const [contactPrompt] = useContactGuide();
@@ -533,10 +511,10 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
   const exploring = preview !== null;
   const moon = sky?.moon;
   const weatherShown = useRef(false);
-  const [greeting] = useState(() => homeGreeting(new Date().getHours(), pingPreference("visited")));
+  const [greeting] = useState(() => vault ? "" : homeGreeting(new Date().getHours(), pingPreference("visited")));
   const resolvedTheme = sky ? sky.night ? "dark" : "light" : undefined;
   const previousTheme = useRef(resolvedTheme);
-  const muted = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("muted"));
+  const muted = useSyncExternalStore(subscribeToPingPreferences, () => !vault && pingPreference("muted"));
   const [reply, setReply] = useState("");
   const [touring, setTouring] = useState(false);
   const contact = section === "contact";
@@ -568,8 +546,10 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
   const flight = useRef<gsap.core.Timeline | null>(null);
   const audio = useRef<{ context: AudioContext; jet: AudioBuffer } | null>(null);
   const pendingLanding = useRef(false);
-  const next = navItems[navItems.findIndex(item => item.id === section) + 1];
-  const progress = touring && section !== "home"
+  const next = vault
+    ? { id: section === "orbit" ? "rewards" : "orbit", label: section === "orbit" ? "Rewards" : "Back to orbit" }
+    : navItems[navItems.findIndex(item => item.id === section) + 1];
+  const progress = touring && !vault && section !== "home"
     ? `${sectionNumber(section)} / ${String(navItems.length).padStart(2, "0")}`
     : null;
 
@@ -602,6 +582,11 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
   }
 
   function advanceTour() {
+    if (vault) {
+      setTouring(section === "orbit");
+      document.getElementById(next.id)?.scrollIntoView({ block: "start" });
+      return;
+    }
     setTouring(!!next);
     if (next) scrollToSection(next.id);
     else launch();
@@ -614,6 +599,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     toss.current?.cancel();
     setPosition(null);
     scrollToTop();
+    if (section === "orbit") refreshTip.current();
     if (section === "home") refreshTip.current("Tour reset. First stop, About!");
   }
 
@@ -656,7 +642,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       lastTap.current = -Infinity;
       cancelEntry.current?.();
       tip.current?.hidePopover();
-      dragging.current = play(root.current!, reaction("surprised"), 320, Infinity);
+      dragging.current = dragPose(event.currentTarget.querySelector<HTMLElement>(".ping-bot")!);
       event.currentTarget.dataset.dragging = "";
       root.current!.removeAttribute("data-docked");
     }
@@ -684,9 +670,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       if (start.turn) start.spell = start.turn === spin ? "float" : "clones";
       start.turn = spin;
     }
-    if (spin && !window.matchMedia(REDUCED_MOTION).matches) {
-      event.currentTarget.animate({ rotate: ["0deg", `${spin}turn`] }, { duration: 620, easing: "ease-in-out" });
-    }
+    spinPing(event.currentTarget, spin);
     setPosition({
       section: null,
       x: left * 100 / document.documentElement.clientWidth,
@@ -774,9 +758,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     magnet.current = null;
     dragging.current?.cancel();
     if (toss.current?.playState === "running") return;
-    if (drag.current.moved && !window.matchMedia(REDUCED_MOTION).matches) {
-      guide.animate({ translate: ["0 0", "0 4px", "0 -6px", "0 1px", "0 0"] }, { duration: 390, easing: "ease-out" });
-    }
+    if (drag.current.moved) bouncePing(guide);
   }
 
   function playJet(delay: number, signal?: AbortSignal) {
@@ -913,7 +895,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
     atlas.decode().then(() => {
       ping.style.setProperty("--ping-sprite", `url("${atlas.currentSrc}") 0 0 / 900% 2000%`);
     }, () => { /* Keep the static wave if the atlas fails. */ });
-    savePingPreference("visited", true);
+    if (!vault) savePingPreference("visited", true);
     const reduced = window.matchMedia(REDUCED_MOTION);
     const stopScroll = followScroll(ping, reduced);
     let rest: number | undefined;
@@ -981,8 +963,6 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       lookFrame = 0;
       const { left, top } = center(guide);
       const x = event.clientX - left, y = event.clientY - top;
-      const dx = x / window.innerWidth;
-      const dy = y / window.innerHeight;
       const distance = Math.hypot(x, y);
       if (distance > 155) nearby = false;
       if (!nearby && distance < 105 && !event.buttons && performance.now() > nextReach &&
@@ -992,8 +972,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         nextReach = performance.now() + 10_000;
         reach(ping, x, y, 640);
       }
-      ping.style.setProperty("--col", String(Math.round(4 + 4 * Math.tanh(dx * 2))));
-      ping.style.setProperty("--row", String(Math.round(2 + 2 * Math.tanh(dy * 3))));
+      lookAtPointer(ping, x, y);
       window.clearTimeout(idle);
       idle = window.setTimeout(faceTip, 800);
     }
@@ -1017,7 +996,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       audio.current = null;
       window.removeEventListener("pointermove", look);
     };
-  }, []);
+  }, [vault]);
 
   useLayoutEffect(() => {
     if (origin) root.current!.dataset.parachute = "";
@@ -1046,10 +1025,12 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       if (message.hasAttribute("data-landed")) message.hidePopover();
       message.toggleAttribute("data-post-game", postGame);
       if (section === "home") savePingPreference("welcomed", true);
-      else if (!lines.length) savePingPreference(`tip:${section}`, true);
+      else if (!vault && !lines.length) savePingPreference(`tip:${section}`, true);
       if (!lines.length) lines = tips[section];
       const turn = turns.current.get(lines[0]) ?? 0;
-      setReply(lines[turn % lines.length]);
+      const line = lines[turn % lines.length];
+      message.toggleAttribute("data-letter-intro", line === tips.orbit[0]);
+      setReply(line);
       if (lines.length > 1) turns.current.set(lines[0], turn + 1);
       if (message.matches(":popover-open")) {
         if (fade) fade.currentTime = 0;
@@ -1060,7 +1041,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       if (message.hasAttribute("data-tour")) return showTip();
       if (section === "home") {
         if (!pingPreference("welcomed")) showTip(greeting);
-      } else if (!pingPreference(`tip:${section}`)) showTip();
+      } else if (vault ? !turns.current.has(tips[section][0]) : !pingPreference(`tip:${section}`)) showTip();
     }
     refreshTip.current = showTip;
     function emailCopied() {
@@ -1133,7 +1114,11 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         easing: "ease-in-out",
         fill: "forwards",
       });
-      fade.onfinish = () => message.hidePopover();
+      fade.onfinish = () => {
+        const followUp = message.hasAttribute("data-letter-intro");
+        message.hidePopover();
+        if (followUp) showTip();
+      };
     }
     let matched = 0, lastKey = 0;
     function handleKey(event: KeyboardEvent) {
@@ -1187,7 +1172,8 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
           showTip("Touchdown! Miss me?");
         });
       }
-    } else if (!ping.hasAttribute("data-ready") && section === "home" && !window.scrollY && !reduced) {
+    } else if (!reduced && !ping.hasAttribute("data-ready") &&
+      (section === "orbit" || (section === "home" && !window.scrollY))) {
       cancelEntry.current = enterFromRight(ping, introduce);
     } else if (pendingLanding.current && section === "home") {
       pendingLanding.current = false;
@@ -1222,7 +1208,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
       message.removeEventListener("beforetoggle", scheduleDismiss);
       window.removeEventListener("keydown", handleKey);
     };
-  }, [section, greeting, origin]);
+  }, [section, greeting, origin, vault]);
 
   useLayoutEffect(() => {
     if (!decoding) return;
@@ -1296,7 +1282,7 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
             root.current?.hasAttribute("data-parachute")) return;
           taps.current = event.timeStamp - lastTap.current < 420 ? taps.current + 1 : 1;
           lastTap.current = event.timeStamp;
-          if (taps.current === 7) {
+          if (taps.current === 7 && !vault) {
             taps.current = 0;
             notifyPing("arcade");
             return;
@@ -1322,7 +1308,8 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
           play(root.current!, wave, 1750);
         }}>
         <span id="ping-shortcuts" className="sr-only">Press 1 on the home section for solar power, 2 for zero gravity, or 3 for mini Pings.</span>
-        <span className="ping-hello" aria-hidden="true">Hello!</span>
+        <span className="ping-hello" aria-hidden="true">{section === "orbit" ? "Psst… over here!" : "Hello!"}</span>
+        {section === "orbit" && <span className="ping-hello ping-arrival" aria-hidden="true">There you are!</span>}
         {section === "home" && <span className="ping-shadow" aria-hidden="true" />}
         {power === "clones" && <span className="ping-twins" aria-hidden="true" />}
         {power === "solar" && <span className="ping-battery" aria-hidden="true" />}
@@ -1370,23 +1357,32 @@ function PingGuide({ section, origin }: { section: string; origin: DropOrigin | 
         onKeyDown={event => {
           if (event.key === "Escape") root.current?.querySelector<HTMLButtonElement>(".ping-guide")?.focus({ preventScroll: true });
         }}>
-        <button type="button" onClick={() => savePingPreference("muted", !muted)}>
-          {muted ? <Volume2 /> : <VolumeX />} {muted ? "Unmute sounds" : "Mute sounds"}
-        </button>
-        <button type="button" onClick={() => {
-          menu.current?.hidePopover();
-          weatherShown.current = !!weather;
-          refreshTip.current(weather?.line ?? "No weather update from Pokhara yet.");
-        }}><CloudSun /> Pokhara weather</button>
-        <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" onClick={() => {
-          menu.current?.hidePopover();
-          root.current?.querySelector<HTMLButtonElement>(".ping-guide")?.focus({ preventScroll: true });
-          openTerminal();
-        }}><Terminal /> Open terminal</button>
+        {vault ? (
+          <>
+            <LetterButton />
+            <button type="button" onClick={() => window.location.assign("/#hunt")}><Terminal /> Back to missions</button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => savePingPreference("muted", !muted)}>
+              {muted ? <Volume2 /> : <VolumeX />} {muted ? "Unmute sounds" : "Mute sounds"}
+            </button>
+            <button type="button" onClick={() => {
+              menu.current?.hidePopover();
+              weatherShown.current = !!weather;
+              refreshTip.current(weather?.line ?? "No weather update from Pokhara yet.");
+            }}><CloudSun /> Pokhara weather</button>
+            <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" onClick={() => {
+              menu.current?.hidePopover();
+              root.current?.querySelector<HTMLButtonElement>(".ping-guide")?.focus({ preventScroll: true });
+              openTerminal();
+            }}><Terminal /> Open terminal</button>
+          </>
+        )}
         <button type="button" onClick={restartTour}><RotateCcw /> Restart tour</button>
         <button type="button" onClick={() => savePingPreference("hidden", true)}><EyeOff /> Hide Ping</button>
       </div>
-      <BackToTopButton onLaunch={launch} />
+      {!vault && <BackToTopButton onLaunch={launch} />}
     </div>
   );
 }
