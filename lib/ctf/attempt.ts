@@ -6,7 +6,7 @@ import type { Database } from "../../db/types";
 export type GameTransaction = Transaction<Omit<Database, "answers">>;
 export type Submission = { requestId: string; answer: string };
 type Target = {
-  kind: "mission" | "entry" | "echo";
+  kind: "mission" | "entry" | "echo" | "event" | "practice";
   playerId: string;
   runId: string | null;
   key: string;
@@ -35,6 +35,7 @@ function normalize(input: string, target: Target) {
   if (target.kind === "echo") return /^[a-z0-9_-]+$/i.test(answer) ? answer.toLowerCase() : null;
   const value = /^BIKASH\{([a-z0-9_-]{1,120})\}$/i.exec(answer)?.[1].toLowerCase();
   if (!value) return null;
+  if (target.kind === "event" || target.kind === "practice") return value;
   if (target.kind === "entry") return /^[1-8]{8}$/.test(value) && new Set(value).size === 8 ? value : null;
   // Lost Ping's original verifiers cover the complete, case-sensitive flag.
   if (!target.format) return answer.startsWith("BIKASH{") ? answer : null;
@@ -59,7 +60,8 @@ export async function recordAttempt(tx: GameTransaction, submission: Submission,
   if (!value) return { status: "invalid" } as const;
 
   const recent = await tx.selectFrom("attempts").select("request_id")
-    .where("player_id", "=", playerId).where("kind", "in", ["mission", "echo", "entry"])
+    .where("player_id", "=", playerId).where("kind", "in", kind === "event" || kind === "practice"
+      ? ["event", "practice"] : ["mission", "echo", "entry"])
     .where("submitted_at", ">", sql<Date>`clock_timestamp() - interval '1 minute'`)
     .limit(5).execute();
   if (recent.length === 5) return { status: "limited" } as const;

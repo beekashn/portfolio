@@ -7,10 +7,11 @@ export const endings = [
 ] as const;
 
 export type EndingId = typeof endings[number]["id"];
-export const finishName = (id: string) => endings.find(e => e.id === id)?.finish ?? (id === "golden" ? "Golden" : "Classic");
+export const finishes = [...endings, { id: "beacon", finish: "Beacon", color: "#70e69a" }] as const;
+export const finishName = (id: string) => finishes.find(e => e.id === id)?.finish ?? (id === "golden" ? "Golden" : "Classic");
 
 export function ownedSkins(unlocks: Set<string>) {
-  return ["classic", ...["golden", ...endings.map(e => e.id)].filter(id => unlocks.has("skin." + id))];
+  return ["classic", ...["golden", ...finishes.map(e => e.id)].filter(id => unlocks.has("skin." + id))];
 }
 
 export function requirements(id: EndingId, voice: string, route: string, echoes: number[], total: number) {

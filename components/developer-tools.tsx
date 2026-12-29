@@ -20,12 +20,13 @@ import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./developer-tools.css";
 import { MissionTimeline } from "./mission-timeline";
 import { EndingScene } from "./ending-scene";
-import { endings } from "@/lib/ctf/endings";
+import { finishes } from "@/lib/ctf/endings";
 import { pingSheet } from "@/lib/ping-sheets";
 import { MissionBriefing, SubmissionResult } from "./mission-evidence";
 import "./terminal-ping.css";
 
 const overlayKey = "Alt + Shift + G";
+const CommunityEvent = dynamic(() => import("./community-event"), { ssr: false });
 const PingRunner = dynamic(() => import("./ping-runner"), { ssr: false });
 
 const HuntRewards = dynamic(() => import("./hunt-rewards"), {
@@ -95,7 +96,7 @@ function signalCommand(name: string, channel: Channel, missingFile: boolean) {
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
 const huntViews = ["missions", "leaderboard", "profile"] as const;
 const viewIcons = { missions: Crosshair, leaderboard: Trophy, profile: UserRound };
-type HuntView = typeof huntViews[number] | "rewards" | "stats" | "badges" | "privacy";
+type HuntView = typeof huntViews[number] | "rewards" | "stats" | "badges" | "privacy" | "community";
 const minLogWidth = 264;
 
 function PingMessage({ children, label = "Ping" }: { children: string; label?: string }) {
@@ -304,7 +305,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [progress, setProgress] = useContext(HuntProgress);
   const player = progress && progress !== "error" ? progress : null;
   const theme = selectedTheme === "sunrise" && !player?.completedAt ? "classic" : selectedTheme;
-  const split = !!player && showLog;
+  const split = (!!player || view === "community") && showLog;
   const lastPlayer = useRef<string | null>(player?.username ?? null);
   const [accountMenu, setAccountMenu] = useState<HTMLDialogElement | null>(null);
   const loginWindow = useRef<Window | null>(null);
@@ -444,7 +445,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         if (player) {
           setShowLog(true);
           setMobileLog(true);
-          setView("missions");
+          setView(current => current === "community" ? "community" : "missions");
         }
         setLogin(player ? "verified" : "idle");
         if (!player) setAuthError("GitHub sign-in didn’t finish. Try again.");
@@ -731,6 +732,11 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         setHistory(previous => [...previous.slice(-49), entry]);
         continue;
       }
+      if (name === "community") {
+        openHuntView("community");
+        setHistory(previous => [...previous.slice(-49), { line, cwd, hunt: true, output: "Community Events" }]);
+        continue;
+      }
       if (name === "rewards") {
         const unlocked = !!currentPlayer?.completedAt;
         failed = !unlocked;
@@ -1005,7 +1011,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         data-golden={player?.golden || undefined}
         style={{
           "--log-width": `${logWidth}px`,
-          "--finish": endings.find(e => e.id === player?.skin)?.color,
+          "--finish": finishes.find(e => e.id === player?.skin)?.color,
           "--guide": `image-set(url("${pingSheet("guide", player?.skin)}") 1x, url("${pingSheet("guide@2x", player?.skin)}") 2x)`,
         } as CSSProperties}
         onClose={() => {
@@ -1109,7 +1115,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           )}
           {(paired ? [first, second] : [selected]).map(renderPane)}
         </div>
-        {split && player && (
+        {split && (
           <>
             <div className="terminal-divider" role="separator" tabIndex={0} aria-orientation="vertical"
               aria-label="Mission log width" aria-controls="mission-log" aria-valuenow={logWidth}
@@ -1132,7 +1138,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                 resizeLog(logWidth + (event.key === "ArrowLeft" ? 24 : -24));
               }} />
             <aside className="mission-log" id="mission-log" aria-label="Game sidebar" data-channel={selected.channel ? "ghost" : "lost"} data-lenis-prevent>
-              <nav className="hunt-views" aria-label="Hunt views">
+              {player && <nav className="hunt-views" aria-label="Hunt views">
                 {huntViews.map(tab => {
                   const Icon = viewIcons[tab];
                   const pressed = view === tab || (tab === "profile" && view !== "missions" && view !== "leaderboard");
@@ -1140,8 +1146,18 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                     <Icon size={15} aria-hidden="true" />{tab}
                   </button>;
                 })}
-              </nav>
-              {view === "missions" ? (<>
+              </nav>}
+              {view === "community" || !player ? (
+                <CommunityEvent key={player?.username ?? "guest"} signedIn={!!player} signIn={signIn}
+                  back={() => {
+                    if (player) openHuntView("profile");
+                    else {
+                      setView("missions");
+                      setMobileLog(false);
+                      requestAnimationFrame(() => input.current?.focus());
+                    }
+                  }} />
+              ) : view === "missions" ? (<>
                 {login === "verified" && <div className="mission-login" role="status">
                   <PingMessage label="✓ Identity verified">{`Welcome back, @${player.username}!`}</PingMessage>
                 </div>}
@@ -1160,6 +1176,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                   view={view === "rewards" ? "profile" : view} progress={player} openProfile={privacy => openHuntView(privacy ? "privacy" : "profile")}
                   openRewards={() => openHuntView("rewards")}
                   openStats={() => openHuntView("stats")}
+                  openCommunity={() => openHuntView("community")}
                   changeVisibility={changeVisibility} saving={savingVisibility || signingOut} />
               )}
             </aside>

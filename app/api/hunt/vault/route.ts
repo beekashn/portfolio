@@ -1,6 +1,6 @@
 import { loadVault } from "@/lib/hunt-progress";
 import { db } from "@/db/client";
-import { endings } from "@/lib/ctf/endings";
+import { finishes } from "@/lib/ctf/endings";
 import { huntOrigin, huntPlayer, privateHeaders } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -15,7 +15,7 @@ export async function PATCH(request: Request) {
   }
   const body = await request.json().catch(() => null);
   const skin = body?.skin ?? (body?.golden === true ? "golden" : body?.golden === false ? "classic" : null);
-  if (skin !== "classic" && skin !== "golden" && !endings.some(e => e.id === skin)) {
+  if (skin !== "classic" && skin !== "golden" && !finishes.some(e => e.id === skin)) {
     return new Response(null, { status: 400, headers: privateHeaders });
   }
   const player = await huntPlayer();
@@ -26,8 +26,8 @@ export async function PATCH(request: Request) {
     const updated = await db.updateTable("players")
       .set({ equipped_skin: skin })
       .where("id", "=", player.user.id)
-      .where(eb => eb.exists(eb.selectFrom("player_unlocks").select("unlock_key")
-        .whereRef("player_id", "=", "players.id").where("unlock_key", "=", skin === "classic" ? "skin.golden" : "skin." + skin)))
+      .$if(skin !== "classic", q => q.where(eb => eb.exists(eb.selectFrom("player_unlocks").select("unlock_key")
+        .whereRef("player_id", "=", "players.id").where("unlock_key", "=", "skin." + skin))))
       .returning("equipped_skin").executeTakeFirst();
     if (!updated) return new Response(null, { status: 403, headers: privateHeaders });
     return Response.json({ skin: updated.equipped_skin, golden: updated.equipped_skin === "golden" }, { headers: privateHeaders });

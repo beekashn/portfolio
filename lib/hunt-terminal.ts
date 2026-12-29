@@ -1,4 +1,4 @@
-import { endings, finishName, type EndingId } from "./ctf/endings";
+import { finishes, finishName, type EndingId } from "./ctf/endings";
 
 export type MissionBrief = {
   season: string;
@@ -73,7 +73,7 @@ export async function runHunt(
     const player = await getProgress();
     if (!player) return signIn;
     const name = command.slice(6).trim();
-    const skin = endings.find(e => e.finish.toLowerCase() === name)?.id ?? name;
+    const skin = finishes.find(e => e.finish.toLowerCase() === name)?.id ?? name;
     if (!player.skins.includes(skin)) {
       return { failed: !!name, output: "Available finishes · " + player.skins.map(finishName).join(", "),
         actions: player.skins.map(id => "equip " + id) };

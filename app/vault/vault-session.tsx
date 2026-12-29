@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { endings } from "@/lib/ctf/endings";
+import { finishes } from "@/lib/ctf/endings";
 import { PingFinish } from "@/components/hunt-trace";
 
 export const EquipSkin = createContext<{ equip: (skin: string) => Promise<void>; skins: string[] } | null>(null);
@@ -56,7 +56,7 @@ export default function VaultSession({ username, completedAt, initialSkin, initi
   return (
     <PingFinish value={skin}>
       <EquipSkin value={{ equip, skins }}>
-        <main className="vault" style={{ "--finish": endings.find(e => e.id === skin)?.color } as CSSProperties}>
+        <main className="vault" style={{ "--finish": finishes.find(e => e.id === skin)?.color } as CSSProperties}>
           {children}
         </main>
       </EquipSkin>

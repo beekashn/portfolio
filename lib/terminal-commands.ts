@@ -26,6 +26,7 @@ const manual = [
   ["hunt", "Open Operation Lost Ping", "Sign in with GitHub to save progress. Follow the current clue and use hint if you get stuck."],
   ["hunt status", "Check progress and XP", "Show completed missions and the next available clue."],
   ["missions", "List available missions", "See each mission’s difficulty, XP and unlock status."],
+  ["community", "Open Community Events", "Recover a weekly fragment or view the event standings. Sign in to contribute. Campaign XP stays unchanged."],
   ["leaderboard", "Browse public rankings", "Select a player to view badges. Use profile to manage your visibility."],
   ["profile", "View stats and leaderboard settings", "Join or leave the public leaderboard without losing progress."],
   ["stats", "View hunt statistics", "See elapsed time, attempts, accuracy and the share of players who solved each mission. Time includes breaks."],

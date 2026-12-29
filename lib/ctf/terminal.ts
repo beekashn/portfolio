@@ -151,6 +151,7 @@ const help = [
   "endings            Open The Ninth Memory after completing the season",
   "replay / revisit   Start a timed replay or inspect the original archive",
   "equip <finish>     Wear a collected finish",
+  "community          Open Community Events",
   "hunt status        Refresh this run",
   "hunt               Return to Lost Ping",
 ].join("\n");

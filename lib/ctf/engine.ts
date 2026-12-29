@@ -36,21 +36,27 @@ async function award(tx: GameTransaction, playerId: string, keys: string[]) {
 }
 
 // Pass only the verified user returned by Supabase auth.getUser().
-export async function playCampaign(user: User, seasonId: number, action: CampaignAction) {
+export async function lockPlayer(tx: GameTransaction, user: User) {
   const identity = user.identities?.find(i => i.provider === "github")?.identity_data;
   const username = identity?.user_name ?? identity?.preferred_username;
   if (user.app_metadata.provider !== "github" || typeof username !== "string" || !username) {
-    return { status: "unauthorized" } as const;
+    return null;
   }
+  // Serialize commands for this player without resetting their preferences.
+  const profile = { username, avatar_url: typeof identity?.avatar_url === "string" ? identity.avatar_url : null };
+  return tx.insertInto("players").values({ id: user.id, ...profile })
+    .onConflict(oc => oc.column("id").doUpdateSet(profile))
+    .returning(["username", "equipped_skin"]).executeTakeFirstOrThrow();
+}
+
+export async function playCampaign(user: User, seasonId: number, action: CampaignAction) {
   if (!Number.isInteger(seasonId) || seasonId < 1 || seasonId > 32767 ||
       ("runId" in action && !isGameId(action.runId))) return { status: "invalid" } as const;
   const playerId = user.id;
   return db.transaction().execute(async tx => {
-    // The upsert serializes commands for this player without resetting their preferences.
-    const profile = { username, avatar_url: typeof identity?.avatar_url === "string" ? identity.avatar_url : null };
-    const player = await tx.insertInto("players").values({ id: playerId, ...profile })
-      .onConflict(oc => oc.column("id").doUpdateSet(profile))
-      .returning("equipped_skin").executeTakeFirstOrThrow();
+    const player = await lockPlayer(tx, user);
+    if (!player) return { status: "unauthorized" } as const;
+    const { username } = player;
 
     const season = await tx.selectFrom("seasons").selectAll().where("id", "=", seasonId)
       .where("published_at", "<=", sql<Date>`now()`).executeTakeFirst();

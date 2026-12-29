@@ -297,12 +297,13 @@ function Rankings({ season, selector, join, guest }: {
 
 const titles = ["Listener", "Navigator", "Radio Operator", "Rescuer", "Investigator", "Signal Architect", "Twin Star Keeper"];
 
-export function HuntPlayers({ view, progress: player, openProfile, openRewards, openStats, changeVisibility, saving, ghost }: {
+export function HuntPlayers({ view, progress: player, openProfile, openRewards, openStats, openCommunity, changeVisibility, saving, ghost }: {
   view: PlayerView;
   progress: Progress | null;
   openProfile: (privacy?: boolean) => void;
   openRewards?: () => void;
   openStats?: () => void;
+  openCommunity?: () => void;
   changeVisibility?: (seasonId: number, listed: boolean) => Promise<boolean>;
   saving?: boolean;
   ghost?: boolean;
@@ -370,6 +371,9 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
       <summary><Award size={16} />Achievements<span>{available.filter(a => earned.includes(a.key)).length}/{available.length}</span><ChevronRight size={15} /></summary>
       <Badges completed={solved} earned={earned} seasonId={signal ? 2 : 1} />
     </details>
+    <button type="button" className="profile-link" onClick={openCommunity}>
+      <Radio size={16} />Community Events<ChevronRight size={15} />
+    </button>
     {lost?.completedAt && <button type="button" className="profile-link" onClick={openRewards}>
       <ScrollText size={16} />Certificate &amp; rewards<ChevronRight size={15} />
     </button>}

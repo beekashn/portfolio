@@ -104,10 +104,12 @@ export interface Database {
     slug: string;
     title: string;
     target: number;
+    story: { signals: string[]; success: string; incomplete: string } | null;
     paused: Generated<boolean>;
     unlocked_at: Date | null;
   };
   event_weeks: WeekKey & {
+    puzzle: { title: string; task: string; evidence: string; hint: string } | null;
     opens_at: Date;
     closes_at: Date;
     content_key: string;

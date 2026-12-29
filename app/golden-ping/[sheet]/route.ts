@@ -1,14 +1,14 @@
 import path from "node:path";
 import sharp from "sharp";
 import { pingSheet, pingSheets } from "@/lib/ping-sheets";
-import { endings } from "@/lib/ctf/endings";
+import { finishes } from "@/lib/ctf/endings";
 
 // Bake the same frame grids at build time. No per-frame filters or client-side encoding.
 export const dynamic = "force-static";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return ["", ...endings.map(e => e.id)].flatMap(skin =>
+  return ["", ...finishes.map(e => e.id)].flatMap(skin =>
     pingSheets.map(name => ({ sheet: (skin ? skin + "-" : "") + name + ".webp" })));
 }
 
@@ -28,7 +28,7 @@ const gold = Array.from({ length: 256 }, (_, light) => {
 
 export async function GET(_request: Request, { params }: { params: Promise<{ sheet: string }> }) {
   const { sheet } = await params;
-  const skin = endings.find(e => sheet.startsWith(e.id + "-"));
+  const skin = finishes.find(e => sheet.startsWith(e.id + "-"));
   const tint = skin?.color.slice(1).match(/../g)?.map(pair => parseInt(pair,16));
   const name = pingSheets.find(item => (skin ? skin.id + "-" : "") + item + ".webp" === sheet);
   if (!name) return new Response(null, { status: 404 });
