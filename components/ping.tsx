@@ -9,7 +9,7 @@ import { openTerminal } from "@/components/developer-tools";
 import { useContactGuide } from "@/components/contact-guide";
 import { MorseDecoder, MorseGuide } from "@/components/morse-guide";
 import { PingLine } from "@/components/ping-line";
-import { GoldenPing } from "@/components/hunt-trace";
+import { PingFinish } from "@/components/hunt-trace";
 import { pingSheet } from "@/lib/ping-sheets";
 import { PingGear, usePokharaWeather } from "@/components/ping-environment";
 import { usePokharaSky } from "@/components/theme-provider";
@@ -156,7 +156,7 @@ function enterFromRight(ping: HTMLDivElement, greet: () => void) {
   const bot = guide.querySelector<HTMLElement>(".ping-bot")!;
   ping.dataset.entering = "";
   const strip = new Image();
-  strip.src = pingSheet("entry", ping.hasAttribute("data-golden"));
+  strip.src = pingSheet("entry", ping.dataset.finish);
   let cancelled = false;
   let travel: Animation | undefined;
   let steps: Animation | undefined;
@@ -288,7 +288,7 @@ function parachuteIn(ping: HTMLDivElement, origin: DropOrigin, land: () => void)
   const { signal } = events;
   let poses: Animation | undefined;
   const sheet = new Image();
-  sheet.src = pingSheet("parachute", ping.hasAttribute("data-golden"));
+  sheet.src = pingSheet("parachute", ping.dataset.finish);
   sheet.decode().then(() => {
     if (signal.aborted) return;
     sprite.style.backgroundImage = `url("${sheet.src}")`;
@@ -436,7 +436,7 @@ function makeJetSound(context: AudioContext) {
 
 let consoleGreeted = false;
 
-function greetConsole(golden: boolean) {
+function greetConsole(skin: string) {
   if (consoleGreeted) return;
   consoleGreeted = true;
 
@@ -468,16 +468,16 @@ ${githubUrl}`,
     ctx.drawImage(icon, 0, 0);
     greet(`background: url("${frame.toDataURL()}") no-repeat center / contain; padding: 64px; font-size: 1px;`);
   };
-  icon.src = pingSheet("wave", golden);
+  icon.src = pingSheet("wave", skin);
 }
 
 export function Ping({ section, onShow }: { section: string; onShow?: () => void }) {
-  const golden = useContext(GoldenPing);
+  const skin = useContext(PingFinish);
   const [signal] = useContext(MorseGuide);
   const hidden = useSyncExternalStore(subscribeToPingPreferences, () => pingPreference("hidden"), () => null);
   const [origin, setOrigin] = useState<DropOrigin | null>(null);
   const vault = section === "orbit" || section === "rewards";
-  useEffect(() => { if (!vault) greetConsole(golden); }, [vault, golden]);
+  useEffect(() => { if (!vault) greetConsole(skin); }, [vault, skin]);
 
   function show({ currentTarget }: React.MouseEvent<HTMLButtonElement>) {
     setOrigin(center(currentTarget));
@@ -486,7 +486,7 @@ export function Ping({ section, onShow }: { section: string; onShow?: () => void
   }
 
   if (hidden === null) return <div className="ping" />;
-  if (hidden && !matchMedia(REDUCED_MOTION).matches) preload(pingSheet("parachute", golden), { as: "image" });
+  if (hidden && !matchMedia(REDUCED_MOTION).matches) preload(pingSheet("parachute", skin), { as: "image" });
   if (hidden && !signal) return (
     <>
       <div className="ping" data-no-click-spark>
@@ -505,7 +505,7 @@ export function Ping({ section, onShow }: { section: string; onShow?: () => void
 }
 
 function PingGuide({ section, origin, vault }: { section: string; origin: DropOrigin | null; vault: boolean }) {
-  const golden = useContext(GoldenPing);
+  const skin = useContext(PingFinish);
   const [signal, setSignal] = useContext(MorseGuide);
   const decoding = signal !== null;
   const [contactPrompt] = useContactGuide();
@@ -893,8 +893,8 @@ function PingGuide({ section, origin, vault }: { section: string; origin: DropOr
     const ping = root.current!;
     const atlas = new Image();
     let active = true;
-    atlas.srcset = pingSheet("guide@2x", golden) + " 2x";
-    atlas.src = pingSheet("guide", golden);
+    atlas.srcset = pingSheet("guide@2x", skin) + " 2x";
+    atlas.src = pingSheet("guide", skin);
     atlas.decode().then(() => {
       if (active) ping.style.setProperty("--ping-sprite", `url("${atlas.currentSrc}") 0 0 / 900% 2000%`);
     }, () => { if (active) ping.style.removeProperty("--ping-sprite"); });
@@ -902,7 +902,7 @@ function PingGuide({ section, origin, vault }: { section: string; origin: DropOr
       active = false;
       ping.style.removeProperty("--ping-sprite");
     };
-  }, [golden]);
+  }, [skin]);
 
   useEffect(() => {
     const ping = root.current!;
@@ -1251,10 +1251,11 @@ function PingGuide({ section, origin, vault }: { section: string; origin: DropOr
 
   return (
     <div ref={root} className="ping" data-stop={section} data-power={power ?? undefined} data-no-click-spark
-      data-golden={golden || undefined}
+      data-finish={skin}
       data-sky-moment={moment ?? undefined}
       data-placed={position ? (position.y < 50 ? "top" : "bottom") : undefined}
       style={{
+        "--ping-wave": `url("${pingSheet("wave", skin)}")`,
         ...(position && { "--pin-x": `${position.x}%`, "--pin-y": `${position.y}dvh` }),
         "--shadow-x": sky?.shadowX ?? 0, "--shadow-length": sky?.shadowLength ?? 0,
         "--shadow-opacity": sky?.night ? .12 + .26 * sky.moonlight : .22,
@@ -1385,7 +1386,7 @@ function PingGuide({ section, origin, vault }: { section: string; origin: DropOr
               weatherShown.current = !!weather;
               refreshTip.current(weather?.line ?? "No weather update from Pokhara yet.");
             }}><CloudSun /> Pokhara weather</button>
-            <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" onClick={() => {
+            <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+`" onClick={() => {
               menu.current?.hidePopover();
               root.current?.querySelector<HTMLButtonElement>(".ping-guide")?.focus({ preventScroll: true });
               openTerminal();

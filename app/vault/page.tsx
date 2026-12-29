@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import Image from "next/image";
@@ -44,7 +44,7 @@ export default async function Vault() {
   });
   const date = completionDate("short");
   return (
-    <VaultSession username={username} completedAt={completedAt} initialGolden={vault.golden}>
+    <VaultSession username={username} completedAt={completedAt} initialSkin={vault.skin} initialSkins={vault.skins}>
       <header className="vault-frame flex items-center gap-3">
         <Link href="/" className="vault-brand" aria-label="Bikash Basaula, portfolio">
           <Image src="/images/portraits/bikash-avatar.webp" alt="" width={28} height={28}
@@ -70,7 +70,7 @@ export default async function Vault() {
         </svg>
         <div className="vault-orbit-copy">
           <h1 id="orbit-title">Back in orbit<span className="text-signal">.</span></h1>
-          <p>Hey <strong>@{username}</strong>, you picked up Ping’s signal, pieced together eight memories and guided him home. Thanks for being curious. &nbsp; — Bikash</p>
+          <p>Hey <strong>@{username}</strong>, {vault.greeting} &nbsp; — Bikash</p>
           <div className="vault-orbit-actions">
             <a className="vault-read" href="#rewards"><ArrowDownRight aria-hidden="true" /> Open your rewards</a>
             <LetterButton className="vault-back" />
@@ -85,10 +85,7 @@ export default async function Vault() {
           <time dateTime={completedAt}>{completionDate("long")}</time>
           <Postage date={date} />
           <p>Hey @{username},</p>
-          <p>You explored my work, inspected my code, fixed my systems, travelled through time, and helped a little robot find his way home.</p>
-          <p>I hope you had as much fun finding these clues as I did hiding them.</p>
-          <p>Thanks for being curious.</p>
-          <p>— Bikash</p>
+          {vault.letter.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
         </article>
       </VaultLetter>
 

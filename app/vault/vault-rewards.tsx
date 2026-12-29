@@ -2,10 +2,13 @@
 
 import { type CSSProperties, useContext, useRef, useState } from "react";
 import { Award, ChartNoAxesColumn, Check, Download, Pause, Play, X } from "lucide-react";
-import { GoldenPing } from "@/components/hunt-trace";
+import { PingFinish } from "@/components/hunt-trace";
+import { finishName } from "@/lib/ctf/endings";
+import { pingSheet } from "@/lib/ping-sheets";
 import { EquipSkin } from "./vault-session";
 import { notifyPing } from "@/lib/ping";
-import { Badges, HuntMetrics, HuntStatsDetails, useHuntStats } from "@/components/hunt-players";
+import { useHuntStats } from "@/lib/queries/players";
+import { Badges, HuntMetrics, HuntStatsDetails } from "@/components/hunt-players";
 import { CertificateDownload } from "@/components/hunt-rewards";
 import { badges } from "@/lib/hunt-badges";
 import { planets } from "./planets";
@@ -19,39 +22,26 @@ const orbitNumber = (value: number) => String(value).padStart(2, "0");
 
 type Panel = "certificate" | "badges" | "stats" | "skin";
 const reportTitle = "Mission report";
-const panelTitles = { certificate: "Completion certificate", badges: "Your badges", stats: reportTitle, skin: "Golden Ping" };
+const panelTitles = { certificate: "Completion certificate", badges: "Your badges", stats: reportTitle, skin: "Ping finishes" };
 
 export function VaultRewards({ username, xp, completedAt, memories }: {
   username: string;
   xp: number;
   completedAt: string;
-  memories: { id: number; title: string; memory?: string; points: number }[];
+  memories: { id: number; title: string; memory?: string; points: number; reply: string }[];
 }) {
   const [active, setActive] = useState(5);
   const [paused, setPaused] = useState(false);
-  const report = useHuntStats(memories.length);
+  const report = useHuntStats(username);
   const current = memories[active];
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const golden = useContext(GoldenPing);
-  const equip = useContext(EquipSkin)!;
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
-
-  async function changeSkin() {
-    setSaving(true);
-    setError(false);
-    try {
-      await equip(!golden);
-    } catch {
-      setError(true);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const skin = useContext(PingFinish);
+  const { equip, skins } = useContext(EquipSkin)!;
+  const { mutate: changeSkin, isPending: saving, isError: error } = equip;
 
   function open(panel: Panel) {
-    setError(false);
+    equip.reset();
     setPanel(panel);
     dialog.current?.showModal();
   }
@@ -80,8 +70,8 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
               ))}
             </g>
           </svg>
-          {memories.map(({ id, title }, i) => {
-            const [track, angle, diameter, color, reply] = planets[i];
+          {memories.map(({ id, title, reply }, i) => {
+            const [track, angle, diameter, color] = planets[i];
             const { rx, ry, period } = tracks[track];
             return (
               <button key={id} className="vault-stop" data-ring={id === 6 || undefined}
@@ -116,7 +106,7 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
       <footer className="vault-footer">
         <span>{memories.length} missions solved · {xp.toLocaleString("en-US")} XP</span>
         <button aria-haspopup="dialog" onClick={() => open("skin")}>
-          {golden && <Check size={18} aria-label="Equipped" />} Golden Ping
+          {finishName(skin)} Ping · Customize
         </button>
         <button onClick={() => open("badges")}><Award size={18} /> {badges.length} badges</button>
         <button className="vault-read" onClick={() => open("certificate")}><Download /> Get certificate</button>
@@ -127,13 +117,17 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
         <button className="vault-close" aria-label="Close" onClick={() => dialog.current?.close()}><X size={20} /></button>
         {panel === "skin" && (
           <div className="vault-skin">
-            <div className="vault-skin-preview" aria-hidden="true" />
-            <h3>Golden Ping</h3>
-            <p>You restored all eight memories. This finish is yours to keep across the portfolio, terminal and Vault.</p>
-            <p role="status">{saving ? "Saving…" : golden ? "Golden Ping equipped" : "Classic Ping equipped"}</p>
-            <button className="vault-read" disabled={saving} onClick={changeSkin}>
-              {golden ? "Switch to Classic" : "Equip Golden Ping"}
-            </button>
+            <div className="vault-skin-preview" aria-hidden="true" style={{ backgroundImage: `url("${pingSheet("wave", skin)}")` }} />
+            <h3>Ping finishes</h3>
+            <p role="status">{saving ? "Saving…" : finishName(skin) + " Ping equipped"}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {skins.map(id => (
+                <button key={id} type="button" className="vault-read" disabled={saving}
+                  aria-pressed={skin === id} onClick={() => { if (skin !== id) changeSkin(id); }}>
+                  {skin === id && <Check size={15} />}{finishName(id)}
+                </button>
+              ))}
+            </div>
             {error && <p role="alert">Couldn’t save your skin. Check your connection and try again.</p>}
           </div>
         )}

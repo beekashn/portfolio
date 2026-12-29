@@ -51,7 +51,7 @@ export function playPingPose(bot: HTMLElement, frames: Keyframe[], duration: num
   // Keep the normal sprite visible while the reaction sheet loads. A drop can cancel this pose.
   const pose = bot.animate([], timing);
   pose.pause();
-  loadReactions(pingSheet("reactions", !!bot.closest("[data-golden]"))).then(sheet => {
+  loadReactions(pingSheet("reactions", bot.closest<HTMLElement>("[data-finish]")?.dataset.finish)).then(sheet => {
     if (pose.playState === "idle") return;
     (pose.effect as KeyframeEffect).setKeyframes(frames.map(frame => ({
       ...frame, backgroundImage: `url("${sheet.src}")`,

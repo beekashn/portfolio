@@ -1,26 +1,39 @@
 "use client";
 
 import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { keys } from "@/lib/queries/keys";
+import { progressQuery, useStartRun } from "@/lib/queries/progress";
+import { useGameplay } from "@/lib/queries/gameplay";
+import { useListing } from "@/lib/queries/players";
 import { MorseGuide } from "./morse-guide";
 import { HuntProgress } from "./hunt-trace";
-import { HuntPlayers, HuntStats } from "./hunt-players";
+import { HuntPlayers } from "./hunt-players";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select";
 import { bouncePing, dragPose, spinPing, traceLoop } from "./ping-motion";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { Award, Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, LockKeyholeOpen, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
+import { Award, LogOut, Columns3, CornerDownLeft, Crosshair, Maximize, Minimize, Terminal, Trophy, UserRound, X } from "lucide-react";
 import { projects } from "@/lib/projects";
 import { tools } from "@/lib/skills";
 import { commandParts, fileCommand, helpText, listDirectory, manualPage, sections, shouldRun, themes, vaultPath, type Listing } from "@/lib/terminal-commands";
 import { historyLines, Neofetch, ShellPrompt, TerminalPrompt, TerminalWelcome, useShell, type TerminalEntry } from "./terminal-shell";
 import { cheatCode, konami, pingPreference, subscribeToPingPreferences } from "@/lib/ping";
-import type { HuntReply, Progress } from "@/lib/hunt-terminal";
+import type { Progress } from "@/lib/hunt-terminal";
+import type { Channel, SignalReply } from "@/lib/ctf/terminal";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./developer-tools.css";
+import { MissionTimeline } from "./mission-timeline";
+import { EndingScene } from "./ending-scene";
+import { finishes } from "@/lib/ctf/endings";
+import { pingSheet } from "@/lib/ping-sheets";
+import { MissionBriefing, SubmissionResult } from "./mission-evidence";
 import "./terminal-ping.css";
 
 const overlayKey = "Alt + Shift + G";
+const CommunityEvent = dynamic(() => import("./community-event"), { ssr: false });
 const PingRunner = dynamic(() => import("./ping-runner"), { ssr: false });
-const MissionScene = dynamic(() => import("./mission-scene"), { ssr: false });
+
 const HuntRewards = dynamic(() => import("./hunt-rewards"), {
   ssr: false,
   loading: () => <p className="hunt-players" role="status">Loading rewards…</p>,
@@ -37,7 +50,7 @@ const cheatSheet = {
     "Drag near skill icons to attract them. Drop gently on a skill, project, journey year or paper plane to select it.",
   ],
   "Terminal and browser console": [
-    "Ctrl or Cmd + K toggles the terminal. On touchscreens, hold Ping and choose Open terminal.",
+    "Ctrl + ` toggles the terminal. On touchscreens, hold Ping and choose Open terminal.",
     "Drag the top handle to resize the terminal, or focus it and press ↑ or ↓.",
     "Drag the divider or use ← and → to resize the mission log. Double-click to reset.",
     "Use cd projects to explore files, ls to list them and open projects to visit the page. Use pwd for your path and cd .. to go up.",
@@ -76,81 +89,20 @@ function isCheatSheet(name: string) {
 const huntCommands = new Set(["hunt", "hunt status", "missions", "memories", "whoami", "logout", "hint",
   ".classified", "ping.echo()", "listen"]);
 
+function signalCommand(name: string, channel: Channel, missingFile: boolean) {
+  if (!channel) return false;
+  if (["missions", "memories", "hunt status", "listen", "cat core.log"].includes(name) ||
+    /^(submit|hint|voice|route|ending|endings|confirm|revisit|keyboard|replay)(\s|$)/.test(name)) return true;
+  if (typeof channel !== "object") return false;
+  if (name.startsWith("cat ")) return missingFile;
+  return ["help", "ls", "ls .classified"].includes(name) || /^(git|play|diff|grep|echo)(\s|$)|^ls g\d/.test(name);
+}
+
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
 const huntViews = ["missions", "leaderboard", "profile"] as const;
-type HuntView = typeof huntViews[number] | "rewards" | "stats";
+const viewIcons = { missions: Crosshair, leaderboard: Trophy, profile: UserRound };
+type HuntView = typeof huntViews[number] | "rewards" | "stats" | "badges" | "privacy" | "community";
 const minLogWidth = 264;
-
-function MissionLog({ progress, welcome, run }: {
-  progress: Progress;
-  welcome: boolean;
-  run: (line: string) => void;
-}) {
-  const current = progress.missions.find(mission => !mission.solved);
-  return (
-    <>
-      <div className="mission-scene">
-        <MissionScene completed={progress.completed} golden={progress.golden} />
-        {current?.id === 7 && (
-          <button type="button" onClick={() => run("listen")} aria-label="Listen to Ping’s last transmission">
-            <span>Listen to Ping</span>
-          </button>
-        )}
-      </div>
-      <div className="mission-details">
-        <div className="mission-heading">
-          <h2>Mission log</h2>
-          {!welcome && (
-            <div className="mission-score" aria-live="polite">
-              <span>{progress.completed}/{progress.missions.length} solved</span>
-              <strong>{progress.xp} XP</strong>
-            </div>
-          )}
-        </div>
-        {welcome ? (
-          <div className="mission-login" role="status">
-            <PingMessage label="✓ Identity verified">{`Welcome back, @${progress.username}!`}</PingMessage>
-          </div>
-        ) : (
-          <>
-            <progress aria-label="Missions solved" value={progress.completed} max={progress.missions.length || 1} />
-            {progress.missions.some(mission => mission.id === 8 && mission.solved) && (
-              <button type="button" className="mission-ending" onClick={() => run("hunt")}>
-                <CircleCheck size={16} /> Ping is home · Replay ending
-              </button>
-            )}
-            <ul>
-              {progress.missions.map(mission => {
-                const Icon = mission.solved ? CircleCheck : mission === current ? Circle : Lock;
-                return (
-                  <li key={mission.id} data-solved={mission.solved} aria-current={mission === current ? "step" : undefined}>
-                    <Icon size={17} aria-hidden="true" />
-                    <div>
-                      <strong>
-                        <span className="sr-only">{mission.solved ? "Solved" : mission === current ? "Current" : "Locked"} · </span>
-                        {mission === current ? (
-                          <button type="button" onClick={() => run("hunt")}>{mission.title} <ChevronRight size={14} /></button>
-                        ) : mission.title}
-                      </strong>
-                      <p>{mission.difficulty} · {mission.points} XP</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="mission-foot">
-              {progress.completedAt && <button type="button" onClick={() => run("vault")}><LockKeyholeOpen size={15} /> Vault</button>}
-              {progress.completedAt && <button type="button" onClick={() => run("rewards")}><Award size={16} /> Rewards</button>}
-              {current && <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>}
-              {progress.completed > 0 && <button type="button" onClick={() => run("memories")}>Memories</button>}
-              {!progress.missions.length && "Waiting for the first transmission."}
-            </div>
-          </>
-        )}
-      </div>
-    </>
-  );
-}
 
 function PingMessage({ children, label = "Ping" }: { children: string; label?: string }) {
   return (
@@ -341,6 +293,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [paired, setPaired] = useState(false);
   const [selectedTheme, setTheme] = useState("classic");
   const dialog = useRef<HTMLDialogElement>(null);
+  const speech = useRef<SpeechSynthesisUtterance | null>(null);
   const dragOffset = useRef(0);
   const [terminalHeight, setTerminalHeight] = useState(76);
   const [terminalWidth, setTerminalWidth] = useState(0);
@@ -353,13 +306,16 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [showLog, setShowLog] = useState(true);
   const [mobileLog, setMobileLog] = useState(false);
   const [view, setView] = useState<HuntView>("missions");
-  const [savingVisibility, setSavingVisibility] = useState(false);
-  const [progress, setProgress] = useContext(HuntProgress);
+  const client = useQueryClient();
+  const gameplay = useGameplay();
+  const { mutateAsync: startRun, reset: resetStart } = useStartRun();
+  const progress = useContext(HuntProgress);
   const player = progress && progress !== "error" ? progress : null;
+  const { mutateAsync: changeListing, isPending: savingVisibility } = useListing(player?.username);
   const theme = selectedTheme === "sunrise" && !player?.completedAt ? "classic" : selectedTheme;
-  const split = !!player && showLog;
+  const split = (!!player || view === "community") && showLog;
   const lastPlayer = useRef<string | null>(player?.username ?? null);
-  const account = useRef<HTMLDetailsElement>(null);
+  const [accountMenu, setAccountMenu] = useState<HTMLDialogElement | null>(null);
   const loginWindow = useRef<Window | null>(null);
   const [login, setLogin] = useState<LoginState>("idle");
   const [signingOut, setSigningOut] = useState(false);
@@ -374,40 +330,45 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const loading = useRef<Promise<Progress | null> | null>(null);
 
   const updatePlayer = useCallback((next: Progress | null) => {
+    if (!next) {
+      loading.current = null;
+      void client.cancelQueries({ queryKey: keys.progress });
+    }
+    if (lastPlayer.current !== (next?.username ?? null)) {
+      client.removeQueries({ queryKey: keys.players });
+    }
     if (lastPlayer.current && lastPlayer.current !== next?.username) {
+      if (speech.current) window.speechSynthesis.cancel();
       resetFirst();
       resetSecond();
+      setAccountMenu(null);
       setTheme(value => value === "sunrise" ? "classic" : value);
       setView("missions");
       setMobileLog(false);
       setLogin("idle");
     }
     lastPlayer.current = next?.username ?? null;
-    setProgress(next);
-  }, [setProgress, resetFirst, resetSecond]);
+    if (!next || client.getQueryData(keys.progress) !== next) client.setQueryData(keys.progress, next);
+  }, [client, resetFirst, resetSecond]);
 
   const getProgress = useCallback((refresh = false, start = false) => {
     if (!refresh && !start && loading.current) return loading.current;
-    const request: Promise<Progress | null> = fetch("/api/hunt", { method: start ? "POST" : "GET", cache: "no-store" })
-      .then(async response => {
-        if (!response.ok) throw new Error("Hunt unavailable");
-        const data = await response.json();
-        const player: Progress | null = data.username ? data : null;
-        if (loading.current === request) updatePlayer(player);
-        return player;
-      })
-      .catch(error => {
-        if (loading.current === request) setProgress("error");
-        throw error;
-      })
-      .finally(() => { if (loading.current === request) loading.current = null; });
+    if (start || refresh) void client.cancelQueries({ queryKey: keys.progress });
+    const read = start ? startRun().finally(resetStart)
+      : client.fetchQuery({ ...progressQuery, ...(refresh && { staleTime: 0 }) });
+    const request = read.then(next => {
+      if (loading.current === request) updatePlayer(next);
+      return next;
+    }).finally(() => {
+      if (loading.current === request) loading.current = null;
+    });
     loading.current = request;
     return request;
-  }, [setProgress, updatePlayer]);
+  }, [client, resetStart, startRun, updatePlayer]);
 
   useEffect(() => {
     function refresh() {
-      if (!document.hidden && lastPlayer.current) void getProgress().catch(() => {});
+      if (!document.hidden && lastPlayer.current) void getProgress(true).catch(() => {});
     }
     function restored(event: PageTransitionEvent) {
       if (event.persisted) refresh();
@@ -421,33 +382,23 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   }, [getProgress]);
 
   function openHuntView(next: HuntView) {
-    if (account.current) account.current.open = false;
+    setAccountMenu(null);
     setView(next);
     setShowLog(true);
     setMobileLog(true);
     document.getElementById("mission-log")?.scrollTo(0, 0);
   }
 
-  async function changeVisibility() {
-    if (!progress || progress === "error" || savingVisibility) return;
-    setSavingVisibility(true);
+  async function changeVisibility(seasonId: number, listed: boolean) {
+    if (!progress || progress === "error" || savingVisibility || signingOut) return false;
     setAuthError("");
     try {
-      const response = await fetch("/api/hunt/leaderboard", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ listed: !progress.listed }),
-      });
-      if (response.status === 401) {
-        updatePlayer(null);
-        return;
-      }
-      if (!response.ok) throw new Error("Visibility update failed");
-      await getProgress(true);
+      const saved = await changeListing({ seasonId, listed });
+      if (!saved && lastPlayer.current === progress.username) updatePlayer(null);
+      return saved;
     } catch {
-      setAuthError("Couldn’t confirm leaderboard visibility. Run hunt status to refresh.");
-    } finally {
-      setSavingVisibility(false);
+      setAuthError("Couldn’t confirm visibility. Reopen Profile to check.");
+      return false;
     }
   }
 
@@ -493,7 +444,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         if (player) {
           setShowLog(true);
           setMobileLog(true);
-          setView("missions");
+          setView(current => current === "community" ? "community" : "missions");
         }
         setLogin(player ? "verified" : "idle");
         if (!player) setAuthError("GitHub sign-in didn’t finish. Try again.");
@@ -525,11 +476,10 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     if (signingOut || savingVisibility) return;
     setSigningOut(true);
     setAuthError("");
-    if (account.current) account.current.open = false;
+    setAccountMenu(null);
     try {
       const response = await fetch("/auth/logout", { method: "POST", redirect: "error" });
       if (!response.ok) throw new Error("Sign-out failed");
-      loading.current = null;
       updatePlayer(null);
       requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
     } catch {
@@ -608,7 +558,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         "ping.projects()": "Browse projects and their tools",
         "ping.cheatsheet()": "Discover hidden interactions and shortcuts",
         "ping.secret()": `Toggle developer mode (${overlayKey})`,
-        "Ctrl / Cmd + K": "Open the portfolio terminal",
+        "Ctrl + `": "Open the portfolio terminal",
         "focus": "Open Focus Mode in the terminal",
       }),
       skills: () => console.table(tools.map(([name, , use, area]) => ({ name, area, use }))),
@@ -662,11 +612,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (event.key === "Escape" && dialog.current?.open) {
-        if (account.current?.open) {
-          account.current.open = false;
-          account.current.querySelector("summary")?.focus();
-        } else dialog.current.close();
-      } else if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+        if (!dialog.current.querySelector('[data-slot="select-content"]')) dialog.current.close();
+      } else if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && (event.code === "Backquote" || event.key === "`")) {
         event.preventDefault();
         if (dialog.current?.open) dialog.current.close();
         else openTerminal();
@@ -695,6 +642,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   }
 
   function closePane(pane: typeof first) {
+    pane.setChannel(null);
     pane.setQuery("");
     pane.setHistory([]);
     pane.setCwd("/");
@@ -719,6 +667,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     let twoPanes = paired;
     // Batched commands can change directories and switch panes before React renders.
     const paths: Record<number, string> = { [first.id]: first.cwd, [second.id]: second.cwd };
+    const channels: Record<number, Channel> = { [first.id]: first.channel, [second.id]: second.channel };
 
     let failed = false;
     for (const { line, operator } of parts) {
@@ -738,6 +687,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       if (name === "clear" || name === "boot") {
         pane.bootRequested.current = name === "boot";
         if (name === "boot") {
+          channels[pane.id] = null;
+          pane.setChannel(null);
           paths[pane.id] = "/";
           pane.setCwd("/");
         }
@@ -751,6 +702,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           break;
         }
         closePane(pane);
+        channels[pane.id] = null;
         paths[pane.id] = "/";
         pane = pane.id === 1 ? second : first;
         twoPanes = false;
@@ -778,6 +730,11 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         setHistory(previous => [...previous.slice(-49), entry]);
         continue;
       }
+      if (name === "community") {
+        openHuntView("community");
+        setHistory(previous => [...previous.slice(-49), { line, cwd, hunt: true, output: "Community Events" }]);
+        continue;
+      }
       if (name === "rewards") {
         const unlocked = !!currentPlayer?.completedAt;
         failed = !unlocked;
@@ -794,7 +751,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       }
       if (name === "leaderboard" || name === "profile" || name === "badges" || name === "stats") {
         const board = name === "leaderboard";
-        if (currentPlayer) openHuntView(name === "badges" ? "profile" : name);
+        if (currentPlayer) openHuntView(name);
         const entry: TerminalEntry = { line, cwd, hunt: true, output: board
           ? "Public leaderboard · Select a player to see their badges."
           : name === "stats" ? "Hunt statistics · Your time, attempts and mission solve rates."
@@ -808,37 +765,67 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         setHistory(previous => [...previous.slice(-49), entry]);
         continue;
       }
+      const channel = channels[pane.id];
       const file = fileCommand(name, cwd, currentPlayer);
+      const target = file?.mission ?? name;
+      if (!currentPlayer && loading.current && (target === "cat core.log" || target === "ghost_protocol")) {
+        currentPlayer = await loading.current.catch(() => null);
+      }
+      const useSignal = target === "ghost_protocol" ||
+        (currentPlayer?.completedAt && !currentPlayer.briefing && (target === "cat core.log" || target === "listen")) ||
+        signalCommand(target, channel, !!file?.failed);
       if (file?.directory) {
         paths[pane.id] = file.directory;
         pane.setCwd(file.directory);
         pane.setShowWelcome(false);
       }
-      if (file && !file.mission) {
+      if (!useSignal && file && !file.mission) {
         failed = !!file.failed;
         const { output, listing, hunt, actions } = file;
         setHistory(previous => [...previous.slice(-49), { line, cwd, output, listing, hunt, actions }]);
         continue;
       }
       const submission = /^submit(?:\s+(.+))?$/i.exec(line);
-      if (submission || file?.mission || huntCommands.has(name)) {
+      if (useSignal || submission || file?.mission || huntCommands.has(name) || /^(equip|replay|keyboard confirm)(\s|$)/.test(name)) {
         setShowLog(true);
         setView("missions");
         // Keep the flag out of both the transcript and arrow-key history.
-        const pending = { line: submission ? "submit" : line, cwd, hunt: true, masked: !!submission?.[1], output: "Reading transmission…" };
+        const echo = /^(echo\s+\S+)\s+.+/i.exec(line);
+        const pending = {
+          line: submission ? "submit" : echo?.[1] ?? line, cwd, hunt: true,
+          masked: !!submission?.[1] || !!echo, output: "Reading transmission…",
+        };
         setHistory(previous => [...previous.slice(-49), pending]);
-        function finish(reply: HuntReply) {
+        function finish({ channel: next, speech: text, ...reply }: SignalReply) {
+          if (accountAtStart && lastPlayer.current !== accountAtStart) return;
           failed = !!reply.failed;
           if (reply.auth === "login") updatePlayer(null);
+          if (next !== undefined || name === "hunt") {
+            channels[pane.id] = next ?? null;
+            pane.setChannel(next ?? null);
+          }
           setHistory(previous => previous.map(entry => entry === pending ? { ...entry, ...reply } : entry));
+          if (text && dialog.current?.open && !pingPreference("muted") && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+            if (speech.current) window.speechSynthesis.cancel();
+            const voice = new SpeechSynthesisUtterance(text);
+            voice.lang = "en-US";
+            voice.onend = voice.onerror = () => { if (speech.current === voice) speech.current = null; };
+            speech.current = voice;
+            window.speechSynthesis.speak(voice);
+          }
         }
-        await import("@/lib/hunt-terminal")
-          .then(({ runHunt }) => runHunt(submission ? "submit" : file?.mission ?? name, submission?.[1] ?? "", async (refresh, start) => {
+        const response = useSignal
+          ? import("@/lib/ctf/terminal").then(({ runSignal }) => runSignal(target, channel, gameplay.send))
+          : import("@/lib/hunt-terminal").then(({ runHunt }) => runHunt(submission ? "submit" : target, submission?.[1] ?? "", gameplay, async (refresh, start) => {
             currentPlayer = await getProgress(refresh, start);
             return currentPlayer;
-          }, focusMode))
-          .then(finish)
-          .catch(() => finish({ failed: true, output: "Couldn’t reach the hunt. Try hunt status again." }));
+          }, focusMode, currentPlayer));
+        await response.then(async reply => {
+          finish(reply);
+          if (reply.scene && lastPlayer.current === accountAtStart) {
+            currentPlayer = await getProgress(true).catch(() => null);
+          }
+        }, () => finish({ failed: true, output: "Couldn’t reach the game. Try the command again." }));
         if (!dialog.current?.open || lastPlayer.current !== accountAtStart) break;
         continue;
       }
@@ -893,7 +880,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           output = `Unknown command or section: ${line}. Try help.`;
         }
       }
-      const hunt = !!currentPlayer?.completedAt && (name === "help" || name === "man vault");
+      const hunt = !!currentPlayer?.completedAt && (name === "help" || name === "man vault" || name === "man ghost_protocol");
       setHistory(previous => [...previous.slice(-49), { line, cwd, output, actions, hunt }]);
       if (!dialog.current?.open) break;
     }
@@ -930,12 +917,15 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             </>
           )}
           <div role="log" aria-label="Terminal output">
-            {history.map(({ line, cwd, listing, output, packets, instructions, actions, auth, reward, badge, ping, masked, board }, i) => (
+            {history.map(({ line, cwd, listing, output, packets, instructions, actions, auth, reward, incorrect, finished, nextTitle, mission, scene, badge, ping, masked, board }, i) => (
               <div key={i}>
                 <div className="terminal-command"><ShellPrompt cwd={cwd} /> {line}{masked && <span aria-label="Hidden flag"> ••••••••</span>}</div>
                 {commandName(line) === "neofetch" ? <Neofetch theme={theme} mode={focusMode ? "Focus" : "Interactive"} />
-                  : listing ? directories(listing) : reward !== undefined ? (
-                    <div className="terminal-reward"><Check size={16} strokeWidth={3.5} aria-hidden="true" />{output}<strong>+{reward} XP</strong></div>
+                  : listing ? directories(listing)
+                  : scene ? <EndingScene key={scene} id={scene} caption={output} active={i === history.length - 1} />
+                  : mission ? <MissionBriefing key={mission.season + mission.number} mission={mission} task={output} />
+                  : reward !== undefined || incorrect ? (
+                    <SubmissionResult xp={reward} finished={finished} title={output} />
                   ) : output && <div className="terminal-output">
                     {auth === "login" && username ? `Signed in as @${username}`
                       : auth === "logout" && progress === null ? "Signed out." : output}
@@ -961,7 +951,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                       <button type="button" key={action} onClick={() => {
                         if (action === "submit") setQuery("submit ");
                         else send(action);
-                      }}>{action}</button>
+                      }}>{nextTitle && action === actions[0] ? "Next → " + nextTitle : action}</button>
                     ))}
                   </div>
                 )}
@@ -1017,15 +1007,20 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       <dialog id="portfolio-terminal" ref={dialog} aria-label="Portfolio terminal" data-lenis-prevent data-no-click-spark
         data-expanded={expanded} data-split={split} data-mobile-log={split && mobileLog} data-theme={theme}
         data-golden={player?.golden || undefined}
-        style={{ "--log-width": `${logWidth}px` } as CSSProperties}
+        style={{
+          "--log-width": `${logWidth}px`,
+          "--finish": finishes.find(e => e.id === player?.skin)?.color,
+          "--guide": `image-set(url("${pingSheet("guide", player?.skin)}") 1x, url("${pingSheet("guide@2x", player?.skin)}") 2x)`,
+        } as CSSProperties}
         onClose={() => {
+          if (speech.current) window.speechSynthesis.cancel();
           setPingDrop(null);
           first.setQuery("");
           second.setQuery("");
           setAuthError("");
           setMobileLog(false);
           setView("missions");
-          if (account.current) account.current.open = false;
+          setAccountMenu(null);
         }}>
         <TerminalPing drop={pingDrop} onDismiss={lift => {
           setPingDrop(lift);
@@ -1039,7 +1034,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           }}><Terminal size={21} strokeWidth={3} aria-hidden="true" /> Terminal</button>
           {player && (
             <button type="button" className="hunt-tab" aria-controls="mission-log" title="Show mission log"
-              onClick={() => openHuntView("missions")}><span>Operation </span>Lost Ping</button>
+              onClick={() => openHuntView("missions")}><span>Operation </span>{selected.channel ? "Ghost Signal" : "Lost Ping"}</button>
           )}
           {!expanded && <div className="terminal-grip" role="separator" tabIndex={0} aria-orientation="horizontal"
             aria-label="Terminal height" aria-controls="terminal-screen" aria-valuenow={terminalHeight}
@@ -1062,18 +1057,24 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             }} />}
           <div className="terminal-tools">
             {username ? (
-              <details ref={account} className="terminal-account" onBlur={event => {
-                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-              }}>
-                <summary aria-label={`Account for @${username}`}>
-                  <span>@{username}</span><UserRound size={17} /><ChevronDown size={16} />
-                </summary>
-                <form onSubmit={event => { event.preventDefault(); void signOut(); }}>
-                  <span>@{username}</span>
-                  <button type="button" onClick={() => openHuntView("profile")}>My profile</button>
-                  <button type="submit" disabled={signingOut || savingVisibility}>Sign out</button>
-                </form>
-              </details>
+              <Select value="" open={!!accountMenu} onOpenChange={open => setAccountMenu(open ? dialog.current : null)}
+                onValueChange={action => {
+                  // Radix typeahead can change a closed select. Only run explicit menu actions.
+                  if (!accountMenu) return;
+                  if (action === "profile") openHuntView("profile");
+                  if (action === "logout") void signOut();
+                }}>
+                <SelectTrigger className="terminal-account" aria-label={`Account for @${username}`}>
+                  <span>@{username}</span><UserRound size={17} />
+                </SelectTrigger>
+                <SelectContent container={accountMenu} align="end" sideOffset={4} data-account-menu="">
+                  <div className="account-handle">@{username}</div>
+                  <SelectItem value="profile"><UserRound size={15} />My profile</SelectItem>
+                  <SelectItem value="logout" disabled={signingOut || savingVisibility} data-logout="">
+                    <LogOut size={15} />Sign out
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             ) : progress === "error" ? (
               <button type="button" onClick={() => run("hunt status")}>Retry</button>
             ) : progress === null && (
@@ -1112,7 +1113,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           )}
           {(paired ? [first, second] : [selected]).map(renderPane)}
         </div>
-        {split && player && (
+        {split && (
           <>
             <div className="terminal-divider" role="separator" tabIndex={0} aria-orientation="vertical"
               aria-label="Mission log width" aria-controls="mission-log" aria-valuenow={logWidth}
@@ -1134,30 +1135,46 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                 event.preventDefault();
                 resizeLog(logWidth + (event.key === "ArrowLeft" ? 24 : -24));
               }} />
-            <aside className="mission-log" id="mission-log" aria-label="Operation Lost Ping" data-lenis-prevent>
-              <nav className="hunt-views" aria-label="Hunt views">
-                {huntViews.map(tab => (
-                  <button type="button" key={tab} aria-pressed={view === tab || ((view === "rewards" || view === "stats") && tab === "profile")} onClick={() => openHuntView(tab)}>
-                    {tab}
-                  </button>
-                ))}
-              </nav>
-              {view === "missions" ? (
-                <MissionLog progress={player} welcome={login === "verified"} run={line => {
-                  run(line);
-                  if (line !== "rewards") requestAnimationFrame(() => input.current?.focus());
-                }} />
-              ) : view === "stats" ? (
-                <HuntStats key={player.username} player={player} back={() => openHuntView("profile")} />
+            <aside className="mission-log" id="mission-log" aria-label="Game sidebar" data-channel={selected.channel ? "ghost" : "lost"} data-lenis-prevent>
+              {player && <nav className="hunt-views" aria-label="Hunt views">
+                {huntViews.map(tab => {
+                  const Icon = viewIcons[tab];
+                  const pressed = view === tab || (tab === "profile" && view !== "missions" && view !== "leaderboard");
+                  return <button type="button" key={tab} aria-pressed={pressed} onClick={() => openHuntView(tab)}>
+                    <Icon size={15} aria-hidden="true" />{tab}
+                  </button>;
+                })}
+              </nav>}
+              {view === "community" || !player ? (
+                <CommunityEvent key={player?.username ?? "guest"} username={player?.username ?? null} signIn={signIn}
+                  back={() => {
+                    if (player) openHuntView("profile");
+                    else {
+                      setView("missions");
+                      setMobileLog(false);
+                      requestAnimationFrame(() => input.current?.focus());
+                    }
+                  }} />
+              ) : view === "missions" ? (<>
+                {login === "verified" && <div className="mission-login" role="status">
+                  <PingMessage label="✓ Identity verified">{`Welcome back, @${player.username}!`}</PingMessage>
+                </div>}
+                <MissionTimeline key={selected.id + player.username} progress={player} channel={selected.channel}
+                  tune={selected.setChannel} run={line => {
+                    run(line);
+                    requestAnimationFrame(() => input.current?.focus());
+                  }} />
+              </>
               ) : view === "rewards" && player.completedAt ? (
                 <HuntRewards key={player.username} player={player} completedAt={player.completedAt}
                   sunrise={theme === "sunrise"} toggleTheme={() => setTheme(theme === "sunrise" ? "classic" : "sunrise")}
                   back={() => openHuntView("profile")} />
               ) : (
-                <HuntPlayers key={`${view}-${username}-${player.listed}`}
-                  view={view === "rewards" ? "profile" : view} progress={player} openProfile={() => openHuntView("profile")}
+                <HuntPlayers key={`${view}-${username}-${selected.id}`} ghost={!!selected.channel}
+                  view={view === "rewards" ? "profile" : view} progress={player} openProfile={privacy => openHuntView(privacy ? "privacy" : "profile")}
                   openRewards={() => openHuntView("rewards")}
                   openStats={() => openHuntView("stats")}
+                  openCommunity={() => openHuntView("community")}
                   changeVisibility={changeVisibility} saving={savingVisibility || signingOut} />
               )}
             </aside>

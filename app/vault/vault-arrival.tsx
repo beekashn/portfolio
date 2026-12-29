@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { GoldenPing } from "@/components/hunt-trace";
+import { PingFinish } from "@/components/hunt-trace";
 import { SkipForward } from "lucide-react";
 import { REDUCED_MOTION } from "@/lib/gsap";
 import { playRestoration } from "./restoration";
 import { VaultPing } from "./vault-ping";
 
 export function VaultArrival() {
-  const golden = useContext(GoldenPing);
+  const skin = useContext(PingFinish);
   const [playing, setPlaying] = useState(true);
   const dialog = useRef<HTMLDialogElement>(null);
   const playback = useRef<ReturnType<typeof playRestoration> | null>(null);
@@ -35,7 +35,7 @@ export function VaultArrival() {
     }
     window.scrollTo({ top: 0, behavior: "instant" });
     screen.showModal();
-    const scene = playRestoration(screen, finish, golden);
+    const scene = playRestoration(screen, finish, skin);
     playback.current = scene;
     reduced.addEventListener("change", finish);
     return () => {
@@ -44,7 +44,7 @@ export function VaultArrival() {
       reduced.removeEventListener("change", finish);
       screen.close();
     };
-  }, [playing, finish, golden]);
+  }, [playing, finish, skin]);
 
   if (!playing) return <VaultPing />;
   return (

@@ -91,7 +91,7 @@ function drawMemories(ctx: CanvasRenderingContext2D, time: number, rx: number, r
   return recovered;
 }
 
-export function playRestoration(dialog: HTMLDialogElement, finish: () => void, golden: boolean) {
+export function playRestoration(dialog: HTMLDialogElement, finish: () => void, skin: string) {
   const canvas = dialog.querySelector("canvas")!;
   const caption = dialog.querySelector("p")!;
   const vault = dialog.closest<HTMLElement>(".vault")!;
@@ -103,9 +103,9 @@ export function playRestoration(dialog: HTMLDialogElement, finish: () => void, g
     return { stop: () => cancelAnimationFrame(frame), skip: finish };
   }
   const atlas = new Image();
-  atlas.src = pingSheet("guide@2x", golden);
+  atlas.src = pingSheet("guide@2x", skin);
   const fallback = new Image();
-  fallback.src = pingSheet("wave", golden);
+  fallback.src = pingSheet("wave", skin);
   const stars = Array.from({ length: 210 }, () => ({
     x: Math.random() - .5, y: Math.random() - .4, depth: Math.random(),
   }));
@@ -165,7 +165,7 @@ export function playRestoration(dialog: HTMLDialogElement, finish: () => void, g
     ctx.translate((w / 2 + 124) * flight, ry * (.04 * Math.sin(time * 3) - .1 * awake - .72 * bank));
     ctx.rotate(-.2 * (1 - awake) + .32 * bank);
     const size = Math.min(210, ry * (.78 + .46 * awake)) * (1 - flight * .56);
-    glow(ctx, size, golden ? "#ffd162" : "#ff9e59", .24 + .36 * awake);
+    glow(ctx, size, skin === "golden" ? "#ffd162" : "#ff9e59", .24 + .36 * awake);
     ctx.globalAlpha = fade((time - .4) / .8) * (.3 + recovered * .035 + .42 * awake);
     if (atlas.complete && atlas.naturalWidth) {
       // The guide atlas holds closed eyes on row 7 and the 36-frame wave on rows 10–13.

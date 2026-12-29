@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { GoldenPing } from "./hunt-trace";
+import { useQuery } from "@tanstack/react-query";
+import { keys, readJson } from "@/lib/queries/keys";
+import { PingFinish } from "./hunt-trace";
 import { pingSheet } from "@/lib/ping-sheets";
 import { Cloud, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, Moon, Snowflake, Sun, Wind, type LucideIcon } from "lucide-react";
 
@@ -39,51 +41,28 @@ export function usePokharaWeather() {
 }
 
 export function PokharaWeatherProvider({ children, active }: { children: ReactNode; active: boolean }) {
-  const [weather, setWeather] = useState<Weather | null>(null);
-  useEffect(() => {
-    if (!active) return;
-    let request: AbortController | undefined;
-    let timer: number | undefined;
-    async function refresh() {
-      window.clearTimeout(timer);
-      request?.abort();
-      if (document.hidden) return;
-      request = new AbortController();
-      const { signal } = request;
-      const quarter = 15 * 60_000;
+  const quarter = 15 * 60_000;
+  const weather = useQuery({
+    queryKey: keys.weather,
+    enabled: active,
+    queryFn: ({ signal }) => readJson<Parameters<typeof report>[0]>("/api/pokhara", signal),
+    select: report,
+    staleTime: quarter,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+    refetchInterval: ({ state }) => {
       const now = Date.now();
       const boundary = now - now % quarter;
-      timer = window.setTimeout(refresh, boundary + quarter - now);
-      try {
-        const response = await fetch("/api/pokhara", { signal });
-        if (!response.ok) throw new Error("Weather unavailable");
-        const data = await response.json();
-        if (signal.aborted) return;
-        setWeather(report(data));
-        // A new model reading can arrive shortly after the quarter-hour.
-        if (data.time < boundary && Date.now() + 60_000 < boundary + quarter) {
-          window.clearTimeout(timer);
-          timer = window.setTimeout(refresh, 60_000);
-        }
-      } catch {
-        if (!signal.aborted) setWeather(null);
-      }
-    }
-    void refresh();
-    window.addEventListener("online", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      request?.abort();
-      window.clearTimeout(timer);
-      window.removeEventListener("online", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [active]);
-  return <PokharaWeather value={weather}>{children}</PokharaWeather>;
+      const remaining = boundary + quarter - now;
+      // Allow a late model reading to catch up after the quarter-hour.
+      return state.data?.time && state.data.time < boundary ? Math.min(60_000, remaining) : remaining;
+    },
+  });
+  return <PokharaWeather value={weather.isError ? null : weather.data ?? null}>{children}</PokharaWeather>;
 }
 
 export function PingGear({ gear }: { gear: Gear | null }) {
-  const golden = useContext(GoldenPing);
+  const skin = useContext(PingFinish);
   const [ready, setReady] = useState<Gear | null>(null);
   useEffect(() => {
     if (!gear) {
@@ -92,18 +71,17 @@ export function PingGear({ gear }: { gear: Gear | null }) {
     }
     let current = true;
     const sheet = new Image();
-    sheet.src = pingSheet(gear, golden);
+    sheet.src = pingSheet(gear, skin);
     sheet.decode().then(
       () => { if (current) setReady(gear); },
       () => { if (current) setReady(null); },
     );
     return () => { current = false; };
-  }, [gear, golden]);
+  }, [gear, skin]);
 
   if (!ready || (gear && ready !== gear)) return null;
   return (
     <span key={ready} className="ping-gear" data-gear={ready} data-removing={!gear || undefined}
-      style={{ backgroundImage: `url("${pingSheet(ready, golden)}")` }} />
+      style={{ backgroundImage: `url("${pingSheet(ready, skin)}")` }} />
   );
 }
-

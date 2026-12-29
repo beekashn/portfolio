@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { completionDirectory, completions, vaultPath, type Listing } from "@/lib/terminal-commands";
 import type { HuntReply, Progress } from "@/lib/hunt-terminal";
+import type { Channel } from "@/lib/ctf/terminal";
 import { profile } from "@/lib/site-data";
 
 export type TerminalEntry = HuntReply & { line: string; cwd: string; listing?: Listing; hunt?: boolean; board?: boolean };
@@ -37,6 +38,7 @@ type Layout = { login: string; split: boolean; mobileLog: boolean; expanded: boo
 export function useShell(id: number, { login, split, mobileLog, expanded }: Layout) {
   const [showWelcome, setShowWelcome] = useState(true);
   const [cwd, setCwd] = useState("/");
+  const [channel, setChannel] = useState<Channel>(null);
   const [history, setHistory] = useState<TerminalEntry[]>([]);
   const [edit, setEdit] = useState<Edit>({ text: "" });
   const input = useRef<HTMLInputElement>(null);
@@ -44,6 +46,7 @@ export function useShell(id: number, { login, split, mobileLog, expanded }: Layo
   const bootRequested = useRef(false);
   const setQuery = useCallback((text: string) => setEdit({ text }), []);
   const resetPlayer = useCallback(() => {
+    setChannel(null);
     setHistory(entries => entries.filter(entry => !entry.hunt && entry.cwd !== vaultPath));
     setCwd(path => path === vaultPath ? "/" : path);
     setQuery("");
@@ -80,7 +83,7 @@ export function useShell(id: number, { login, split, mobileLog, expanded }: Layo
     };
   }, [history, showWelcome]);
 
-  return { id, cwd, setCwd, showWelcome, setShowWelcome, bootRequested, history, setHistory, edit, setEdit, setQuery, resetPlayer, input, viewport };
+  return { id, cwd, setCwd, channel, setChannel, showWelcome, setShowWelcome, bootRequested, history, setHistory, edit, setEdit, setQuery, resetPlayer, input, viewport };
 }
 
 export function ShellPrompt({ cwd }: { cwd: string }) {
@@ -149,7 +152,8 @@ export function TerminalPrompt({ shell, run, player }: {
         } else run(text);
         input.current?.focus();
       }}>
-      {search ? <span className="shell-search">Ctrl + R</span> : <ShellPrompt cwd={shell.cwd} />}
+      {search ? <span className="shell-search">Ctrl + R</span> : shell.channel
+        ? <span className="shell-user"><strong>Ghost Signal</strong> $</span> : <ShellPrompt cwd={shell.cwd} />}
       {suffix && <span className="terminal-ghost" aria-hidden="true" style={{ textIndent: `${text.length}ch` }}>{suffix}</span>}
       <input ref={input} aria-label={search ? "Search command history" : `Terminal command in ${shell.cwd}`}
         aria-keyshortcuts="Control+r ArrowRight" autoComplete="off" autoCapitalize="none" autoCorrect="off"

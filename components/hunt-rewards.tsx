@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Download, Sunrise } from "lucide-react";
 import type { Progress } from "@/lib/hunt-terminal";
+import { finishName } from "@/lib/ctf/endings";
 import { drawCertificate } from "./hunt-certificate";
 import "./hunt-rewards.css";
 
@@ -75,7 +76,7 @@ export default function HuntRewards({ player, completedAt, sunrise, toggleTheme,
       <h2>Ping’s Hero</h2>
       <p>All eight memories restored on {completionDate(completedAt, "short")}.</p>
       <a className="reward-theme" href="/vault">
-        Golden Ping <span>{player.golden ? "Equipped" : "Equip in Vault"} ↗</span>
+        {finishName(player.skin)} Ping <span>Customize in Vault ↗</span>
       </a>
       <button type="button" className="reward-theme" onClick={toggleTheme} aria-pressed={sunrise}>
         <Sunrise size={18} /> Sunrise theme <span>{sunrise ? "On" : "Off"}</span>

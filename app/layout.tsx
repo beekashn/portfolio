@@ -1,3 +1,4 @@
+import { Providers } from "./providers";
 import type { Metadata } from "next";
 import { Familjen_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
@@ -71,7 +72,7 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <PersonJsonLd />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="beekashn-theme">
-          <ClickSpark sparkColor="#e7854e">{children}</ClickSpark>
+          <Providers><ClickSpark sparkColor="#e7854e">{children}</ClickSpark></Providers>
         </ThemeProvider>
         <Analytics />
         <SpeedInsights />

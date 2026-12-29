@@ -26,6 +26,7 @@ const manual = [
   ["hunt", "Open Operation Lost Ping", "Sign in with GitHub to save progress. Follow the current clue and use hint if you get stuck."],
   ["hunt status", "Check progress and XP", "Show completed missions and the next available clue."],
   ["missions", "List available missions", "See each mission’s difficulty, XP and unlock status."],
+  ["community", "Open Community Events", "Recover a weekly fragment or view the event standings. Sign in to contribute. Campaign XP stays unchanged."],
   ["leaderboard", "Browse public rankings", "Select a player to view badges. Use profile to manage your visibility."],
   ["profile", "View stats and leaderboard settings", "Join or leave the public leaderboard without losing progress."],
   ["stats", "View hunt statistics", "See elapsed time, attempts, accuracy and the share of players who solved each mission. Time includes breaks."],
@@ -56,15 +57,21 @@ const shortcuts = [
 ];
 
 const vaultManual = ["vault", "Open the secret Vault", "Visit your recovered memories and rewards. Use ls -a ~ to find .vault/."];
+const signalManual = ["ghost_protocol", "Start or resume Ghost Signal", "Read cat core.log and restore the receiver first. Running ghost_protocol starts the timer. Use hunt to return to Lost Ping."];
+const rewardsManual = [
+  vaultManual, signalManual,
+  ["replay", "View timed replay options", "Use replay start to play again and replay archive to end a replay. Your original score stays saved."],
+  ["equip", "List your Ping finishes", "Use equip followed by the name of an unlocked finish. You can also switch finishes in the Vault."],
+];
 export function helpText(unlocked: boolean) {
-  const pages = unlocked ? [...manual, vaultManual] : manual;
+  const pages = unlocked ? [...manual, ...rewardsManual] : manual;
   return [...pages, ...shortcuts].map(([usage, summary]) => usage.padEnd(18) + summary).join("\n");
 }
 
 export function manualPage(command: string, unlocked = false) {
   if (!command) return { failed: true, output: "Usage: man <command>\nTry man theme or man split." };
   const key = Object.hasOwn(aliases, command) ? aliases[command] : command;
-  const page = unlocked && key === "vault" ? vaultManual : manual[commands.indexOf(key)];
+  const page = manual[commands.indexOf(key)] ?? (unlocked && rewardsManual.find(([name]) => name === key));
   return page ? { failed: false, output: `${page[0]}  ·  ${page[1]}\n${page[2]}` }
     : { failed: true, output: `No manual for “${command}”. Try help.` };
 }
@@ -145,6 +152,7 @@ export function listDirectory(path: string, all = false, player?: Progress | nul
     const action = player?.briefing?.action;
     const names = ["memory.log"];
     if (action?.startsWith("cat ") && action !== "cat memory.log") names.push(action.slice(4));
+    if (player?.completedAt && !names.includes("core.log")) names.push("core.log");
     return { path, names };
   }
   const names = [...files.keys()].filter(file => file.startsWith(path + "/")).map(file => file.slice(path.length + 1));
@@ -257,7 +265,7 @@ export function completions(query: string, cwd: string, player?: Progress | null
     return [...options].filter(value => value.startsWith(input) && value !== input).map(value => start + value);
   }
   const candidates = [
-    ...(player?.completedAt ? ["vault", "man vault"] : []),
+    ...(player?.completedAt ? rewardsManual.flatMap(([name]) => [name, "man " + name]) : []),
     ...commands, "ls -a", "tree -a", "split close", ...folders,
     ...themes.map(theme => "theme " + theme),
     ...commands.map(command => "man " + command),

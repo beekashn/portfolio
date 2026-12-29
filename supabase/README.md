@@ -1,17 +1,14 @@
 # Supabase
 
-## Golden Ping
+Supabase hosts PostgreSQL and handles GitHub sign-in. The settings in `config.jsonc` keep the Supabase CLI migration and seed features disabled. Game tables live in the `ctf` schema, outside the public Data API.
 
-The eight campaign solves unlock Golden Ping retroactively. The private profile flag
-only records whether it is equipped. Existing players start with Classic.
+## Database workflow
 
-## Operation Lost Ping statistics
+From the repository root, run `npm run db:preflight` on the provisioning machine. This checks the local environment, certificate, private campaign files and optional event draft without opening a database connection. It does not check credentials or server privileges. A fresh installation will report a missing application login until the runtime role has been provisioned.
 
-- The first authenticated `hunt`, `hunt status`, `missions`, classified directory visit or `cat memory.log` starts the timer. Opening the portfolio or viewing statistics alone leaves it untouched.
-- Time includes breaks and stops at the last required solve. If a hint, attempt or solve predates the timer, the first recorded event supplies an estimated start. No historical start times are invented.
-- Accuracy uses successful submissions divided by recorded attempts. Invalid and rate-limited requests are excluded.
-- Mission solve rates count unique solvers among players who submitted to that mission. The statistics endpoint returns only the signed-in player's personal metrics and anonymous mission totals.
+- Kysely uses `DATABASE_URL` for `db:status`, `db:latest`, `db:down` and `db:seed`. Confirm the target before running any of these commands. Rolling back a migration can delete data.
+- The server uses `APP_DATABASE_URL` with a separate login inheriting `ctf_runtime`. Keep the migration credential and private seed inputs off the web host.
+- The web app uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for authentication. Set `NEXT_PUBLIC_SITE_URL` to the deployed origin.
+- The campaign seed creates drafts. Publication requires an explicit `published_at` on each season. Event scheduling is independent.
 
-Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
-
-[Supabase](https://supabase.com) is an open source Postgres development platform.
+Never commit the private provisioning files. Only the seed and the offline check read them. The deployed app loads published content from PostgreSQL.
