@@ -56,15 +56,17 @@ const shortcuts = [
 ];
 
 const vaultManual = ["vault", "Open the secret Vault", "Visit your recovered memories and rewards. Use ls -a ~ to find .vault/."];
+const signalManual = ["ghost_protocol", "Start or resume Ghost Signal", "Read cat core.log and restore the receiver first. Running ghost_protocol starts the timer. Use hunt to return to Lost Ping."];
 export function helpText(unlocked: boolean) {
-  const pages = unlocked ? [...manual, vaultManual] : manual;
+  const pages = unlocked ? [...manual, vaultManual, signalManual] : manual;
   return [...pages, ...shortcuts].map(([usage, summary]) => usage.padEnd(18) + summary).join("\n");
 }
 
 export function manualPage(command: string, unlocked = false) {
   if (!command) return { failed: true, output: "Usage: man <command>\nTry man theme or man split." };
   const key = Object.hasOwn(aliases, command) ? aliases[command] : command;
-  const page = unlocked && key === "vault" ? vaultManual : manual[commands.indexOf(key)];
+  const page = unlocked && key === "ghost_protocol" ? signalManual
+    : unlocked && key === "vault" ? vaultManual : manual[commands.indexOf(key)];
   return page ? { failed: false, output: `${page[0]}  ·  ${page[1]}\n${page[2]}` }
     : { failed: true, output: `No manual for “${command}”. Try help.` };
 }
@@ -145,6 +147,7 @@ export function listDirectory(path: string, all = false, player?: Progress | nul
     const action = player?.briefing?.action;
     const names = ["memory.log"];
     if (action?.startsWith("cat ") && action !== "cat memory.log") names.push(action.slice(4));
+    if (player?.completedAt && !names.includes("core.log")) names.push("core.log");
     return { path, names };
   }
   const names = [...files.keys()].filter(file => file.startsWith(path + "/")).map(file => file.slice(path.length + 1));
@@ -257,7 +260,7 @@ export function completions(query: string, cwd: string, player?: Progress | null
     return [...options].filter(value => value.startsWith(input) && value !== input).map(value => start + value);
   }
   const candidates = [
-    ...(player?.completedAt ? ["vault", "man vault"] : []),
+    ...(player?.completedAt ? ["vault", "man vault", "ghost_protocol", "man ghost_protocol"] : []),
     ...commands, "ls -a", "tree -a", "split close", ...folders,
     ...themes.map(theme => "theme " + theme),
     ...commands.map(command => "man " + command),

@@ -105,7 +105,7 @@ export async function runHunt(
           reward: result.xp,
           badge: badges.filter(badge => badge.at === solved?.id).map(badge => badge.name).join(" · "),
           ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
-          actions: player?.completedAt ? ["vault", "rewards", "stats", "memories", "leaderboard"] : ["hunt", "missions"],
+          actions: player?.completedAt ? ["cat core.log", "vault", "rewards", "stats", "memories", "leaderboard"] : ["hunt", "missions"],
         };
       }
       case "incorrect": return { failed: true, output: "That flag didn’t match the active mission.", actions: ["submit", "hint", "hunt"] };
@@ -162,7 +162,13 @@ export async function runHunt(
     if (command === "hunt") lines.push(usage);
   }
   const actions = briefing && command !== "missions" ? [needsInteractive ? "interactive" : briefing.action] : [];
-  if (progress.completedAt) actions.push("vault", "rewards", "stats");
+  if (progress.completedAt) {
+    if (!current) {
+      lines.push("A second transmission is waiting. Run cat core.log.");
+      actions.push("cat core.log", "ghost_protocol");
+    }
+    actions.push("vault", "rewards", "stats");
+  }
   actions.push(command === "missions" ? "hunt status" : "missions");
   if (current) actions.push("hint", "submit");
   if (completed) actions.push("memories");
