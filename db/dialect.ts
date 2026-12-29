@@ -26,7 +26,7 @@ export function postgresDialect(variable: Connection) {
     pool: async () => {
       const url = databaseUrl(variable);
       const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-      const ca = url.hostname.endsWith(".supabase.co")
+      const ca = url.hostname.endsWith(".supabase.co") || url.hostname.endsWith(".pooler.supabase.com")
         ? readFileSync(resolve(process.cwd(), "db/supabase-ca.crt"), "utf8")
         : undefined;
       return new Pool({
