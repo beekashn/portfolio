@@ -17,6 +17,7 @@ export type Briefing = { text: string; action: string; data?: string; traces?: R
 type Mission = { id: number; title: string; difficulty: string; points: number; solved: boolean; memory?: string };
 export type Progress = {
   username: string;
+  runId?: string;
   listed: boolean;
   golden: boolean;
   xp: number;
@@ -45,6 +46,7 @@ export async function runHunt(
   flag: string,
   getProgress: (refresh?: boolean, start?: boolean) => Promise<Progress | null>,
   focusMode = false,
+  snapshot?: Progress | null,
 ): Promise<HuntReply> {
   if (command === ".classified") {
     const action = (await getProgress(false, true))?.briefing?.action;
@@ -71,12 +73,23 @@ export async function runHunt(
   if (command === "submit" && !flag) return { failed: true, output: usage };
 
   if (command === "hint" || command === "submit") {
+    const player = snapshot?.runId ? snapshot : await getProgress(false, true);
+    if (!player) return signIn;
+    const mission = player.missions.find(m => !m.solved);
+    if (!mission) return { failed: true, output: complete, actions: ["hunt status"] };
     const response = await fetch("/api/hunt/" + command, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ flag }),
+      body: JSON.stringify({
+        runId: player.runId, mission: mission.id,
+        ...(command === "submit" && { answer: flag, requestId: crypto.randomUUID() }),
+      }),
     });
     if (response.status === 401) return signIn;
+    if (response.status === 409) {
+      await getProgress(true);
+      return { failed: true, output: "Your mission changed. Run hunt for the current clue.", actions: ["hunt"] };
+    }
     if (response.status === 429) return { failed: true, output: "Five attempts in a minute. Wait a minute before trying again." };
     if (response.status === 400) return { failed: true, output: usage };
     if (!response.ok) throw new Error("Hunt unavailable");
@@ -89,7 +102,7 @@ export async function runHunt(
         const solved = player?.missions.find(mission => mission.solved && mission.title === result.title);
         return {
           output: result.title ?? "Flag accepted",
-          reward: result.points,
+          reward: result.xp,
           badge: badges.filter(badge => badge.at === solved?.id).map(badge => badge.name).join(" · "),
           ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
           actions: player?.completedAt ? ["vault", "rewards", "stats", "memories", "leaderboard"] : ["hunt", "missions"],

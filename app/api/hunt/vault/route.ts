@@ -1,4 +1,5 @@
 import { loadVault } from "@/lib/hunt-progress";
+import { db } from "@/db/client";
 import { huntOrigin, huntPlayer, privateHeaders } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -17,12 +18,16 @@ export async function PATCH(request: Request) {
   if (player instanceof Response) return player;
   if (!player) return new Response(null, { status: 401, headers: privateHeaders });
 
-  // RLS checks all eight solves atomically with the update.
-  const { data, error } = await player.supabase.from("profiles")
-    .update({ golden_ping: body.golden }).eq("id", player.user.id)
-    .select("golden_ping").single();
-  if (error || !data) {
-    return new Response(null, { status: error?.code === "42501" ? 403 : 503, headers: privateHeaders });
+  try {
+    const updated = await db.updateTable("players")
+      .set({ equipped_skin: body.golden ? "golden" : "classic" })
+      .where("id", "=", player.user.id)
+      .where(eb => eb.exists(eb.selectFrom("player_unlocks").select("unlock_key")
+        .whereRef("player_id", "=", "players.id").where("unlock_key", "=", "skin.golden")))
+      .returning("equipped_skin").executeTakeFirst();
+    if (!updated) return new Response(null, { status: 403, headers: privateHeaders });
+    return Response.json({ golden: updated.equipped_skin === "golden" }, { headers: privateHeaders });
+  } catch {
+    return new Response(null, { status: 503, headers: privateHeaders });
   }
-  return Response.json({ golden: data.golden_ping }, { headers: privateHeaders });
 }

@@ -836,7 +836,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           .then(({ runHunt }) => runHunt(submission ? "submit" : file?.mission ?? name, submission?.[1] ?? "", async (refresh, start) => {
             currentPlayer = await getProgress(refresh, start);
             return currentPlayer;
-          }, focusMode))
+          }, focusMode, currentPlayer))
           .then(finish)
           .catch(() => finish({ failed: true, output: "Couldn’t reach the hunt. Try hunt status again." }));
         if (!dialog.current?.open || lastPlayer.current !== accountAtStart) break;

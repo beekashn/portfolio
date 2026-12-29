@@ -3,11 +3,22 @@ import { sql, type Selectable } from "kysely";
 import type { Database } from "../../db/types";
 import type { GameTransaction } from "./attempt";
 
-type Mission = Database["missions"] & { solved_at: Date | null };
+type Run = Selectable<Database["runs"]>;
+
+export async function runMissions(tx: GameTransaction, run: Run) {
+  const rows = await tx.selectFrom("missions as m")
+    .leftJoin("solves as s", join => join.onRef("s.season_id", "=", "m.season_id")
+      .onRef("s.mission_no", "=", "m.mission_no").on("s.run_id", "=", run.id))
+    .selectAll("m").select("s.solved_at").where("m.season_id", "=", run.season_id)
+    .orderBy("m.mission_no").execute();
+  if (!rows.length) throw new Error("Published season has no missions");
+  return rows;
+}
 
 export async function runProgress(
-  tx: GameTransaction, run: Selectable<Database["runs"]>, rows: Mission[], unlocks: Set<string>,
+  tx: GameTransaction, run: Run, unlocks: Set<string>,
 ) {
+  const rows = await runMissions(tx, run);
   const current = rows.find(m => !m.solved_at);
   const visible = rows.filter(m => m.solved_at || m === current);
   const content = await tx.selectFrom("mission_content").selectAll()

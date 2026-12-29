@@ -3,12 +3,13 @@ import { sql } from "kysely";
 import type { User } from "@supabase/supabase-js";
 import { db } from "../../db/client";
 import { isGameId, recordAttempt, type GameTransaction, type Submission } from "./attempt";
-import { runProgress } from "./progress";
+import { runMissions, runProgress } from "./progress";
 
 type Mission = { runId: string; mission: number };
 export type CampaignAction =
-  | { type: "status" | "start" | "replay" | "listen" | "receiver" | "receiverHint" }
+  | { type: "status" | "original" | "start" | "replay" | "listen" | "receiver" | "receiverHint" }
   | { type: "archive"; runId: string }
+  | { type: "access" | "join" }
   | ({ type: "hint"; depth?: 1 | 2 | 3 } & Mission)
   | ({ type: "entry" } & Submission)
   | ({ type: "submit" | "echo" } & Mission & Submission);
@@ -31,8 +32,9 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
   return db.transaction().execute(async tx => {
     // The upsert serializes commands for this player without resetting their preferences.
     const profile = { username, avatar_url: typeof identity?.avatar_url === "string" ? identity.avatar_url : null };
-    await tx.insertInto("players").values({ id: playerId, ...profile })
-      .onConflict(oc => oc.column("id").doUpdateSet(profile)).execute();
+    const player = await tx.insertInto("players").values({ id: playerId, ...profile })
+      .onConflict(oc => oc.column("id").doUpdateSet(profile))
+      .returning("equipped_skin").executeTakeFirstOrThrow();
 
     const season = await tx.selectFrom("seasons").selectAll().where("id", "=", seasonId)
       .where("published_at", "<=", sql<Date>`now()`).executeTakeFirst();
@@ -71,6 +73,13 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
       return { status: "unlocked" } as const;
     }
     if (entry && !unlocks.has(receiver)) return { status: "receiverRequired" } as const;
+    if (action.type === "access" || action.type === "join") {
+      if (action.type === "join") {
+        await tx.insertInto("season_listings").values({ player_id: playerId, season_id: seasonId })
+          .onConflict(oc => oc.columns(["player_id", "season_id"]).doNothing()).execute();
+      }
+      return { status: "eligible" } as const;
+    }
 
     const runs = await tx.selectFrom("runs").selectAll().where("player_id", "=", playerId)
       .where("season_id", "=", seasonId)
@@ -80,7 +89,8 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
       .forUpdate().execute();
     const original = runs.find(r => !r.is_replay);
     const open = runs.find(r => !r.completed_at && !r.archived_at);
-    let run = "runId" in action ? runs.find(r => r.id === action.runId) : open ?? original;
+    let run = "runId" in action ? runs.find(r => r.id === action.runId)
+      : action.type === "original" ? original : open ?? original;
     if (action.type === "archive") {
       if (!run?.is_replay || run !== open) return { status: "stale" } as const;
       await tx.updateTable("runs").set({ archived_at: sql<Date>`clock_timestamp()` })
@@ -94,18 +104,22 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
         started_at: sql<Date>`clock_timestamp()`,
       }).returningAll().executeTakeFirstOrThrow();
     }
-    if (!run) return { status: action.type === "status" ? "ready" : "stale" } as const;
-
-    const rows = await tx.selectFrom("missions as m")
-      .leftJoin("solves as s", join => join.onRef("s.season_id", "=", "m.season_id")
-        .onRef("s.mission_no", "=", "m.mission_no").on("s.run_id", "=", run.id))
-      .selectAll("m").select("s.solved_at").where("m.season_id", "=", seasonId)
-      .orderBy("m.mission_no").execute();
-    if (!rows.length) throw new Error("Published season has no missions");
-    const current = rows.find(m => !m.solved_at);
+    if (!run && "runId" in action) return { status: "stale" } as const;
     if (!("mission" in action)) {
-      return runProgress(tx, run, rows, unlocks);
+      const listing = await tx.selectFrom("season_listings").select("season_id")
+        .where("player_id", "=", playerId).where("season_id", "=", seasonId).executeTakeFirst();
+      const account = {
+        username, listed: !!listing, golden: player.equipped_skin === "golden" && unlocks.has("skin.golden"),
+        originalCompletedAt: original?.completed_at ?? null,
+      };
+      if (!run) return { status: "ready", ...account } as const;
+      const progress = await runProgress(tx, run, unlocks);
+      return { ...progress, ...account };
     }
+    if (!run) return { status: "stale" } as const;
+
+    const rows = await runMissions(tx, run);
+    const current = rows.find(m => !m.solved_at);
     const mission = rows.find(m => m.mission_no === action.mission);
     if (!mission) return { status: "stale" } as const;
     const target = { run_id: run.id, season_id: seasonId, mission_no: mission.mission_no };
