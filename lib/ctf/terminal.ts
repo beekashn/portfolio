@@ -1,3 +1,4 @@
+import { gameRequest, type GameRequest } from "../queries/gameplay";
 import type { HuntReply } from "../hunt-terminal";
 import { endings } from "./endings";
 import type { CampaignAction, playCampaign } from "./engine";
@@ -18,12 +19,8 @@ const recovered: SignalReply = {
   channel: "recovered", output: "Receiver restored. Run listen to connect.", actions: ["listen", "hunt"],
 };
 
-async function request({ type, ...body }: CampaignAction): Promise<Result> {
-  const response = await fetch("/api/hunt/" + type, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ seasonId: 2, ...body }),
-  });
+async function transmission({ type, ...body }: CampaignAction, send: GameRequest): Promise<Result> {
+  const response = await send(type, { seasonId: 2, ...body });
   if (response.status === 401) return { status: "unauthorized" };
   if (!response.ok && ![400, 403, 409, 429].includes(response.status)) throw new Error("Signal unavailable");
   const data: ResponseData = await response.json();
@@ -31,8 +28,8 @@ async function request({ type, ...body }: CampaignAction): Promise<Result> {
 }
 
 // Opening the timeline must never create a timed run.
-export async function previewSignal(username: string): Promise<Channel> {
-  const state = await request({ type: "status" });
+export async function previewSignal(username: string, signal: AbortSignal): Promise<Channel> {
+  const state = await transmission({ type: "status" }, (type, body) => gameRequest(type, body, signal));
   if (state.status === "receiverRequired") return "receiver";
   if (state.status === "locked" || state.status === "unauthorized") return null;
   if (state.status === "progress" || state.status === "ready") {
@@ -196,7 +193,10 @@ const decisionLines = {
   trace: "The signal leads away from the flight path. Review echoes 06 and 07.",
 };
 
-export async function runSignal(line: string, channel: Channel): Promise<SignalReply> {
+export async function runSignal(line: string, channel: Channel, send: GameRequest): Promise<SignalReply> {
+  // These POSTs read explicit terminal snapshots. Only a command can start or change a run.
+  const request = (action: CampaignAction) => transmission(action,
+    ["status", "original", "receiver", "endings"].includes(action.type) ? gameRequest : send);
   const [verb, arg, choice, extra] = line.split(/\s+/);
   const run = typeof channel === "object" ? channel : null;
   const current = run?.missions.find(m => "task" in m);
@@ -323,9 +323,9 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
           "echo " + current?.number, ...(result.finished && run?.replay ? ["keyboard confirm"] : []), result.finished ? "replay" : "hunt"],
       };
     }
-    case "archived": return runSignal("missions", "ready");
+    case "archived": return runSignal("missions", "ready", send);
     case "progress": {
-      if (line === "revisit") return { ...await runSignal("memories", result), channel: result };
+      if (line === "revisit") return { ...await runSignal("memories", result, send), channel: result };
       const active = result.missions.find(m => "task" in m);
       if (active && line !== "hunt status") return { channel: result, ...briefing(result, active) };
       return {

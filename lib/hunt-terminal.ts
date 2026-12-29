@@ -1,3 +1,4 @@
+import type { useGameplay } from "./queries/gameplay";
 import { finishes, finishName, type EndingId } from "./ctf/endings";
 
 export type MissionBrief = {
@@ -56,15 +57,10 @@ const signIn: HuntReply = {
 const usage = "Type submit BIKASH{your_answer} using lowercase letters or digits.";
 const complete = "All available missions solved.";
 
-async function readOpening() {
-  const response = await fetch("/api/hunt/memory");
-  if (!response.ok) throw new Error("Opening transmission unavailable");
-  return response.json() as Promise<Required<Pick<HuntReply, "ping" | "output" | "packets" | "instructions">>>;
-}
-
 export async function runHunt(
   command: string,
   flag: string,
+  { send, readOpening }: ReturnType<typeof useGameplay>,
   getProgress: (refresh?: boolean, start?: boolean) => Promise<Progress | null>,
   focusMode = false,
   snapshot?: Progress | null,
@@ -79,9 +75,7 @@ export async function runHunt(
         actions: player.skins.map(id => "equip " + id) };
     }
     if (player.skin === skin) return { output: finishName(skin) + " Ping already equipped.", actions: ["equip", "profile"] };
-    const response = await fetch("/api/hunt/vault", {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ skin }),
-    });
+    const response = await send("vault", { skin });
     if (response.status === 401) return signIn;
     if (!response.ok) return { failed: true, output: "Couldn’t equip that finish.", actions: ["equip"] };
     await getProgress(true);
@@ -96,10 +90,7 @@ export async function runHunt(
     if (!action) return player.replay
       ? { output: "Archive the current replay and return to the original run?", actions: ["replay archive", "hunt"] }
       : { output: "Start a timed Lost Ping replay? Your original score and rewards stay saved. Play with the keyboard alone to earn Keyboard Warrior.", actions: ["replay start", "hunt"] };
-    const response = await fetch("/api/hunt/" + action, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ seasonId: 1, ...(action === "archive" && { runId: player.runId }) }),
-    });
+    const response = await send(action, { seasonId: 1, ...(action === "archive" && { runId: player.runId }) });
     if (response.status === 401) return signIn;
     if (!response.ok) return { failed: true, output: action === "keyboard" ? "Complete a replay first." : "Refresh your progress and try again.", actions: ["hunt"] };
     if (action === "keyboard") return { output: "Keyboard-only replay recorded · self-reported", badge: (await response.json()).badge, actions: ["profile"] };
@@ -135,13 +126,9 @@ export async function runHunt(
     if (!player) return signIn;
     const mission = player.missions.find(m => !m.solved);
     if (!mission) return { failed: true, output: complete, actions: ["hunt status"] };
-    const response = await fetch("/api/hunt/" + command, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        runId: player.runId, mission: mission.id,
-        ...(command === "submit" && { answer: flag, requestId: crypto.randomUUID() }),
-      }),
+    const response = await send(command, {
+      runId: player.runId, mission: mission.id,
+      ...(command === "submit" && { answer: flag, requestId: crypto.randomUUID() }),
     });
     if (response.status === 401) return signIn;
     if (response.status === 409) {

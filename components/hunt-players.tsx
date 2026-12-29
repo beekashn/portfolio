@@ -1,5 +1,6 @@
 "use client";
 
+import { useHuntStats, useProfile, useRankings, type Statistics } from "@/lib/queries/players";
 import { useEffect, useState } from "react";
 import { Award, Bot, ChartNoAxesColumn, Check, ChevronLeft, ChevronRight, CircleCheck, Compass, Copy, History, Lock, Radio, RefreshCw, ScrollText, Shield, Trophy, UserPlus, Waves } from "lucide-react";
 import { achievements, badges, challenges, signalBadges, type Leaderboard, type PlayerProfile } from "@/lib/hunt-badges";
@@ -42,15 +43,6 @@ export function Badges({ completed, earnedOnly = false, seasonId = 1, earned }: 
   );
 }
 
-type Statistics = {
-  startedAt: string | null;
-  estimated: boolean;
-  asOf: string;
-  attempts: number;
-  correct: number;
-  missions: { id: number; title: string; tried: number; solved: number }[];
-};
-
 function percent(count: number, total: number) {
   return total ? Math.round(count / total * 1000) / 10 + "%" : "—";
 }
@@ -60,30 +52,6 @@ function elapsed(start: string, end: string) {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor(seconds % 3600 / 60);
   return [hours && hours + "h", (hours || minutes) && minutes + "m", seconds % 60 + "s"].filter(Boolean).join(" ");
-}
-
-export function useHuntStats(completed: number, seasonId = 1) {
-  const [stats, setStats] = useState<Statistics | "error">();
-  const [reload, setReload] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/hunt/stats?seasonId=" + seasonId, { cache: "no-store", signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error("Statistics unavailable");
-        return response.json();
-      })
-      .then(data => { if (!controller.signal.aborted) setStats(data); })
-      .catch(() => { if (!controller.signal.aborted) setStats("error"); });
-    return () => controller.abort();
-  }, [reload, completed, seasonId]);
-
-  function refresh() {
-    setStats(undefined);
-    setReload(value => value + 1);
-  }
-
-  return { stats, refresh };
 }
 
 export function HuntMetrics({ stats, completedAt }: { stats: Statistics; completedAt?: string }) {
@@ -237,43 +205,30 @@ function Standings({ entries, firstPage, seasonId }: {
 type Season = PlayerProfile["seasons"][number];
 type PlayerView = "leaderboard" | "profile" | "stats" | "badges" | "privacy";
 
-function SeasonStats({ season }: { season: Season }) {
-  const report = useHuntStats(season.completed, season.id);
+function SeasonStats({ season, username }: { season: Season; username: string }) {
+  const report = useHuntStats(username, season.id);
   return <HuntStatsDetails {...report} completedAt={season.completedAt ?? undefined} title="Statistics" />;
 }
 
-function Rankings({ season, selector, join, guest }: {
+function Rankings({ season, selector, join, username }: {
   season: Pick<Season, "id" | "name">;
   selector: React.ReactNode;
   join: () => void;
-  guest: boolean;
+  username: string | null;
 }) {
   const [page, setPage] = useState(1);
-  const [reload, setReload] = useState(0);
-  const [board, setBoard] = useState<Leaderboard | "error">();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/hunt/leaderboard?seasonId=${season.id}&page=${page}`, { cache: "no-store", signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error("Rankings unavailable");
-        return response.json();
-      })
-      .then(data => { if (!controller.signal.aborted) setBoard(data); })
-      .catch(() => { if (!controller.signal.aborted) setBoard("error"); });
-    return () => controller.abort();
-  }, [season.id, page, reload]);
+  const query = useRankings(username, season.id, page);
+  const board = query.isError ? "error" : query.data;
 
   function load(target: number) {
-    setBoard(undefined);
-    setPage(target);
-    setReload(value => value + 1);
+    if (target === page) void query.refetch();
+    else setPage(target);
   }
 
   return <div className="hunt-players">
     <div className="rank-heading board-identity">
       {selector}
-      <button type="button" className="board-count" title="Refresh leaderboard" disabled={!board} onClick={() => load(page)}>
+      <button type="button" className="board-count" title="Refresh leaderboard" disabled={query.isFetching} onClick={() => load(page)}>
         {board && board !== "error" ? board.total.toLocaleString("en-US") + (board.total === 1 ? " player" : " players")
           : <RefreshCw size={15} />}<span className="sr-only"> Refresh leaderboard</span>
       </button>
@@ -284,7 +239,7 @@ function Rankings({ season, selector, join, guest }: {
       {board.total === 0 && <p>Be the first to join the {season.name} leaderboard.</p>}
       <Standings entries={board.entries} firstPage={board.page === 1} seasonId={season.id} />
       {!board.myRank ? <button type="button" onClick={join}>
-        {guest ? "Sign in to join" : "Leaderboard privacy"} <ChevronRight size={15} />
+        {!username ? "Sign in to join" : "Leaderboard privacy"} <ChevronRight size={15} />
       </button> : !board.entries.some(entry => entry.mine) && <p>Your rank #{board.myRank}</p>}
       {board.pages > 1 && <div className="rank-pages">
         <button type="button" disabled={board.page === 1} onClick={() => load(board.page - 1)}><ChevronLeft size={15} /> Prev</button>
@@ -308,32 +263,17 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
   saving?: boolean;
   ghost?: boolean;
 }) {
-  const [snapshot, setSnapshot] = useState<PlayerProfile | "error">();
-  const [reload, setReload] = useState(0);
   const [selected, select] = useState(ghost ? 2 : 1);
-  const username = player?.username;
+  const profile = useProfile(player?.username);
+  const snapshot = profile.isError ? "error" : profile.data;
 
-  useEffect(() => {
-    if (!username) return;
-    const controller = new AbortController();
-    fetch("/api/hunt/profile", { cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error("Profile unavailable");
-        const profile: PlayerProfile = await response.json();
-        if (profile.username !== username) throw new Error("Account changed");
-        if (!controller.signal.aborted) setSnapshot(profile);
-      })
-      .catch(() => { if (!controller.signal.aborted) setSnapshot("error"); });
-    return () => controller.abort();
-  }, [username, reload]);
-
-  if (!player) return <Rankings season={{ id: 1, name: "Lost Ping" }} selector={<h2>Lost Ping</h2>} guest join={() => openProfile()} />;
+  if (!player) return <Rankings season={{ id: 1, name: "Lost Ping" }} selector={<h2>Lost Ping</h2>} username={null} join={() => openProfile()} />;
   if (!snapshot || snapshot === "error") return <div className="hunt-players">
     {!snapshot ? <p role="status">Loading profile…</p> : <p role="alert">Couldn’t load profile. <button type="button"
-      onClick={() => { setSnapshot(undefined); setReload(value => value + 1); }}>Retry</button></p>}
+      onClick={() => void profile.refetch()}>Retry</button></p>}
   </div>;
 
-  const { seasons, earned } = snapshot;
+  const { username, seasons, earned } = snapshot;
   const season = seasons.find(s => s.id === selected) ?? seasons[0];
   const selector = seasons.length === 1 ? <h2>{season.name}</h2> :
     <HuntSelect label={view === "stats" ? "Statistics season" : "Leaderboard season"} value={String(season.id)}
@@ -341,13 +281,13 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
       {seasons.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
     </HuntSelect>;
   if (view === "leaderboard") return <Rankings key={season.id} season={season} selector={selector}
-    guest={false} join={() => openProfile(true)} />;
+    username={username} join={() => openProfile(true)} />;
   if (view === "stats") return <div className="hunt-players hunt-stats">
     <div className="rank-heading board-identity">
       <button type="button" onClick={() => openProfile()}><ChevronLeft size={15} /> Profile</button>
       {selector}
     </div>
-    <SeasonStats key={season.id} season={season} />
+    <SeasonStats key={season.id} username={username} season={season} />
   </div>;
 
   const lost = seasons.find(s => s.id === 1);
@@ -382,12 +322,7 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
       {seasons.map(s => <div key={s.id} className="player-privacy">
         <span>{s.name}</span>
         <HuntSelect label={s.name + " leaderboard visibility"} value={s.listed ? "public" : "private"} disabled={saving}
-          onChange={async value => {
-            const listed = value === "public";
-            if (await changeVisibility?.(s.id, listed)) {
-              setSnapshot({ ...snapshot, seasons: seasons.map(item => item.id === s.id ? { ...item, listed } : item) });
-            }
-          }}>
+          onChange={value => void changeVisibility?.(s.id, value === "public")}>
           <SelectItem value="private">Private</SelectItem>
           <SelectItem value="public">Public</SelectItem>
         </HuntSelect>

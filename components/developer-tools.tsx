@@ -1,6 +1,11 @@
 "use client";
 
 import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { keys } from "@/lib/queries/keys";
+import { progressQuery, useStartRun } from "@/lib/queries/progress";
+import { useGameplay } from "@/lib/queries/gameplay";
+import { useListing } from "@/lib/queries/players";
 import { MorseGuide } from "./morse-guide";
 import { HuntProgress } from "./hunt-trace";
 import { HuntPlayers } from "./hunt-players";
@@ -301,9 +306,12 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const [showLog, setShowLog] = useState(true);
   const [mobileLog, setMobileLog] = useState(false);
   const [view, setView] = useState<HuntView>("missions");
-  const [savingVisibility, setSavingVisibility] = useState(false);
-  const [progress, setProgress] = useContext(HuntProgress);
+  const client = useQueryClient();
+  const gameplay = useGameplay();
+  const { mutateAsync: startRun, reset: resetStart } = useStartRun();
+  const progress = useContext(HuntProgress);
   const player = progress && progress !== "error" ? progress : null;
+  const { mutateAsync: changeListing, isPending: savingVisibility } = useListing(player?.username);
   const theme = selectedTheme === "sunrise" && !player?.completedAt ? "classic" : selectedTheme;
   const split = (!!player || view === "community") && showLog;
   const lastPlayer = useRef<string | null>(player?.username ?? null);
@@ -322,6 +330,13 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const loading = useRef<Promise<Progress | null> | null>(null);
 
   const updatePlayer = useCallback((next: Progress | null) => {
+    if (!next) {
+      loading.current = null;
+      void client.cancelQueries({ queryKey: keys.progress });
+    }
+    if (lastPlayer.current !== (next?.username ?? null)) {
+      client.removeQueries({ queryKey: keys.players });
+    }
     if (lastPlayer.current && lastPlayer.current !== next?.username) {
       if (speech.current) window.speechSynthesis.cancel();
       resetFirst();
@@ -333,31 +348,27 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       setLogin("idle");
     }
     lastPlayer.current = next?.username ?? null;
-    setProgress(next);
-  }, [setProgress, resetFirst, resetSecond]);
+    if (!next || client.getQueryData(keys.progress) !== next) client.setQueryData(keys.progress, next);
+  }, [client, resetFirst, resetSecond]);
 
   const getProgress = useCallback((refresh = false, start = false) => {
     if (!refresh && !start && loading.current) return loading.current;
-    const request: Promise<Progress | null> = fetch("/api/hunt", { method: start ? "POST" : "GET", cache: "no-store" })
-      .then(async response => {
-        if (!response.ok) throw new Error("Hunt unavailable");
-        const data = await response.json();
-        const player: Progress | null = data.username ? data : null;
-        if (loading.current === request) updatePlayer(player);
-        return player;
-      })
-      .catch(error => {
-        if (loading.current === request) setProgress("error");
-        throw error;
-      })
-      .finally(() => { if (loading.current === request) loading.current = null; });
+    if (start || refresh) void client.cancelQueries({ queryKey: keys.progress });
+    const read = start ? startRun().finally(resetStart)
+      : client.fetchQuery({ ...progressQuery, ...(refresh && { staleTime: 0 }) });
+    const request = read.then(next => {
+      if (loading.current === request) updatePlayer(next);
+      return next;
+    }).finally(() => {
+      if (loading.current === request) loading.current = null;
+    });
     loading.current = request;
     return request;
-  }, [setProgress, updatePlayer]);
+  }, [client, resetStart, startRun, updatePlayer]);
 
   useEffect(() => {
     function refresh() {
-      if (!document.hidden && lastPlayer.current) void getProgress().catch(() => {});
+      if (!document.hidden && lastPlayer.current) void getProgress(true).catch(() => {});
     }
     function restored(event: PageTransitionEvent) {
       if (event.persisted) refresh();
@@ -380,26 +391,14 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
 
   async function changeVisibility(seasonId: number, listed: boolean) {
     if (!progress || progress === "error" || savingVisibility || signingOut) return false;
-    setSavingVisibility(true);
     setAuthError("");
     try {
-      const response = await fetch("/api/hunt/leaderboard", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seasonId, listed }),
-      });
-      if (response.status === 401) {
-        updatePlayer(null);
-        return false;
-      }
-      if (!response.ok) throw new Error("Visibility update failed");
-      if (seasonId === 1 && lastPlayer.current === progress.username) updatePlayer({ ...progress, listed });
-      return true;
+      const saved = await changeListing({ seasonId, listed });
+      if (!saved && lastPlayer.current === progress.username) updatePlayer(null);
+      return saved;
     } catch {
       setAuthError("Couldn’t confirm visibility. Reopen Profile to check.");
       return false;
-    } finally {
-      setSavingVisibility(false);
     }
   }
 
@@ -481,7 +480,6 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     try {
       const response = await fetch("/auth/logout", { method: "POST", redirect: "error" });
       if (!response.ok) throw new Error("Sign-out failed");
-      loading.current = null;
       updatePlayer(null);
       requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
     } catch {
@@ -817,8 +815,8 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           }
         }
         const response = useSignal
-          ? import("@/lib/ctf/terminal").then(({ runSignal }) => runSignal(target, channel))
-          : import("@/lib/hunt-terminal").then(({ runHunt }) => runHunt(submission ? "submit" : target, submission?.[1] ?? "", async (refresh, start) => {
+          ? import("@/lib/ctf/terminal").then(({ runSignal }) => runSignal(target, channel, gameplay.send))
+          : import("@/lib/hunt-terminal").then(({ runHunt }) => runHunt(submission ? "submit" : target, submission?.[1] ?? "", gameplay, async (refresh, start) => {
             currentPlayer = await getProgress(refresh, start);
             return currentPlayer;
           }, focusMode, currentPlayer));
@@ -1148,7 +1146,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                 })}
               </nav>}
               {view === "community" || !player ? (
-                <CommunityEvent key={player?.username ?? "guest"} signedIn={!!player} signIn={signIn}
+                <CommunityEvent key={player?.username ?? "guest"} username={player?.username ?? null} signIn={signIn}
                   back={() => {
                     if (player) openHuntView("profile");
                     else {

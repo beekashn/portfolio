@@ -7,7 +7,8 @@ import { finishName } from "@/lib/ctf/endings";
 import { pingSheet } from "@/lib/ping-sheets";
 import { EquipSkin } from "./vault-session";
 import { notifyPing } from "@/lib/ping";
-import { Badges, HuntMetrics, HuntStatsDetails, useHuntStats } from "@/components/hunt-players";
+import { useHuntStats } from "@/lib/queries/players";
+import { Badges, HuntMetrics, HuntStatsDetails } from "@/components/hunt-players";
 import { CertificateDownload } from "@/components/hunt-rewards";
 import { badges } from "@/lib/hunt-badges";
 import { planets } from "./planets";
@@ -31,29 +32,16 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
 }) {
   const [active, setActive] = useState(5);
   const [paused, setPaused] = useState(false);
-  const report = useHuntStats(memories.length);
+  const report = useHuntStats(username);
   const current = memories[active];
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const skin = useContext(PingFinish);
   const { equip, skins } = useContext(EquipSkin)!;
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
-
-  async function changeSkin(next: string) {
-    setSaving(true);
-    setError(false);
-    try {
-      await equip(next);
-    } catch {
-      setError(true);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { mutate: changeSkin, isPending: saving, isError: error } = equip;
 
   function open(panel: Panel) {
-    setError(false);
+    equip.reset();
     setPanel(panel);
     dialog.current?.showModal();
   }
@@ -135,7 +123,7 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
             <div className="flex flex-wrap justify-center gap-2">
               {skins.map(id => (
                 <button key={id} type="button" className="vault-read" disabled={saving}
-                  aria-pressed={skin === id} onClick={() => { if (skin !== id) void changeSkin(id); }}>
+                  aria-pressed={skin === id} onClick={() => { if (skin !== id) changeSkin(id); }}>
                   {skin === id && <Check size={15} />}{finishName(id)}
                 </button>
               ))}

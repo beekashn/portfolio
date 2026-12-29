@@ -2,16 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { Award, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
-import type { Beacon, BeaconAction } from "@/lib/ctf/community";
+import type { BeaconAction } from "@/lib/ctf/community";
+import { useBeacon, useBeaconAction } from "@/lib/queries/community";
 import { HuntSelect } from "./hunt-select";
 import { SelectItem } from "./ui/select";
 import "./community-event.css";
 
-const url = "/api/hunt/community";
 const localTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kathmandu", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
 const messages: Record<string, string> = {
+  unauthorized: "Sign in again to continue.",
   credited: "Fragment recovered. Your contribution is saved.",
   already: "Already contributed this week.",
   correct: "Practice solved. The event score stays unchanged.",
@@ -44,54 +45,17 @@ function BeaconArt({ stage }: { stage: number }) {
   </svg>;
 }
 
-export default function CommunityEvent({ signedIn, signIn, back }: {
-  signedIn: boolean; signIn: () => void; back: () => void;
+export default function CommunityEvent({ username, signIn, back }: {
+  username: string | null; signIn: () => void; back: () => void;
 }) {
-  const [reading, setReading] = useState<{ data: Beacon | null; received: number }>();
-  const [stale, setStale] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const signedIn = !!username;
   const [message, setMessage] = useState("");
   const [week, setWeek] = useState(0);
   const [hint, setHint] = useState(0);
-  const [reload, setReload] = useState(0);
   const [reveal, setReveal] = useState(false);
+  const { data: reading, isError: stale, refetch } = useBeacon(username, week, hint);
   const event = reading?.data;
-
-  useEffect(() => {
-    let timer: number;
-    let controller: AbortController;
-    let delay = 5000;
-    async function refresh() {
-      window.clearTimeout(timer);
-      controller?.abort();
-      if (document.hidden) return;
-      controller = new AbortController();
-      const { signal } = controller;
-      try {
-        const response = await fetch(`${url}?week=${week}&hint=${hint}`, { cache: "no-store", signal });
-        if (!response.ok) throw new Error();
-        const data: Beacon | null = await response.json();
-        if (signal.aborted) return;
-        setReading({ data, received: Date.now() });
-        setStale(false);
-        delay = 5000;
-        const boundary = data?.next ? Math.max(250, data.next - data.now) : Infinity;
-        timer = window.setTimeout(refresh, Math.min(60000, boundary));
-      } catch {
-        if (signal.aborted) return;
-        setStale(true);
-        timer = window.setTimeout(refresh, delay);
-        delay = Math.min(delay * 2, 120000);
-      }
-    }
-    void refresh();
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      controller?.abort();
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [week, hint, reload]);
+  const { mutateAsync, isPending: busy, reset } = useBeaconAction(username);
 
   useEffect(() => {
     if (!event?.unlocked) return;
@@ -104,20 +68,14 @@ export default function CommunityEvent({ signedIn, signIn, back }: {
   }, [event?.unlocked]);
 
   async function send(action: BeaconAction) {
-    setBusy(true);
     setMessage("");
     try {
-      const response = await fetch(url, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
-      });
-      if (response.status === 401) return setMessage("Sign in again to continue.");
-      const result = await response.json();
-      setMessage(messages[result.status] ?? "Could not confirm the change. Check your progress.");
+      const status = await mutateAsync(action);
+      setMessage(messages[status] ?? "Could not confirm the change. Check your progress.");
     } catch {
       setMessage("Could not confirm the change. Check your progress.");
     } finally {
-      setBusy(false);
-      setReload(n => n + 1);
+      reset();
     }
   }
 
@@ -125,9 +83,9 @@ export default function CommunityEvent({ signedIn, signIn, back }: {
   const credited = puzzle && event && !event.closed && event.credits.includes(puzzle.week);
   return <section className="hunt-players profile-menu community-event" aria-label="Community Events">
     <button type="button" onClick={back}><ChevronLeft size={15} />{signedIn ? "Profile" : "Terminal"}</button>
-    {stale && <p role="status">{reading ? "Showing the last reading." : "Signal unavailable."} <button type="button" onClick={() => setReload(n => n + 1)}>Retry</button></p>}
-    {!reading && !stale && <p role="status">Checking the relay…</p>}
-    {reading && !event && <p>No active signal. Check back for the next community event.</p>}
+    {stale && <p role="status">{event !== undefined ? "Showing the last reading." : "Signal unavailable."} <button type="button" onClick={() => void refetch()}>Retry</button></p>}
+    {event === undefined && !stale && <p role="status">Checking the relay…</p>}
+    {event === null && <p>No active signal. Check back for the next community event.</p>}
     {event && reading && <>
       <h2>{event.title}</h2>
       <div data-reveal={reveal || undefined}>

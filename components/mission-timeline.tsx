@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AudioLines, ChevronRight, CircleCheck, Crosshair, Lock, Radio, Timer } from "lucide-react";
+import { useSignalPreview } from "@/lib/queries/progress";
 import type { Channel } from "@/lib/ctf/terminal";
 import type { Progress } from "@/lib/hunt-terminal";
 
@@ -28,18 +29,8 @@ export function MissionTimeline({ progress, channel, tune, run }: {
   run: (line: string) => void;
 }) {
   const [folded, setFolded] = useState<number>();
-  const [preview, setPreview] = useState<Channel | "error">();
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    if (!progress.completedAt || channel) return;
-    let cancelled = false;
-    import("@/lib/ctf/terminal").then(({ previewSignal }) => previewSignal(progress.username))
-      .then(value => { if (!cancelled) setPreview(value); })
-      .catch(() => { if (!cancelled) setPreview("error"); });
-    return () => { cancelled = true; };
-  }, [progress.completedAt, progress.username, channel, retry]);
-
-  const signal = channel ?? preview;
+  const preview = useSignalPreview(progress.username, !!progress.completedAt && !channel);
+  const signal = channel ?? (preview.isError ? "error" : preview.data);
   const campaign = typeof signal === "object" ? signal : null;
   const active = channel ? 2 : 1;
   const next = signal === "ready" ? "ghost_protocol" : signal === "recovered" ? "listen" : "cat core.log";
@@ -60,8 +51,7 @@ export function MissionTimeline({ progress, channel, tune, run }: {
 
   function selectSeason(id: number) {
     if (id === 2 && signal === "error") {
-      setPreview(undefined);
-      setRetry(value => value + 1);
+      void preview.refetch();
       return;
     }
     if (id === active) {
@@ -70,7 +60,6 @@ export function MissionTimeline({ progress, channel, tune, run }: {
     }
     setFolded(undefined);
     if (id === 1) {
-      setPreview(channel);
       tune(null);
     } else if (signal && signal !== "error") tune(signal);
   }
