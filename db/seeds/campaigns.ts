@@ -30,7 +30,7 @@ function readAnswers() {
   });
 }
 
-export async function seed(db: Kysely<Database>) {
+export function readCampaigns() {
   const { content, opening, vault, receiver, recordings, finales } = parseContent(
     readFileSync("../.private/ctf-content.json", "utf8"),
   );
@@ -39,7 +39,11 @@ export async function seed(db: Kysely<Database>) {
     { season_id: seasons[1].id, payload: { receiver, recordings, finales } },
   ];
   const missionContent = missions.map(({ content_key }) => ({ content_key, payload: content[content_key] }));
-  const answers = readAnswers();
+  return { seasonContent, missionContent, answers: readAnswers() };
+}
+
+export async function seed(db: Kysely<Database>) {
+  const { seasonContent, missionContent, answers } = readCampaigns();
   const ids = seasons.map(s => s.id);
   await db.withSchema("ctf").transaction().execute(async tx => {
     await tx.insertInto("achievements").values(achievements.map(({ key, name, goal }) => ({

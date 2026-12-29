@@ -35,6 +35,7 @@ yarn-error.log*
 .private/
 ctf-content.json
 ctf-verifiers.json
+ctf-beacon.json
 
 # vercel
 .vercel
@@ -42,5 +43,3 @@ ctf-verifiers.json
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-.vercel

@@ -10,10 +10,16 @@ type Draft = {
   puzzles: (NonNullable<Database["event_weeks"]["puzzle"]> & { verifier: string })[];
 };
 
-export async function seed(db: Kysely<Database>) {
+export function readBeaconDraft() {
   const path = "../.private/ctf-beacon.json";
   if (!existsSync(path)) return;
-  const { startsAt, story, puzzles }: Draft = JSON.parse(readFileSync(path, "utf8"));
+  let data: Draft;
+  try {
+    data = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    throw new Error("Cannot read the private Beacon draft.");
+  }
+  const { startsAt, story, puzzles } = data ?? {};
   const text = (s: unknown) => typeof s === "string" && s.trim().length > 0;
   if (!Array.isArray(story?.signals) || story.signals.length !== 3 || !story.signals.every(text) ||
       !text(story.success) || !text(story.incomplete) || !Array.isArray(puzzles) || puzzles.length !== 4 ||
@@ -21,7 +27,7 @@ export async function seed(db: Kysely<Database>) {
         typeof p.verifier === "string" && /^[a-f0-9]{64}$/.test(p.verifier))) {
     throw new Error("Expected four private Beacon puzzles, verifiers and closing stories.");
   }
-  if (startsAt === null) return;
+  if (startsAt === null) return null;
   const start = Date.parse(startsAt);
   if (typeof startsAt !== "string" || !Number.isFinite(start) || !startsAt.endsWith("Z")) {
     throw new Error("Set the Beacon start to a UTC timestamp ending in Z or leave it null.");
@@ -33,6 +39,13 @@ export async function seed(db: Kysely<Database>) {
     puzzle: { title, task, evidence, hint },
   }));
   const answers = weeks.map((w, i) => ({ key: w.answer_key, verifier: Buffer.from(puzzles[i].verifier, "hex") }));
+  return { event, weeks, answers };
+}
+
+export async function seed(db: Kysely<Database>) {
+  const draft = readBeaconDraft();
+  if (!draft) return;
+  const { event, weeks, answers } = draft;
   await db.withSchema("ctf").transaction().execute(async tx => {
     await tx.insertInto("events").values(event).onConflict(oc => oc.column("id").doNothing()).execute();
     await tx.insertInto("answers").values(answers).onConflict(oc => oc.column("key").doNothing()).execute();
