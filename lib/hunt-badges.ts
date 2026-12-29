@@ -16,11 +16,13 @@ export const signalBadges = [
 ];
 
 export const challenges = [
+  { key: "keyboard", name: "Keyboard Warrior", goal: "Complete a replay using only the keyboard · self-reported" },
   { key: "night-owl", name: "Night Owl", goal: "Recover a memory before 5 AM in Pokhara" },
   { key: "big-brain", name: "Big Brain", goal: "Finish a season without hints" },
   { key: "speedrunner", name: "Speedrunner", goal: "Finish a season within 30 minutes" },
 ];
 export const signalChallenges = [
+  { key: "completionist", name: "The 100% Club", goal: "Finish both seasons, recover all eight echoes and collect all five endings" },
   { key: "whisperer", name: "Ghost Whisperer", goal: "Connect the receiver" },
   { key: "echoes", name: "Echo Collector", goal: "Recover all eight echoes" },
 ];

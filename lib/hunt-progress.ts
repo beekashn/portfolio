@@ -25,6 +25,7 @@ export async function loadHuntProgress(
     const active = run?.missions.find(m => "briefing" in m);
     return {
       username: state.username, listed: state.listed, golden: state.golden,
+      skin: state.skin, skins: state.skins, replay: !!run?.replay,
       runId: run?.runId, xp: run?.xp ?? 0, completed: run?.solved ?? 0,
       completedAt: state.originalCompletedAt?.toISOString(),
       briefing: active && "briefing" in active ? active.briefing : undefined,
@@ -55,6 +56,7 @@ export async function loadVault(readOnly = false) {
   return {
     username: progress.username,
     golden: progress.golden,
+    skin: progress.skin, skins: progress.skins,
     completedAt: progress.completedAt,
     xp: progress.xp,
     greeting: vault.greeting,

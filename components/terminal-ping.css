@@ -8,15 +8,14 @@ body:has(#portfolio-terminal[open]) .ping-guide { visibility: hidden; }
 #portfolio-terminal[data-expanded="true"] .ping-ledge { visibility: hidden; }
 
 #portfolio-terminal[data-golden] .ping-ledge {
-  --guide: image-set(url("/golden-ping/guide.webp") 1x, url("/golden-ping/guide@2x.webp") 2x);
   --grip: #fff6c2, #ffc644 44%, #834418 78%;
 }
 #portfolio-terminal[data-golden] .terminal-ping [fill="#899bb6"] { fill: #99521b; }
 #portfolio-terminal[data-golden] .terminal-ping [fill="#b5c6de"] { fill: #db8e21; }
 #portfolio-terminal[data-golden] .terminal-ping [fill="#f8fcff"] { fill: #ffdc70; }
+#portfolio-terminal .terminal-ping [fill="#f8fcff"] { fill: var(--finish, #f8fcff); }
 
 .ping-ledge {
-  --guide: image-set(url("/images/ping/ping-guide.webp") 1x, url("/images/ping/ping-guide@2x.webp") 2x);
   --size: min(clamp(2.56rem, 4.2vw, 3.9rem), 8.4dvh);
   position: absolute;
   z-index: 2;

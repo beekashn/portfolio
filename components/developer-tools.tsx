@@ -19,6 +19,9 @@ import type { Channel, SignalReply } from "@/lib/ctf/terminal";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./developer-tools.css";
 import { MissionTimeline } from "./mission-timeline";
+import { EndingScene } from "./ending-scene";
+import { endings } from "@/lib/ctf/endings";
+import { pingSheet } from "@/lib/ping-sheets";
 import { MissionBriefing, SubmissionResult } from "./mission-evidence";
 import "./terminal-ping.css";
 
@@ -82,10 +85,11 @@ const huntCommands = new Set(["hunt", "hunt status", "missions", "memories", "wh
 
 function signalCommand(name: string, channel: Channel, missingFile: boolean) {
   if (!channel) return false;
-  if (["missions", "memories", "hunt status", "listen"].includes(name) || /^(submit|hint)(\s|$)/.test(name)) return true;
+  if (["missions", "memories", "hunt status", "listen", "cat core.log"].includes(name) ||
+    /^(submit|hint|voice|route|ending|endings|confirm|revisit|keyboard|replay)(\s|$)/.test(name)) return true;
   if (typeof channel !== "object") return false;
   if (name.startsWith("cat ")) return missingFile;
-  return ["help", "ls", "ls .classified"].includes(name) || /^(git|play|diff|grep|echo|replay)(\s|$)|^ls g\d/.test(name);
+  return ["help", "ls", "ls .classified"].includes(name) || /^(git|play|diff|grep|echo)(\s|$)|^ls g\d/.test(name);
 }
 
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
@@ -778,7 +782,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         continue;
       }
       const submission = /^submit(?:\s+(.+))?$/i.exec(line);
-      if (useSignal || submission || file?.mission || huntCommands.has(name)) {
+      if (useSignal || submission || file?.mission || huntCommands.has(name) || /^(equip|replay|keyboard confirm)(\s|$)/.test(name)) {
         setShowLog(true);
         setView("missions");
         // Keep the flag out of both the transcript and arrow-key history.
@@ -812,7 +816,12 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             currentPlayer = await getProgress(refresh, start);
             return currentPlayer;
           }, focusMode, currentPlayer));
-        await response.then(finish, () => finish({ failed: true, output: "Couldn’t reach the game. Try the command again." }));
+        await response.then(async reply => {
+          finish(reply);
+          if (reply.scene && lastPlayer.current === accountAtStart) {
+            currentPlayer = await getProgress(true).catch(() => null);
+          }
+        }, () => finish({ failed: true, output: "Couldn’t reach the game. Try the command again." }));
         if (!dialog.current?.open || lastPlayer.current !== accountAtStart) break;
         continue;
       }
@@ -904,11 +913,12 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             </>
           )}
           <div role="log" aria-label="Terminal output">
-            {history.map(({ line, cwd, listing, output, packets, instructions, actions, auth, reward, incorrect, finished, nextTitle, mission, badge, ping, masked, board }, i) => (
+            {history.map(({ line, cwd, listing, output, packets, instructions, actions, auth, reward, incorrect, finished, nextTitle, mission, scene, badge, ping, masked, board }, i) => (
               <div key={i}>
                 <div className="terminal-command"><ShellPrompt cwd={cwd} /> {line}{masked && <span aria-label="Hidden flag"> ••••••••</span>}</div>
                 {commandName(line) === "neofetch" ? <Neofetch theme={theme} mode={focusMode ? "Focus" : "Interactive"} />
                   : listing ? directories(listing)
+                  : scene ? <EndingScene key={scene} id={scene} caption={output} active={i === history.length - 1} />
                   : mission ? <MissionBriefing key={mission.season + mission.number} mission={mission} task={output} />
                   : reward !== undefined || incorrect ? (
                     <SubmissionResult xp={reward} finished={finished} title={output} />
@@ -993,7 +1003,11 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       <dialog id="portfolio-terminal" ref={dialog} aria-label="Portfolio terminal" data-lenis-prevent data-no-click-spark
         data-expanded={expanded} data-split={split} data-mobile-log={split && mobileLog} data-theme={theme}
         data-golden={player?.golden || undefined}
-        style={{ "--log-width": `${logWidth}px` } as CSSProperties}
+        style={{
+          "--log-width": `${logWidth}px`,
+          "--finish": endings.find(e => e.id === player?.skin)?.color,
+          "--guide": `image-set(url("${pingSheet("guide", player?.skin)}") 1x, url("${pingSheet("guide@2x", player?.skin)}") 2x)`,
+        } as CSSProperties}
         onClose={() => {
           if (speech.current) window.speechSynthesis.cancel();
           setPingDrop(null);

@@ -1,13 +1,15 @@
 import path from "node:path";
 import sharp from "sharp";
 import { pingSheet, pingSheets } from "@/lib/ping-sheets";
+import { endings } from "@/lib/ctf/endings";
 
 // Bake the same frame grids at build time. No per-frame filters or client-side encoding.
 export const dynamic = "force-static";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return pingSheets.map(name => ({ sheet: name + ".webp" }));
+  return ["", ...endings.map(e => e.id)].flatMap(skin =>
+    pingSheets.map(name => ({ sheet: (skin ? skin + "-" : "") + name + ".webp" })));
 }
 
 // Map the original shell lighting to bronze shadows, polished gold and a narrow reflection.
@@ -26,9 +28,11 @@ const gold = Array.from({ length: 256 }, (_, light) => {
 
 export async function GET(_request: Request, { params }: { params: Promise<{ sheet: string }> }) {
   const { sheet } = await params;
-  const name = pingSheets.find(item => item + ".webp" === sheet);
+  const skin = endings.find(e => sheet.startsWith(e.id + "-"));
+  const tint = skin?.color.slice(1).match(/../g)?.map(pair => parseInt(pair,16));
+  const name = pingSheets.find(item => (skin ? skin.id + "-" : "") + item + ".webp" === sheet);
   if (!name) return new Response(null, { status: 404 });
-  const source = path.join(process.cwd(), "public", pingSheet(name, false));
+  const source = path.join(process.cwd(), "public", pingSheet(name));
   const { data, info } = await sharp(source).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width, height, channels } = info;
   if (channels !== 4 || (name.startsWith("guide") && (width % 9 || height % 20))) {
@@ -43,7 +47,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ she
     const amount = Math.min(1, (light - 40) / 52, (80 - chroma) / 42);
     if (amount <= 0) continue;
     for (let c = 0; c < 3; c++) {
-      data[i + c] = Math.round(data[i + c] + amount * (gold[light][c] - data[i + c]));
+      const color = tint ? light < 188 ? tint[c] * light / 188 :
+        tint[c] + (255 - tint[c]) * (light - 188) / 85 : gold[light][c];
+      data[i + c] = Math.round(data[i + c] + amount * (color - data[i + c]));
     }
   }
   const sprite = await sharp(data, { raw: { width, height, channels } }).webp({ quality: 91 }).toBuffer();

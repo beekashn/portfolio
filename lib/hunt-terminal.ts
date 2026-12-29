@@ -1,3 +1,5 @@
+import { endings, finishName, type EndingId } from "./ctf/endings";
+
 export type MissionBrief = {
   season: string;
   number: number;
@@ -13,6 +15,7 @@ export type MissionBrief = {
 
 export type HuntReply = {
   output: string;
+  scene?: EndingId;
   mission?: MissionBrief;
   incorrect?: boolean;
   finished?: boolean;
@@ -35,6 +38,9 @@ export type Progress = {
   runId?: string;
   listed: boolean;
   golden: boolean;
+  skin: string;
+  skins: string[];
+  replay: boolean;
   xp: number;
   completed: number;
   completedAt?: string;
@@ -63,6 +69,43 @@ export async function runHunt(
   focusMode = false,
   snapshot?: Progress | null,
 ): Promise<HuntReply> {
+  if (command === "equip" || command.startsWith("equip ")) {
+    const player = await getProgress();
+    if (!player) return signIn;
+    const name = command.slice(6).trim();
+    const skin = endings.find(e => e.finish.toLowerCase() === name)?.id ?? name;
+    if (!player.skins.includes(skin)) {
+      return { failed: !!name, output: "Available finishes · " + player.skins.map(finishName).join(", "),
+        actions: player.skins.map(id => "equip " + id) };
+    }
+    if (player.skin === skin) return { output: finishName(skin) + " Ping already equipped.", actions: ["equip", "profile"] };
+    const response = await fetch("/api/hunt/vault", {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ skin }),
+    });
+    if (response.status === 401) return signIn;
+    if (!response.ok) return { failed: true, output: "Couldn’t equip that finish.", actions: ["equip"] };
+    await getProgress(true);
+    return { output: finishName(skin) + " Ping equipped.", actions: ["equip", "profile"] };
+  }
+  if (command === "keyboard confirm" || command === "replay" || command.startsWith("replay ")) {
+    const player = snapshot ?? await getProgress();
+    if (!player) return signIn;
+    if (!player.completedAt) return { failed: true, output: "Complete Lost Ping first.", actions: ["hunt"] };
+    const action = command === "keyboard confirm" ? "keyboard" : command === "replay start" && !player.replay
+      ? "replay" : command === "replay archive" && player.replay ? "archive" : null;
+    if (!action) return player.replay
+      ? { output: "Archive the current replay and return to the original run?", actions: ["replay archive", "hunt"] }
+      : { output: "Start a timed Lost Ping replay? Your original score and rewards stay saved. Play with the keyboard alone to earn Keyboard Warrior.", actions: ["replay start", "hunt"] };
+    const response = await fetch("/api/hunt/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seasonId: 1, ...(action === "archive" && { runId: player.runId }) }),
+    });
+    if (response.status === 401) return signIn;
+    if (!response.ok) return { failed: true, output: action === "keyboard" ? "Complete a replay first." : "Refresh your progress and try again.", actions: ["hunt"] };
+    if (action === "keyboard") return { output: "Keyboard-only replay recorded · self-reported", badge: (await response.json()).badge, actions: ["profile"] };
+    await getProgress(true);
+    return { output: action === "archive" ? "Replay archived. Original score restored." : "Lost Ping replay started. The clock includes breaks.", actions: ["hunt", "missions"] };
+  }
   if (command === ".classified") {
     const action = (await getProgress(false, true))?.briefing?.action;
     if (action?.startsWith("cat ")) return {
@@ -122,7 +165,7 @@ export async function runHunt(
           nextTitle: player?.missions.find(m => !m.solved)?.title,
           badge: result.badge,
           ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
-          actions: player?.completedAt ? ["cat core.log", "vault", "rewards", "stats", "memories", "leaderboard"] : ["hunt", "missions"],
+          actions: result.finished ? [...(snapshot?.replay ? ["keyboard confirm"] : []), "cat core.log", "vault", "rewards", "replay"] : ["hunt", "missions"],
         };
       }
       case "incorrect": return { failed: true, incorrect: true, output: mission.title, actions: ["submit", "hint", "hunt"] };
@@ -160,7 +203,7 @@ export async function runHunt(
     return { output: briefing.text + "\n\n" + briefing.data, actions: ["submit", "hint"] };
   }
   const mission = command === "hunt" && current && briefing ? {
-    season: "Lost Ping", number: current.id, title: current.title, difficulty: current.difficulty,
+    season: progress.replay ? "Lost Ping · Replay" : "Lost Ping", number: current.id, title: current.title, difficulty: current.difficulty,
     solved: completed, total: missions.length, xp,
   } : undefined;
   const lines = mission ? [] : command === "hunt status"
@@ -188,7 +231,7 @@ export async function runHunt(
       lines.push("A second transmission is waiting. Run cat core.log.");
       actions.push("cat core.log", "ghost_protocol");
     }
-    actions.push("vault", "rewards", "stats");
+    actions.push("vault", "rewards", "stats", "replay", "equip");
   }
   actions.push(command === "missions" ? "hunt status" : "missions");
   if (current) actions.push("hint", "submit");

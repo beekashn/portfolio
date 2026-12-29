@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import Image from "next/image";
@@ -44,7 +44,7 @@ export default async function Vault() {
   });
   const date = completionDate("short");
   return (
-    <VaultSession username={username} completedAt={completedAt} initialGolden={vault.golden}>
+    <VaultSession username={username} completedAt={completedAt} initialSkin={vault.skin} initialSkins={vault.skins}>
       <header className="vault-frame flex items-center gap-3">
         <Link href="/" className="vault-brand" aria-label="Bikash Basaula, portfolio">
           <Image src="/images/portraits/bikash-avatar.webp" alt="" width={28} height={28}

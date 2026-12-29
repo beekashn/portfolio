@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { GoldenPing } from "./hunt-trace";
+import { PingFinish } from "./hunt-trace";
 import { pingSheet } from "@/lib/ping-sheets";
 import { Cloud, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, Moon, Snowflake, Sun, Wind, type LucideIcon } from "lucide-react";
 
@@ -83,7 +83,7 @@ export function PokharaWeatherProvider({ children, active }: { children: ReactNo
 }
 
 export function PingGear({ gear }: { gear: Gear | null }) {
-  const golden = useContext(GoldenPing);
+  const skin = useContext(PingFinish);
   const [ready, setReady] = useState<Gear | null>(null);
   useEffect(() => {
     if (!gear) {
@@ -92,18 +92,17 @@ export function PingGear({ gear }: { gear: Gear | null }) {
     }
     let current = true;
     const sheet = new Image();
-    sheet.src = pingSheet(gear, golden);
+    sheet.src = pingSheet(gear, skin);
     sheet.decode().then(
       () => { if (current) setReady(gear); },
       () => { if (current) setReady(null); },
     );
     return () => { current = false; };
-  }, [gear, golden]);
+  }, [gear, skin]);
 
   if (!ready || (gear && ready !== gear)) return null;
   return (
     <span key={ready} className="ping-gear" data-gear={ready} data-removing={!gear || undefined}
-      style={{ backgroundImage: `url("${pingSheet(ready, golden)}")` }} />
+      style={{ backgroundImage: `url("${pingSheet(ready, skin)}")` }} />
   );
 }
-

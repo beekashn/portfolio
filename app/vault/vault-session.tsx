@@ -1,26 +1,28 @@
 "use client";
 
-import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { GoldenPing } from "@/components/hunt-trace";
+import { createContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { endings } from "@/lib/ctf/endings";
+import { PingFinish } from "@/components/hunt-trace";
 
-export const EquipSkin = createContext<((golden: boolean) => Promise<void>) | null>(null);
+export const EquipSkin = createContext<{ equip: (skin: string) => Promise<void>; skins: string[] } | null>(null);
 
 // A tab can outlive its session or be restored after a different player signs in.
-export default function VaultSession({ username, completedAt, initialGolden, children }: {
-  username: string; completedAt: string; initialGolden: boolean; children: ReactNode;
+export default function VaultSession({ username, completedAt, initialSkin, initialSkins, children }: {
+  username: string; completedAt: string; initialSkin: string; initialSkins: string[]; children: ReactNode;
 }) {
-  const [golden, setGolden] = useState(initialGolden);
+  const [skin, setSkin] = useState(initialSkin);
+  const [skins, setSkins] = useState(initialSkins);
   const check = useRef<AbortController | null>(null);
 
-  async function equip(next: boolean) {
+  async function equip(next: string) {
     const response = await fetch("/api/hunt/vault", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ golden: next }),
+      body: JSON.stringify({ skin: next }),
     });
-    if (!response.ok || (await response.json()).golden !== next) throw new Error("Skin unavailable");
+    if (!response.ok || (await response.json()).skin !== next) throw new Error("Skin unavailable");
     check.current?.abort();
-    setGolden(next);
+    setSkin(next);
   }
 
   useEffect(() => {
@@ -35,7 +37,7 @@ export default function VaultSession({ username, completedAt, initialGolden, chi
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (data.username !== username || data.completedAt !== completedAt) window.location.reload();
-        else setGolden(data.golden);
+        else { setSkin(data.skin); setSkins(data.skins); }
       } catch {
         if (!controller.signal.aborted) window.location.reload();
       }
@@ -52,10 +54,12 @@ export default function VaultSession({ username, completedAt, initialGolden, chi
     };
   }, [username, completedAt]);
   return (
-    <GoldenPing value={golden}>
-      <EquipSkin value={equip}>
-        <main className="vault">{children}</main>
+    <PingFinish value={skin}>
+      <EquipSkin value={{ equip, skins }}>
+        <main className="vault" style={{ "--finish": endings.find(e => e.id === skin)?.color } as CSSProperties}>
+          {children}
+        </main>
       </EquipSkin>
-    </GoldenPing>
+    </PingFinish>
   );
 }

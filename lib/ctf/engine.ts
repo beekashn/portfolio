@@ -5,12 +5,18 @@ import { db } from "../../db/client";
 import { isGameId, recordAttempt, type GameTransaction, type Submission } from "./attempt";
 import { runMissions, runProgress } from "./progress";
 import { achievements, badges, signalBadges } from "../hunt-badges";
+import { endings, ownedSkins, requirements, type EndingId } from "./endings";
 
 type Mission = { runId: string; mission: number };
 export type CampaignAction =
   | { type: "status" | "original" | "start" | "replay" | "listen" | "receiver" | "receiverHint" }
   | { type: "archive"; runId: string }
   | { type: "access" | "join" }
+  | { type: "endings" }
+  | { type: "keyboard" }
+  | { type: "voice"; value: "apart" | "sync" }
+  | { type: "route"; value: "home" | "trace" }
+  | { type: "confirm"; value: EndingId }
   | ({ type: "hint"; depth?: 1 | 2 | 3 } & Mission)
   | ({ type: "entry" } & Submission)
   | ({ type: "submit" | "echo" } & Mission & Submission);
@@ -99,6 +105,56 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
       ]), ...("runId" in action ? [eb("id", "=", action.runId)] : [])]))
       .forUpdate().execute();
     const original = runs.find(r => !r.is_replay);
+    if (action.type === "keyboard") {
+      const replay = await tx.selectFrom("runs").select("id").where("player_id", "=", playerId)
+        .where("season_id", "=", seasonId).where("is_replay", "=", true)
+        .where("completed_at", "is not", null).executeTakeFirst();
+      if (!replay) return { status: "locked" } as const;
+      return { status: "keyboard", badge: await award(tx, playerId, ["keyboard"]) } as const;
+    }
+    if (action.type === "voice" || action.type === "route" || action.type === "endings" || action.type === "confirm") {
+      if (season.slug !== "ghost-signal" || !original) return { status: "locked" } as const;
+      // Story decisions and echoes belong to the player, independent of any open replay.
+      const rows = await runMissions(tx, original);
+      const owner = { player_id: playerId, season_id: seasonId };
+      if (action.type === "voice" || action.type === "route") {
+        const threshold = action.type === "voice" ? 4 : 7;
+        if (!rows.find(m => m.mission_no === threshold)?.solved_at) return { status: "locked" } as const;
+        const value = action.value;
+        await tx.insertInto("player_choices").values({ ...owner, choice_key: action.type, value })
+          .onConflict(oc => oc.columns(["player_id", "season_id", "choice_key"])
+            .doUpdateSet({ value, updated_at: sql<Date>`clock_timestamp()` })).execute();
+        return { status: "choice", value, finished: !!original.completed_at } as const;
+      }
+      if (!original.completed_at || rows.some(m => !m.solved_at)) return { status: "locked" } as const;
+      const choices = await tx.selectFrom("player_choices").select(["choice_key", "value"])
+        .where("player_id", "=", playerId).where("season_id", "=", seasonId).execute();
+      const voice = choices.find(c => c.choice_key === "voice")?.value ?? "";
+      const route = choices.find(c => c.choice_key === "route")?.value ?? "";
+      const echoes = rows.filter(m => m.echo_answer_key && unlocks.has(m.echo_answer_key)).map(m => m.mission_no);
+      const saved = await tx.selectFrom("player_endings").select("ending_key")
+        .where("player_id", "=", playerId).where("season_id", "=", seasonId).execute();
+      const collected = new Set(saved.map(row => row.ending_key));
+      const options = endings.map(({ id }) => ({
+        id, saved: collected.has(id), missing: collected.has(id) ? [] : requirements(id, voice, route, echoes, rows.length),
+      }));
+      if (action.type === "endings") {
+        return { status: "endings", voice, route, echoes, total: rows.length, options } as const;
+      }
+      const selected = options.find(item => item.id === action.value);
+      if (!selected || selected.missing.length) return { status: "locked" } as const;
+      const { payload } = await tx.selectFrom("season_content").select("payload")
+        .where("season_id", "=", seasonId).executeTakeFirstOrThrow();
+      if (!("finales" in payload) || !payload.finales[selected.id]) throw new Error("Missing finale");
+      if (!selected.saved) {
+        await tx.insertInto("player_endings").values({ ...owner, ending_key: selected.id }).execute();
+        await unlock(tx, playerId, "skin." + selected.id);
+        collected.add(selected.id);
+      }
+      const complete = echoes.length === rows.length && endings.every(e => collected.has(e.id));
+      const badge = complete ? await award(tx, playerId, ["completionist"]) : undefined;
+      return { status: "finale", id: selected.id, text: payload.finales[selected.id], saved: selected.saved, badge } as const;
+    }
     const open = runs.find(r => !r.completed_at && !r.archived_at);
     let run = "runId" in action ? runs.find(r => r.id === action.runId)
       : action.type === "original" ? original : open ?? original;
@@ -119,8 +175,10 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
     if (!("mission" in action)) {
       const listing = await tx.selectFrom("season_listings").select("season_id")
         .where("player_id", "=", playerId).where("season_id", "=", seasonId).executeTakeFirst();
+      const skins = ownedSkins(unlocks);
+      const skin = skins.includes(player.equipped_skin) ? player.equipped_skin : "classic";
       const account = {
-        username, listed: !!listing, golden: player.equipped_skin === "golden" && unlocks.has("skin.golden"),
+        username, listed: !!listing, golden: skin === "golden", skin, skins,
         originalCompletedAt: original?.completed_at ?? null,
       };
       if (!run) return { status: "ready", ...account } as const;

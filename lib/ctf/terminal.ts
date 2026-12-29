@@ -1,4 +1,5 @@
 import type { HuntReply } from "../hunt-terminal";
+import { endings } from "./endings";
 import type { CampaignAction, playCampaign } from "./engine";
 
 type ResponseData = Awaited<ReturnType<typeof playCampaign>>;
@@ -146,9 +147,53 @@ const help = [
   "hint / hint 2 / hint 3   Request progressively stronger clues",
   "submit BIKASH{...} Check an answer",
   "memories / echo 1  Review a solved mission or recover its echo",
+  "voice / route      Revisit the decisions after 04 and 07",
+  "endings            Open The Ninth Memory after completing the season",
+  "replay / revisit   Start a timed replay or inspect the original archive",
+  "equip <finish>     Wear a collected finish",
   "hunt status        Refresh this run",
   "hunt               Return to Lost Ping",
 ].join("\n");
+
+function resolutions(state: Extract<Result, { status: "endings" }>, id?: string): SignalReply {
+  const { options, voice, route, echoes, total } = state;
+  const choices = ["voice apart", "voice sync", "route home", "route trace"];
+  if (id) {
+    const item = endings.find(e => e.id === id);
+    const option = options.find(e => e.id === id);
+    if (!item || !option) return fail("Unknown resolution. Choose an ending by name.", ["endings"]);
+    if (option.missing.length) return fail(item.name + " needs " + option.missing.join(", ") + ".", ["revisit", ...option.missing, "endings"]);
+    return {
+      output: item.name + " · " + item.finish + "\n" + item.action +
+        (option.saved ? "\nReplay this ending?" : "\nConfirm to save this ending. You can still collect the others."),
+      actions: ["confirm " + id, "endings"],
+    };
+  }
+  const suggested = route === "trace" ? "unknown" : voice === "sync" ? "merge" : "home";
+  const rows = endings.map(item => {
+    const option = options.find(o => o.id === item.id)!;
+    const status = option.saved ? "✓ Collected" : option.missing.length ? "Needs " + option.missing.join(", ")
+      : item.id === suggested ? "Suggested" : "Available";
+    return item.name + " · " + status;
+  });
+  return {
+    output: [
+      "The Ninth Memory · Ping + Ghost",
+      "Voices " + (voice || "undecided") + " · Route " + (route || "undecided"),
+      rows.join("\n"),
+      "The 100% Club · 2/2 seasons · " + echoes.length + "/" + total + " echoes · " +
+        options.filter(o => o.saved).length + "/" + options.length + " endings",
+    ].join("\n\n"),
+    actions: [...endings.map(e => "ending " + e.id), ...choices, "revisit", "replay"],
+  };
+}
+
+const decisionLines = {
+  apart: "Ping and Ghost keep separate channels. Either voice can carry the recorder home.",
+  sync: "The voices line up. A shared memory is now possible.",
+  home: "The flight path points back to Phewa Lake.",
+  trace: "The signal leads away from the flight path. Review echoes 06 and 07.",
+};
 
 export async function runSignal(line: string, channel: Channel): Promise<SignalReply> {
   const [verb, arg, choice, extra] = line.split(/\s+/);
@@ -159,7 +204,21 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
   if (line === receiver) result = await request({ type: "receiver" });
   else if (line === "listen" && !run) result = await request({ type: "listen" });
   else if (line === start) result = await request({ type: "start" });
-  else if (channel === "receiver" && line === "hint") result = await request({ type: "receiverHint" });
+  else if (line === "revisit") result = await request({ type: "original" });
+  else if (line === "keyboard confirm") result = await request({ type: "keyboard" });
+  else if (verb === "voice" || verb === "route") {
+    if (verb === "voice" && !choice && (arg === "apart" || arg === "sync")) result = await request({ type: "voice", value: arg });
+    else if (verb === "route" && !choice && (arg === "home" || arg === "trace")) result = await request({ type: "route", value: arg });
+    else return verb === "voice"
+      ? { output: "Keep the voices separate or synchronize them? You can change this after mission 04.", actions: ["voice apart", "voice sync"] }
+      : { output: "Follow Ping home or trace the sender? You can change this after mission 07.", actions: ["route home", "route trace"] };
+  } else if (line === "endings" || verb === "ending") {
+    result = await request({ type: "endings" });
+  } else if (verb === "confirm") {
+    const item = endings.find(e => e.id === arg);
+    if (!item || choice) return fail("Preview an ending first.", ["endings"]);
+    result = await request({ type: "confirm", value: item.id });
+  } else if (channel === "receiver" && line === "hint") result = await request({ type: "receiverHint" });
   else if (channel === "receiver" && verb === "submit") {
     result = await request({ type: "entry", ...answer(line.slice(6).trim()) });
   } else if (!run || line === "hunt status" || line === "missions" || line === "listen") {
@@ -171,12 +230,12 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
     return {
       output: [summary(run), ...solved.map(m => code(m.number).toUpperCase() + " · " + m.title +
         (m.recovered ? " · Echo recovered" : "") + "\n" + m.memory)].join("\n\n"),
-      actions: [...solved.map(m => "echo " + m.number), "missions"],
+      actions: [...solved.map(m => "echo " + m.number), ...(run.completedAt ? ["endings", "hunt status"] : ["missions"])],
     };
   } else if (verb === "echo") {
     const m = run.missions.find(m => m.number === Number(arg));
     if (!m || !("memory" in m) || !m.echo || !m.details || extra) return fail("Use echo <solved mission number>.", ["memories"]);
-    if (m.recovered) return { output: "Echo " + arg + " recovered.", actions: ["memories", "missions"] };
+    if (m.recovered) return { output: "Echo " + arg + " recovered.", actions: ["memories", run.completedAt ? "endings" : "missions"] };
     const options = m.details.map(detail => "echo " + m.number + " " + detail);
     if (!choice) return {
       output: [m.memory, m.echo, ...options].join("\n"),
@@ -197,15 +256,30 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
   } else if (line === "replay archive" && run.replay) {
     result = await request({ type: "archive", runId: run.runId });
   } else if (verb === "replay") {
-    if (run.replay) return { output: "Archive this replay and return to your original run?", actions: ["replay archive", "missions"] };
+    if (run.replay) return { output: "Archive this replay to end it, or revisit the original files while the clock keeps running.", actions: ["replay archive", "revisit", "missions"] };
     if (!run.completedAt) return fail("Complete Ghost Signal first.");
-    return { output: "Start a fresh timed replay? Your original score stays on the leaderboard.", actions: ["replay start", "memories"] };
+    return { output: "Start a fresh timed replay? Your original score stays on the leaderboard. For Keyboard Warrior, use only the keyboard and run keyboard confirm after finishing.", actions: ["replay start", "revisit", "endings"] };
   } else return evidence(run, line, current);
 
   if (result.status === "receiverRequired") result = await request({ type: "receiver" });
   switch (result.status) {
     case "unauthorized": return { output: "Sign in to reconnect.", auth: "login", channel: null, failed: true };
-    case "locked": return fail("Transmission locked. Run hunt for your current clue.", ["hunt"]);
+    case "locked":
+      if (verb === "voice" || verb === "route") return fail("Complete mission " + (verb === "voice" ? "04" : "07") + " first.");
+      if (verb === "confirm") return fail("This ending needs another decision or echo. Review its requirements.", ["endings"]);
+      if (verb === "keyboard") return fail("Finish a timed replay before confirming.", ["replay"]);
+      if (verb === "endings" || verb === "ending" || verb === "replay") return fail("Complete Ghost Signal first.");
+      return fail("Transmission locked. Run hunt for your current clue.", ["hunt"]);
+    case "keyboard": return { output: "Keyboard-only replay recorded · self-reported", badge: result.badge, actions: ["profile", "endings"] };
+    case "choice": return { output: decisionLines[result.value], actions: [result.finished ? "endings" : "missions", verb] };
+    case "endings": return resolutions(result, arg);
+    case "finale": {
+      const item = endings.find(e => e.id === result.id)!;
+      return {
+        output: result.text, scene: item.id, badge: result.badge,
+        actions: ["equip " + item.id, "endings", "replay"],
+      };
+    }
     case "limited": return fail("Five attempts in a minute. Wait a minute before trying again.", [run ? "missions" : receiver]);
     case "stale": return fail("Progress changed. Reopen the current transmission.", [run ? "missions" : receiver]);
     case "invalid": return fail(verb === "echo" ? "Choose one of the listed echoes." :
@@ -232,7 +306,7 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
       if (!run) break;
       return {
         channel: { ...run, missions: run.missions.map(m => m.number === Number(arg) ? { ...m, recovered: true } : m) },
-        output: "Echo " + arg + " recovered.", actions: ["memories", "missions"],
+        output: "Echo " + arg + " recovered.", actions: ["memories", run.completedAt ? "endings" : "missions"],
         badge: "badge" in result && typeof result.badge === "string" ? result.badge : undefined,
       };
     case "solved": {
@@ -243,16 +317,19 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
         output: result.title, finished: result.finished,
         nextTitle: next?.status === "progress" ? next.missions.find(m => "task" in m)?.title : undefined,
         reward: result.xp, ping: result.memory, badge: result.badge,
-        actions: [result.finished ? "memories" : "missions", "echo " + current?.number, result.finished ? "replay" : "hunt"],
+        actions: [result.finished ? "endings" : "missions",
+          ...(current?.number === 4 ? ["voice apart", "voice sync"] : current?.number === 7 ? ["route home", "route trace"] : []),
+          "echo " + current?.number, ...(result.finished && run?.replay ? ["keyboard confirm"] : []), result.finished ? "replay" : "hunt"],
       };
     }
     case "archived": return runSignal("missions", "ready");
     case "progress": {
+      if (line === "revisit") return { ...await runSignal("memories", result), channel: result };
       const active = result.missions.find(m => "task" in m);
       if (active && line !== "hunt status") return { channel: result, ...briefing(result, active) };
       return {
         channel: result, output: summary(result) + (result.completedAt ? " · Completed" : ""),
-        actions: [active ? "missions" : "memories", ...(result.completedAt || result.replay ? ["replay"] : []), "hunt"],
+        actions: [active ? "missions" : "memories", ...(result.originalCompletedAt ? ["endings", "replay"] : []), "hunt"],
       };
     }
   }

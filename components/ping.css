@@ -17,7 +17,6 @@
   cursor: pointer;
 }
 
-.ping[data-golden] { --ping-wave: url("/golden-ping/wave.webp"); }
 .ping-bot, .ping-twins::before, .ping-twins::after {
   display: block;
   flex: none;

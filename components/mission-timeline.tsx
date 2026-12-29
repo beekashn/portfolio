@@ -44,7 +44,7 @@ export function MissionTimeline({ progress, channel, tune, run }: {
   const active = channel ? 2 : 1;
   const next = signal === "ready" ? "ghost_protocol" : signal === "recovered" ? "listen" : "cat core.log";
   const seasons = [{
-    id: 1, name: "Lost Ping", xp: progress.xp, completed: !!progress.completedAt,
+    id: 1, name: "Lost Ping", xp: progress.xp, completed: !!progress.completedAt && !progress.replay,
     status: progress.completed + "/" + progress.missions.length,
   }];
   if (progress.completedAt && signal !== null) {
@@ -94,7 +94,7 @@ export function MissionTimeline({ progress, channel, tune, run }: {
             </span>
             <span className="season-status">
               {completed ? <>Completed<span className="season-count"> · {status}</span></> :
-                <>{id === 2 && campaign?.replay && <span>Replay </span>}{status}</>}
+                <>{(id === 2 ? campaign?.replay : progress.replay) && <span>Replay </span>}{status}</>}
             </span>
             {locked ? <Lock size={16} aria-label="Locked" /> : <ChevronRight size={16} aria-hidden="true" />}
           </button>
@@ -121,7 +121,7 @@ export function MissionTimeline({ progress, channel, tune, run }: {
                 <span className="mission-name" title={m.title}>{m.title}
                   {isCurrent && <small> · {m.difficulty}</small>}
                 </span>
-                {(m.solved || isCurrent) && !(channel && campaign?.replay) && <span className="mission-xp">{m.points} XP</span>}
+                {(m.solved || isCurrent) && !(channel ? campaign?.replay : progress.replay) && <span className="mission-xp">{m.points} XP</span>}
                 {isCurrent && <ChevronRight size={15} aria-hidden="true" />}
               </>;
               return <li key={number} data-solved={m.solved} aria-current={isCurrent ? "step" : undefined}>
@@ -143,6 +143,12 @@ export function MissionTimeline({ progress, channel, tune, run }: {
               <AudioLines size={16} aria-hidden="true" />Listen to Ping<ChevronRight size={15} aria-hidden="true" />
             </button>
           )}
+          {channel && campaign?.originalCompletedAt && <button type="button" className="season-action" onClick={() => run("endings")}>
+            <Radio size={16} aria-hidden="true" />The Ninth Memory<ChevronRight size={15} aria-hidden="true" />
+          </button>}
+          {(channel ? campaign?.originalCompletedAt : progress.completedAt) && <button type="button" className="season-action" onClick={() => run("replay")}>
+            <Timer size={16} aria-hidden="true" />Replay options<ChevronRight size={15} aria-hidden="true" />
+          </button>}
           {channel && campaign && <div className="season-stats">
             <button type="button" onClick={() => run("memories")}><AudioLines size={15} aria-hidden="true" />
               Echoes {campaign.missions.filter(m => "recovered" in m && m.recovered).length}/{missions.length}</button>

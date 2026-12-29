@@ -3,6 +3,7 @@ import { loadSeasonContent } from "@/lib/hunt-story";
 import { isGameId } from "@/lib/ctf/attempt";
 import { playCampaign, type CampaignAction } from "@/lib/ctf/engine";
 import { playerProfile } from "@/lib/ctf/reports";
+import { endings } from "@/lib/ctf/endings";
 
 type Context = { params: Promise<{ action: string }> };
 
@@ -31,8 +32,15 @@ export async function GET(_request: Request, { params }: Context) {
 
 // Build each command explicitly so the client cannot override the action or player.
 function command(type: string, body: Record<string, unknown>): CampaignAction | null {
-  const { runId, mission, depth, requestId, answer } = body;
+  const { runId, mission, depth, requestId, answer, value } = body;
   switch (type) {
+    case "voice": return value === "apart" || value === "sync" ? { type, value } : null;
+    case "route": return value === "home" || value === "trace" ? { type, value } : null;
+    case "confirm": {
+      const ending = endings.find(e => e.id === value);
+      return ending ? { type, value: ending.id } : null;
+    }
+    case "endings": case "keyboard": case "original":
     case "status": case "start": case "replay": case "listen": case "receiver": case "receiverHint":
       return { type };
     case "archive":

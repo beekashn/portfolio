@@ -512,6 +512,8 @@
 }
 .profile-menu .profile-fold[open] { padding-bottom: .9rem; gap: .5rem; }
 .profile-identity { display: flex; align-items: center; gap: .8rem; padding-block: .2rem 1rem; }
+.profile-identity[data-complete] i { outline: 3px double #ffda82; border-radius: 50%; }
+.profile-identity[data-complete] h2::after { content: " ✦ ✦"; color: #ffda82; }
 .profile-identity i {
   flex: none;
   width: 3rem;

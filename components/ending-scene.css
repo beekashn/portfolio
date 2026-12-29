@@ -1,0 +1,19 @@
+.ending-scene { max-width: 76ch; margin-block: .5rem; }
+.ending-scene header { display: flex; justify-content: space-between; align-items: center; }
+.ending-scene header button { color: var(--link); padding-block: .5rem; }
+.ending-scene svg { width: 100%; display: block; margin-block: .5rem; }
+.ending-scene figcaption { color: var(--ink); margin-block: .75rem; white-space: pre-wrap; }
+.ending-scene span { font-size: .9em; }
+@media (prefers-reduced-motion: no-preference) {
+  .ending-scene[data-playing="true"] .ending-ping { animation: ending-arrival 3.6s ease-out; }
+  .ending-scene[data-playing="true"] .ending-signal { animation: ending-reveal 1.6s 1s both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ending-scene header button { display: none; }
+}
+@keyframes ending-arrival {
+  0% { transform: translate(-135px, -70px); opacity: 0; }
+  50% { transform: translateY(5px); opacity: 1; }
+  75% { transform: translateY(-4px); }
+}
+@keyframes ending-reveal { from { opacity: 0; } to { opacity: 1; } }

@@ -295,7 +295,7 @@ function Rankings({ season, selector, join, guest }: {
   </div>;
 }
 
-const titles = ["Listener", "Navigator", "Radio Operator", "Rescuer", "Investigator", "Signal Architect"];
+const titles = ["Listener", "Navigator", "Radio Operator", "Rescuer", "Investigator", "Signal Architect", "Twin Star Keeper"];
 
 export function HuntPlayers({ view, progress: player, openProfile, openRewards, openStats, changeVisibility, saving, ghost }: {
   view: PlayerView;
@@ -351,7 +351,7 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
 
   const lost = seasons.find(s => s.id === 1);
   const signal = seasons.find(s => s.id === 2);
-  const level = signal?.completedAt ? 6 : signal?.completed ? 5 : lost?.completedAt ? 4 :
+  const level = earned.includes("completionist") ? 7 : signal?.completedAt ? 6 : signal?.completed ? 5 : lost?.completedAt ? 4 :
     (lost?.completed ?? 0) >= 6 ? 3 : (lost?.completed ?? 0) >= 3 ? 2 : 1;
   const available = signal ? achievements : [...badges, ...challenges];
   const total = seasons.reduce((sum, s) => sum + s.total, 0);
@@ -359,8 +359,8 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
   const xp = seasons.reduce((sum, s) => sum + s.xp, 0);
 
   return <div className="hunt-players profile-menu">
-    <div className="profile-identity">
-      <i aria-hidden="true" style={{ backgroundImage: "url(" + pingSheet("wave", player.golden) + ")" }} />
+    <div className="profile-identity" data-complete={level === 7 || undefined}>
+      <i aria-hidden="true" style={{ backgroundImage: "url(" + pingSheet("wave", player.skin) + ")" }} />
       <div><h2>@{username}</h2><small>Level {level} · {titles[level - 1]} · {xp.toLocaleString("en-US")} XP</small></div>
     </div>
     <button type="button" className="profile-link" onClick={openStats}>
