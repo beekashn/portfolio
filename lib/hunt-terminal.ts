@@ -1,7 +1,24 @@
 import { badges } from "./hunt-badges";
 
+export type MissionBrief = {
+  season: string;
+  number: number;
+  title: string;
+  difficulty: string;
+  solved: number;
+  total: number;
+  xp: number;
+  log?: string;
+  files?: Record<string, string>;
+  format?: string;
+};
+
 export type HuntReply = {
   output: string;
+  mission?: MissionBrief;
+  incorrect?: boolean;
+  finished?: boolean;
+  nextTitle?: string;
   failed?: boolean;
   packets?: [string, string][];
   instructions?: string;
@@ -103,12 +120,14 @@ export async function runHunt(
         return {
           output: result.title ?? "Flag accepted",
           reward: result.xp,
+          finished: result.finished,
+          nextTitle: player?.missions.find(m => !m.solved)?.title,
           badge: badges.filter(badge => badge.at === solved?.id).map(badge => badge.name).join(" · "),
           ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
           actions: player?.completedAt ? ["cat core.log", "vault", "rewards", "stats", "memories", "leaderboard"] : ["hunt", "missions"],
         };
       }
-      case "incorrect": return { failed: true, output: "That flag didn’t match the active mission.", actions: ["submit", "hint", "hunt"] };
+      case "incorrect": return { failed: true, incorrect: true, output: mission.title, actions: ["submit", "hint", "hunt"] };
       case "complete": return { failed: true, output: complete, actions: ["hunt status"] };
       default: return { failed: true, output: usage };
     }
@@ -142,7 +161,11 @@ export async function runHunt(
     }
     return { output: briefing.text + "\n\n" + briefing.data, actions: ["submit", "hint"] };
   }
-  const lines = command === "hunt status"
+  const mission = command === "hunt" && current && briefing ? {
+    season: "Lost Ping", number: current.id, title: current.title, difficulty: current.difficulty,
+    solved: completed, total: missions.length, xp,
+  } : undefined;
+  const lines = mission ? [] : command === "hunt status"
     ? [`${completed}/${missions.length} solved   ·   ${xp} XP`]
     : ["Operation Lost Ping", `@${username} · ${xp} XP · ${completed}/${missions.length} solved`];
   if (command === "missions") {
@@ -150,7 +173,7 @@ export async function runHunt(
       const state = mission.solved ? "✓" : mission === current ? "→" : "Locked";
       lines.push(`${state} ${mission.title} · ${mission.difficulty} · ${mission.points} XP`);
     }
-  } else if (current) {
+  } else if (current && !mission) {
     lines.push(`Next · ${current.title} · ${current.points} XP`);
   }
   if (!missions.length) lines.push("Waiting for the first transmission.");
@@ -158,7 +181,7 @@ export async function runHunt(
   else if (briefing && command !== "missions") {
     lines.push(briefing.text);
     if (needsInteractive) lines.push("Run interactive to leave Focus Mode, then reopen the terminal and run hunt.");
-    else if (opensSection) lines.push("Reopen the terminal with Ctrl / Cmd + K or hold Ping.");
+    else if (opensSection) lines.push("Reopen the terminal with Ctrl + ` or hold Ping.");
     if (command === "hunt") lines.push(usage);
   }
   const actions = briefing && command !== "missions" ? [needsInteractive ? "interactive" : briefing.action] : [];
@@ -173,5 +196,5 @@ export async function runHunt(
   if (current) actions.push("hint", "submit");
   if (completed) actions.push("memories");
   if (!current) actions.push("profile", "leaderboard");
-  return { output: lines.join("\n"), actions, ping: command === "hunt" ? ending : undefined };
+  return { output: lines.join("\n"), mission, actions, ping: command === "hunt" ? ending : undefined };
 }

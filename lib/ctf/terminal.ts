@@ -1,8 +1,9 @@
 import type { HuntReply } from "../hunt-terminal";
 import type { CampaignAction, playCampaign } from "./engine";
 
-type Result = Awaited<ReturnType<typeof playCampaign>>;
-type Run = Extract<Result, { status: "progress" }>;
+type ResponseData = Awaited<ReturnType<typeof playCampaign>>;
+type Run = Extract<ResponseData, { status: "progress" }> & { receivedAt: number };
+type Result = Exclude<ResponseData, { status: "progress" }> | Run;
 type Mission = Run["missions"][number];
 export type Channel = Run | "receiver" | "recovered" | "ready" | null;
 export type SignalReply = HuntReply & { channel?: Channel; speech?: string };
@@ -24,7 +25,20 @@ async function request({ type, ...body }: CampaignAction): Promise<Result> {
   });
   if (response.status === 401) return { status: "unauthorized" };
   if (!response.ok && ![400, 403, 409, 429].includes(response.status)) throw new Error("Signal unavailable");
-  return response.json();
+  const data: ResponseData = await response.json();
+  return data.status === "progress" ? { ...data, receivedAt: Date.now() } : data;
+}
+
+// Opening the timeline must never create a timed run.
+export async function previewSignal(username: string): Promise<Channel> {
+  const state = await request({ type: "status" });
+  if (state.status === "receiverRequired") return "receiver";
+  if (state.status === "locked" || state.status === "unauthorized") return null;
+  if (state.status === "progress" || state.status === "ready") {
+    if (state.username !== username) return null;
+    return state.status === "progress" ? state : "ready";
+  }
+  throw new Error("Signal unavailable");
 }
 
 function summary(run: Run) {
@@ -33,28 +47,38 @@ function summary(run: Run) {
 
 function briefing(run: Run, mission?: Mission): SignalReply {
   if (!mission || "locked" in mission) return fail("Transmission unavailable.");
-  const title = code(mission.number).toUpperCase() + " · " + mission.title + " · " + mission.difficulty;
   const actions: string[] = [];
-  const files = "files" in mission && mission.files;
+  const files = "files" in mission ? mission.files : undefined;
   const archived = mission.solved;
-  const prefix = archived ? code(mission.number) + "/" : "";
   if (mission.number === 1) {
     for (const clip of run.recordings ?? []) actions.push("play " + clip.file);
   }
-  if (files) {
-    for (const file of Object.keys(files)) {
-      if (file === "history.log") actions.push("git log");
-      else if (!file.endsWith(".rev")) actions.push("cat " + prefix + file);
-    }
-  }
+  if (files?.["history.log"]) actions.push("git log");
   if (archived) actions.push("echo " + mission.number, "missions");
   else actions.push("submit", "hint", "help");
   return {
-    output: [summary(run), title, "task" in mission && mission.task,
-      "log" in mission && mission.log, archived && mission.memory,
-      "format" in mission && "Type submit BIKASH{" + mission.format + "}."].filter(Boolean).join("\n\n"),
+    output: archived ? mission.memory : "task" in mission ? mission.task : "",
+    mission: {
+      season: run.replay ? "Ghost Signal · Replay" : "Ghost Signal",
+      number: mission.number, title: mission.title, difficulty: mission.difficulty,
+      solved: run.solved, total: run.missions.length, xp: run.xp,
+      log: "log" in mission ? mission.log : undefined, files,
+      format: "format" in mission ? mission.format : undefined,
+    },
     actions,
   };
+}
+
+export function revisionDiff(before: string, after: string) {
+  const left = before.split("\n");
+  const right = after.split("\n");
+  const changes = [];
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    if (left[i] === right[i]) continue;
+    if (left[i] !== undefined) changes.push("− " + left[i]);
+    if (right[i] !== undefined) changes.push("+ " + right[i]);
+  }
+  return changes.join("\n") || "Identical revisions.";
 }
 
 // Only inspect evidence already returned for the current run. No shell or filesystem access.
@@ -82,15 +106,7 @@ function evidence(run: Run, line: string, current?: Mission): SignalReply {
     if (!extra && after && verb === "git" && arg === "show") return { output: after, actions };
     const before = files[arg + ".rev"];
     if (!extra && before && after && verb === "diff") {
-      const left = before.split("\n");
-      const right = after.split("\n");
-      const changes = [];
-      for (let i = 0; i < Math.max(left.length, right.length); i++) {
-        if (left[i] === right[i]) continue;
-        if (left[i] !== undefined) changes.push("− " + left[i]);
-        if (right[i] !== undefined) changes.push("+ " + right[i]);
-      }
-      return { output: changes.join("\n") || "Identical revisions.", actions };
+      return { output: revisionDiff(before, after), actions };
     }
     return fail("Use git log, git show <revision> or diff <older> <newer>.", ["git log"]);
   }
@@ -209,7 +225,7 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
       return { output: result.hint, actions };
     }
     case "incorrect": return verb === "echo" ? fail("Echo mismatch.", ["echo " + arg, "memories"])
-      : fail("Incorrect flag. Try again.", ["submit", "hint", run ? "missions" : receiver]);
+      : { ...fail(current?.title ?? "Receiver", ["submit", "hint", run ? "missions" : receiver]), incorrect: true };
     case "correct":
       if (verb !== "echo") return recovered;
       if (!run) break;
@@ -222,7 +238,8 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
       const next = await request({ type: "status" }).catch(() => null);
       return {
         channel: next?.status === "progress" ? next : "ready",
-        output: (result.finished ? "Ghost Signal complete" : "Mission solved") + " · " + result.title,
+        output: result.title, finished: result.finished,
+        nextTitle: next?.status === "progress" ? next.missions.find(m => "task" in m)?.title : undefined,
         reward: result.xp, ping: result.memory,
         actions: [result.finished ? "memories" : "missions", "echo " + current?.number, result.finished ? "replay" : "hunt"],
       };

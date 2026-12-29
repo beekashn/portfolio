@@ -86,9 +86,15 @@
   border: 0;
 }
 #portfolio-terminal button, .terminal-title summary { cursor: pointer; }
-#portfolio-terminal :is(button, summary, [role="separator"]):focus-visible {
-  outline: 2px solid var(--mint);
-  outline-offset: -2px;
+@media (forced-colors: none) {
+  #portfolio-terminal :is(button, summary, a, .signal-tools input, .signal-log):focus-visible {
+    outline: none;
+    box-shadow: inset 0 -3px var(--link);
+  }
+  #portfolio-terminal [role="separator"]:focus-visible { outline: none; }
+}
+@media (forced-colors: active) {
+  #portfolio-terminal :focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 #portfolio-terminal ::selection { color: var(--ink); background: #27538c; }
 @media (prefers-reduced-motion: no-preference) {
@@ -321,25 +327,7 @@
 .terminal-packets + p { margin-top: .5em; color: var(--copy); }
 .shell-directories { display: flex; flex-wrap: wrap; column-gap: 2ch; color: var(--link); font-weight: 500; }
 .terminal-output + .shell-directories, .terminal-ping + .shell-directories { margin-top: .5rem; }
-.terminal-reward {
-  display: flex;
-  align-items: center;
-  gap: 1ch;
-  padding: .2em 1ch;
-  background: #55ef9e1f;
-  color: #60ffae;
-  font-weight: 700;
-}
-.terminal-reward svg { flex: none; }
 .terminal-badge { display: inline-flex; align-items: center; gap: 1ch; color: #ffd383; margin-top: .45rem; }
-.terminal-reward strong {
-  margin-left: 1ch;
-  padding-left: 1.5ch;
-  border-left: 1px solid #87918e;
-  line-height: 1;
-  white-space: nowrap;
-  color: #ffaa54;
-}
 .terminal-ping { display: flex; align-items: start; gap: 1.6ch; margin-top: 1.4em; color: var(--copy); }
 .terminal-ping svg { flex: none; width: 3em; }
 .terminal-ping strong { display: block; color: var(--mint); }
@@ -451,26 +439,43 @@
   white-space: pre-wrap;
 }
 .mission-log {
+  --accent: var(--mint);
+  --log-pad: clamp(.8rem, 4cqw, 1.25rem);
   container-type: size;
   display: flex;
   flex-direction: column;
   background: var(--panel);
   color: var(--copy);
+  scroll-padding-top: 3rem;
 }
+.mission-log[data-channel="ghost"] { --accent: #ff9689; }
 .hunt-views {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   flex: none;
   display: flex;
-  justify-content: space-evenly;
+  justify-content: space-between;
+  padding-inline: var(--log-pad);
   background: var(--panel);
   border-bottom: 1px solid var(--rule);
   font-size: clamp(.72rem, 3.6cqw, .83rem);
 }
-.hunt-views button { padding: .7rem .3rem; text-transform: capitalize; border-bottom: 2px solid transparent; }
-.hunt-views button:hover, .hunt-views [aria-pressed="true"] { color: var(--ink); }
-.hunt-views [aria-pressed="true"] { border-color: var(--mint); }
+.hunt-views button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5ch;
+  padding-inline: 0;
+  min-height: 2.8rem;
+  text-transform: capitalize;
+  border-bottom: 2px solid transparent;
+}
+.hunt-views button:hover { color: var(--ink); }
+.hunt-views [aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
+@container (width < 22rem) {
+  .hunt-views svg { display: none; }
+}
 .hunt-players { padding: .9rem clamp(.8rem, 4cqw, 1.25rem) 1.2rem; font-size: .8125rem; }
 .terminal-board { max-width: 42rem; white-space: normal; cursor: auto; }
 .terminal-board .hunt-players { padding-inline: 0; }
@@ -561,102 +566,124 @@
 .rank-entry[open] summary svg { transform: rotate(90deg); }
 .rank-entry .hunt-badges { padding: 0 0 1rem 2.5ch; }
 .rank-pages { padding-top: .5rem; }
-.mission-scene {
-  position: relative;
-  flex: none;
-  height: min(45cqw, 32cqh, 11rem);
-  background: #101831;
-}
-.mission-scene canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-}
-.mission-scene button {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: end;
-  justify-content: end;
-  padding: .6rem;
-}
-.mission-scene span {
-  padding: .3rem .65rem;
-  background: #0c1014ee;
-  border: 1px solid var(--mint);
-  border-radius: .3rem;
-  font-size: .8rem;
-  color: var(--mint);
-}
 .mission-details {
-  padding: .85rem clamp(.8rem, 4cqw, 1.25rem);
+  flex: none;
+  padding: 0 var(--log-pad) max(.75rem, env(safe-area-inset-bottom));
   font-size: .8125rem;
-  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
 }
-.mission-heading, .mission-score, .mission-details li > div {
+.mission-details svg { flex: none; }
+.hunt-season + .hunt-season { border-top: 1px solid var(--rule); }
+.hunt-season h2 {
+  max-width: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-wrap: wrap;
+}
+.season-toggle, .mission-line, .season-action {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .2rem .75rem;
+  width: 100%;
+  gap: .6rem;
+  text-align: left;
 }
-.mission-heading { margin-bottom: .6rem; }
-.mission-heading h2 { font: 700 1rem/1.25 var(--font-body); color: var(--ink); }
-.mission-score { font-size: .75rem; white-space: nowrap; }
-.mission-score strong { color: #ffaa54; font-size: .875rem; }
+.season-toggle {
+  min-height: 3.25rem;
+  padding-block: .65rem;
+  font-size: .75rem;
+}
+.mission-line > svg:first-of-type { flex: none; width: 1rem; }
+.season-name {
+  flex: 1;
+  color: var(--ink);
+  font: 650 1.125rem/1.32 var(--font-body);
+  white-space: nowrap;
+}
+.season-number {
+  color: #9baab9;
+  font-family: var(--font-code);
+  font-weight: 400;
+}
+.season-status { text-align: right; white-space: nowrap; }
+.season-name small, .mission-name small, .season-action small {
+  font: 450 .72rem/1.5 var(--font-code);
+  color: var(--copy);
+}
+.season-action small { display: block; }
+.season-toggle[aria-expanded="true"] { padding-bottom: .35rem; }
+.season-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+:is(button, summary).mission-line:hover .mission-name, .season-toggle:enabled:hover > svg,
+.season-missions [aria-current] svg:first-child { color: var(--accent); }
+#portfolio-terminal .season-toggle:disabled { cursor: default; }
+.season-toggle:disabled, .season-toggle:disabled .season-name, .mission-locked { color: #9baab9; }
+.season-missions {
+  margin: 0 0 .45rem;
+  padding: 0;
+  list-style: none;
+}
+.mission-line {
+  min-height: 2.25rem;
+  padding-block: .35rem;
+  list-style: none;
+}
+summary.mission-line { cursor: pointer; }
+summary.mission-line::-webkit-details-marker { display: none; }
+.mission-id, .mission-xp { font-size: .75rem; white-space: nowrap; }
+.mission-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mission-line:not(.mission-locked) .mission-name { color: var(--ink); }
+.mission-locked .mission-name { font-size: .75rem; }
+.season-missions [aria-current] .mission-name { font-weight: 600; }
+.season-missions details p { margin: 0 0 .75rem 1.45rem; font-size: .75rem; }
+.season-action, .season-stats {
+  padding-block: .5rem;
+  color: var(--ink);
+}
+.season-action { margin-bottom: .5rem; }
+.season-action svg:last-child { margin-left: auto; }
+.season-stats, .season-stats > * { display: flex; align-items: center; gap: .45rem; }
+.season-stats { justify-content: space-between; flex-wrap: wrap; font-size: .75rem; color: var(--copy); }
+.season-stats button { min-height: 2rem; }
+.season-action:hover, .season-stats button:hover { color: var(--ink); text-decoration: underline; }
+.season-missions [data-solved="true"] .mission-line > svg { color: var(--mint); }
+.mission-id { color: #9baab9; }
+.mission-log .mission-login { padding-inline: var(--log-pad); }
+@container (width < 25rem) {
+  .season-count, .mission-name small { display: none; }
+}
+@container (width < 22rem) {
+  .season-toggle, .mission-line { gap: .45rem; }
+  .season-name { font-size: 1rem; }
+  .season-status span:not(.season-count) { display: block; }
+  .mission-line { font-size: .75rem; }
+  .mission-id { font-size: .69rem; }
+  .season-toggle:has(.season-count) .season-name small { display: none; }
+}
+@container (width < 19rem) {
+  .season-toggle, .mission-line { gap: .35rem; }
+  .season-toggle { font-size: .7rem; }
+  .season-name { font-size: .94rem; }
+  .season-name small { font-size: .68rem; }
+  .mission-xp { display: none; }
+  .season-stats { gap: .2rem; font-size: .7rem; }
+}
+@container (width < 17rem) {
+  .season-name small { display: none; }
+  .season-name { font-size: .875rem; }
+  .season-status { white-space: normal; }
+  .hunt-views { font-size: .68rem; }
+}
+
 .mission-login .terminal-ping { margin-top: .5rem; align-items: center; }
 .mission-login button { margin-left: calc(3em + 1.6ch); }
 @media (prefers-reduced-motion: no-preference) {
-  .mission-login, .mission-details:has(.mission-score) { animation: mission-reveal .25s var(--ease-out); }
+  .mission-login, .mission-details { animation: mission-reveal .25s var(--ease-out); }
   .terminal-screen .mission-login .terminal-ping svg {
     animation: ping-connecting .85s ease-in-out infinite alternate;
   }
 }
 @keyframes mission-reveal { from { opacity: 0; translate: 0 .35rem; } }
 @keyframes ping-connecting { to { translate: 0 -.3rem; filter: drop-shadow(0 0 .4rem #62f5bb66); } }
-.mission-details progress {
-  display: block;
-  width: 100%;
-  height: .25rem;
-  margin-bottom: .85rem;
-  appearance: none;
-  border: none;
-  border-radius: 1rem;
-  overflow: hidden;
-  color: var(--mint);
-  background: var(--rule);
-}
-.mission-details progress::-webkit-progress-bar { background: var(--rule); }
-.mission-details progress::-webkit-progress-value { background: var(--mint); }
-.mission-details progress::-moz-progress-bar { background: var(--mint); }
-.mission-details ul { display: grid; gap: .7rem; }
-.mission-details li { display: flex; align-items: start; gap: .55rem; }
-.mission-details li > div { flex: 1; min-width: 0; }
-.mission-details li svg { flex: none; margin-top: 1px; }
-.mission-details li[data-solved="true"] svg { fill: var(--mint); color: var(--panel); }
-.mission-details li[data-solved="false"]:not([aria-current]) { color: #a0afbb; }
-.mission-details li[data-solved="false"]:not([aria-current]) strong { color: inherit; font-weight: 400; }
-.mission-details li[aria-current] { color: var(--mint); }
-.mission-details li strong { color: var(--ink); }
-.mission-details li p { font-size: .75rem; }
-.mission-details button { display: inline-flex; align-items: center; gap: .5ch; color: var(--mint); min-height: 2.5rem; }
-.mission-details li button { min-height: 0; text-align: left; }
-.mission-details .mission-ending { margin-bottom: .75rem; width: 100%; justify-content: center; background: #55ef9e1f; }
-.mission-details button:hover { text-decoration: underline; }
-.mission-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-evenly;
-  column-gap: 1rem;
-  margin-top: .85rem;
-  border-top: 1px solid var(--rule);
-  padding-top: .65rem;
-  text-align: center;
-  font-size: .92em;
-}
 .dev-readout > svg { color: #ff995f; }
 
 @media (max-width: 44rem) {
@@ -676,7 +703,6 @@
   #portfolio-terminal[data-mobile-log="false"] .terminal-title .terminal-tab::after { opacity: 1; }
   #portfolio-terminal[data-mobile-log="false"] .terminal-title .hunt-tab::after { opacity: 0; }
   .terminal-divider { display: none; }
-  .mission-foot { padding-bottom: max(.85rem, env(safe-area-inset-bottom)); }
 }
 @media (max-width: 23rem) {
   .terminal-title button, .terminal-title summary { padding-inline: .35rem; gap: .25rem; }

@@ -1385,7 +1385,7 @@ function PingGuide({ section, origin, vault }: { section: string; origin: DropOr
               weatherShown.current = !!weather;
               refreshTip.current(weather?.line ?? "No weather update from Pokhara yet.");
             }}><CloudSun /> Pokhara weather</button>
-            <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" onClick={() => {
+            <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+`" onClick={() => {
               menu.current?.hidePopover();
               root.current?.querySelector<HTMLButtonElement>(".ping-guide")?.focus({ preventScroll: true });
               openTerminal();

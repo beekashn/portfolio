@@ -7,7 +7,7 @@ import { HuntPlayers, HuntStats } from "./hunt-players";
 import { bouncePing, dragPose, spinPing, traceLoop } from "./ping-motion";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { Award, Check, ChevronDown, ChevronRight, Circle, CircleCheck, Columns3, CornerDownLeft, Lock, LockKeyholeOpen, Maximize, Minimize, Terminal, UserRound, X } from "lucide-react";
+import { Award, ChevronDown, Columns3, CornerDownLeft, Crosshair, Maximize, Minimize, Terminal, Trophy, UserRound, X } from "lucide-react";
 import { projects } from "@/lib/projects";
 import { tools } from "@/lib/skills";
 import { commandParts, fileCommand, helpText, listDirectory, manualPage, sections, shouldRun, themes, vaultPath, type Listing } from "@/lib/terminal-commands";
@@ -17,11 +17,13 @@ import type { Progress } from "@/lib/hunt-terminal";
 import type { Channel, SignalReply } from "@/lib/ctf/terminal";
 import { scrollToSection, scrollToTop } from "@/lib/scroll-to-section";
 import "./developer-tools.css";
+import { MissionTimeline } from "./mission-timeline";
+import { MissionBriefing, SubmissionResult } from "./mission-evidence";
 import "./terminal-ping.css";
 
 const overlayKey = "Alt + Shift + G";
 const PingRunner = dynamic(() => import("./ping-runner"), { ssr: false });
-const MissionScene = dynamic(() => import("./mission-scene"), { ssr: false });
+
 const HuntRewards = dynamic(() => import("./hunt-rewards"), {
   ssr: false,
   loading: () => <p className="hunt-players" role="status">Loading rewards…</p>,
@@ -38,7 +40,7 @@ const cheatSheet = {
     "Drag near skill icons to attract them. Drop gently on a skill, project, journey year or paper plane to select it.",
   ],
   "Terminal and browser console": [
-    "Ctrl or Cmd + K toggles the terminal. On touchscreens, hold Ping and choose Open terminal.",
+    "Ctrl + ` toggles the terminal. On touchscreens, hold Ping and choose Open terminal.",
     "Drag the top handle to resize the terminal, or focus it and press ↑ or ↓.",
     "Drag the divider or use ← and → to resize the mission log. Double-click to reset.",
     "Use cd projects to explore files, ls to list them and open projects to visit the page. Use pwd for your path and cd .. to go up.",
@@ -87,119 +89,9 @@ function signalCommand(name: string, channel: Channel, missingFile: boolean) {
 
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
 const huntViews = ["missions", "leaderboard", "profile"] as const;
+const viewIcons = { missions: Crosshair, leaderboard: Trophy, profile: UserRound };
 type HuntView = typeof huntViews[number] | "rewards" | "stats";
 const minLogWidth = 264;
-
-function MissionLog({ progress, channel, welcome, run }: {
-  progress: Progress;
-  channel: Channel;
-  welcome: boolean;
-  run: (line: string) => void;
-}) {
-  if (channel) {
-    const active = typeof channel === "object" ? channel : null;
-    const next = channel === "receiver" ? "cat core.log" : channel === "recovered" ? "listen" : "ghost_protocol";
-    return (
-      <div className="mission-details">
-        <div className="mission-heading">
-          <h2>Ghost Signal</h2>
-          {active && <div className="mission-score" aria-live="polite">
-            <span>{active.solved}/{active.missions.length} solved</span>
-            <strong>{active.xp} XP</strong>
-          </div>}
-        </div>
-        {active && <ul>
-          {active.missions.map(mission => {
-            const locked = "locked" in mission;
-            const solved = !locked && mission.solved;
-            const Icon = locked ? Lock : solved ? CircleCheck : Circle;
-            const number = String(mission.number).padStart(2, "0");
-            return (
-              <li key={number} data-solved={solved} aria-current={!locked && !solved ? "step" : undefined}>
-                <Icon size={17} aria-hidden="true" />
-                <div><strong><span className="sr-only">{locked ? "Locked" : solved ? "Solved" : "Current"} · </span>{number} {locked ? "Encrypted transmission" : (
-                  <button type="button" onClick={() => run(solved ? "cat g" + number + ".log" : "missions")}>
-                    {mission.title} <ChevronRight size={14} />
-                  </button>
-                )}</strong></div>
-              </li>
-            );
-          })}
-        </ul>}
-        <div className="mission-foot">
-          {active ? <button type="button" onClick={() => run("memories")}>Memories</button>
-            : <button type="button" onClick={() => run(next)}>{next === "ghost_protocol" ? "Start or resume timed run" : next}</button>}
-          <button type="button" onClick={() => run("hunt")}>Back to Lost Ping</button>
-        </div>
-      </div>
-    );
-  }
-  const current = progress.missions.find(mission => !mission.solved);
-  return (
-    <>
-      <div className="mission-scene">
-        <MissionScene completed={progress.completed} golden={progress.golden} />
-        {current?.id === 7 && (
-          <button type="button" onClick={() => run("listen")} aria-label="Listen to Ping’s last transmission">
-            <span>Listen to Ping</span>
-          </button>
-        )}
-      </div>
-      <div className="mission-details">
-        <div className="mission-heading">
-          <h2>Mission log</h2>
-          {!welcome && (
-            <div className="mission-score" aria-live="polite">
-              <span>{progress.completed}/{progress.missions.length} solved</span>
-              <strong>{progress.xp} XP</strong>
-            </div>
-          )}
-        </div>
-        {welcome ? (
-          <div className="mission-login" role="status">
-            <PingMessage label="✓ Identity verified">{`Welcome back, @${progress.username}!`}</PingMessage>
-          </div>
-        ) : (
-          <>
-            <progress aria-label="Missions solved" value={progress.completed} max={progress.missions.length || 1} />
-            {progress.missions.some(mission => mission.id === 8 && mission.solved) && (
-              <button type="button" className="mission-ending" onClick={() => run("hunt")}>
-                <CircleCheck size={16} /> Ping is home · Replay ending
-              </button>
-            )}
-            <ul>
-              {progress.missions.map(mission => {
-                const Icon = mission.solved ? CircleCheck : mission === current ? Circle : Lock;
-                return (
-                  <li key={mission.id} data-solved={mission.solved} aria-current={mission === current ? "step" : undefined}>
-                    <Icon size={17} aria-hidden="true" />
-                    <div>
-                      <strong>
-                        <span className="sr-only">{mission.solved ? "Solved" : mission === current ? "Current" : "Locked"} · </span>
-                        {mission === current ? (
-                          <button type="button" onClick={() => run("hunt")}>{mission.title} <ChevronRight size={14} /></button>
-                        ) : mission.title}
-                      </strong>
-                      <p>{mission.difficulty} · {mission.points} XP</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="mission-foot">
-              {progress.completedAt && !current && <button type="button" onClick={() => run("cat core.log")}>Read core.log <ChevronRight size={16} /></button>}
-              {progress.completedAt && <button type="button" onClick={() => run("vault")}><LockKeyholeOpen size={15} /> Vault</button>}
-              {progress.completedAt && <button type="button" onClick={() => run("rewards")}><Award size={16} /> Rewards</button>}
-              {current && <button type="button" onClick={() => run("hunt")}>Resume hunt <ChevronRight size={16} /></button>}
-              {progress.completed > 0 && <button type="button" onClick={() => run("memories")}>Memories</button>}
-              {!progress.missions.length && "Waiting for the first transmission."}
-            </div>
-          </>
-        )}
-      </div>
-    </>
-  );
-}
 
 function PingMessage({ children, label = "Ping" }: { children: string; label?: string }) {
   return (
@@ -659,7 +551,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
         "ping.projects()": "Browse projects and their tools",
         "ping.cheatsheet()": "Discover hidden interactions and shortcuts",
         "ping.secret()": `Toggle developer mode (${overlayKey})`,
-        "Ctrl / Cmd + K": "Open the portfolio terminal",
+        "Ctrl + `": "Open the portfolio terminal",
         "focus": "Open Focus Mode in the terminal",
       }),
       skills: () => console.table(tools.map(([name, , use, area]) => ({ name, area, use }))),
@@ -717,7 +609,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           account.current.open = false;
           account.current.querySelector("summary")?.focus();
         } else dialog.current.close();
-      } else if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+      } else if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && (event.code === "Backquote" || event.key === "`")) {
         event.preventDefault();
         if (dialog.current?.open) dialog.current.close();
         else openTerminal();
@@ -1011,12 +903,14 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             </>
           )}
           <div role="log" aria-label="Terminal output">
-            {history.map(({ line, cwd, listing, output, packets, instructions, actions, auth, reward, badge, ping, masked, board }, i) => (
+            {history.map(({ line, cwd, listing, output, packets, instructions, actions, auth, reward, incorrect, finished, nextTitle, mission, badge, ping, masked, board }, i) => (
               <div key={i}>
                 <div className="terminal-command"><ShellPrompt cwd={cwd} /> {line}{masked && <span aria-label="Hidden flag"> ••••••••</span>}</div>
                 {commandName(line) === "neofetch" ? <Neofetch theme={theme} mode={focusMode ? "Focus" : "Interactive"} />
-                  : listing ? directories(listing) : reward !== undefined ? (
-                    <div className="terminal-reward"><Check size={16} strokeWidth={3.5} aria-hidden="true" />{output}<strong>+{reward} XP</strong></div>
+                  : listing ? directories(listing)
+                  : mission ? <MissionBriefing key={mission.season + mission.number} mission={mission} task={output} />
+                  : reward !== undefined || incorrect ? (
+                    <SubmissionResult xp={reward} finished={finished} title={output} />
                   ) : output && <div className="terminal-output">
                     {auth === "login" && username ? `Signed in as @${username}`
                       : auth === "logout" && progress === null ? "Signed out." : output}
@@ -1042,7 +936,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                       <button type="button" key={action} onClick={() => {
                         if (action === "submit") setQuery("submit ");
                         else send(action);
-                      }}>{action}</button>
+                      }}>{nextTitle && action === actions[0] ? "Next → " + nextTitle : action}</button>
                     ))}
                   </div>
                 )}
@@ -1216,19 +1110,26 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                 event.preventDefault();
                 resizeLog(logWidth + (event.key === "ArrowLeft" ? 24 : -24));
               }} />
-            <aside className="mission-log" id="mission-log" aria-label={selected.channel ? "Operation Ghost Signal" : "Operation Lost Ping"} data-lenis-prevent>
+            <aside className="mission-log" id="mission-log" aria-label="Game sidebar" data-channel={selected.channel ? "ghost" : "lost"} data-lenis-prevent>
               <nav className="hunt-views" aria-label="Hunt views">
-                {huntViews.map(tab => (
-                  <button type="button" key={tab} aria-pressed={view === tab || ((view === "rewards" || view === "stats") && tab === "profile")} onClick={() => openHuntView(tab)}>
-                    {tab}
-                  </button>
-                ))}
+                {huntViews.map(tab => {
+                  const Icon = viewIcons[tab];
+                  const pressed = view === tab || ((view === "rewards" || view === "stats") && tab === "profile");
+                  return <button type="button" key={tab} aria-pressed={pressed} onClick={() => openHuntView(tab)}>
+                    <Icon size={15} aria-hidden="true" />{tab}
+                  </button>;
+                })}
               </nav>
-              {view === "missions" ? (
-                <MissionLog progress={player} channel={selected.channel} welcome={login === "verified"} run={line => {
-                  run(line);
-                  if (line !== "rewards") requestAnimationFrame(() => input.current?.focus());
-                }} />
+              {view === "missions" ? (<>
+                {login === "verified" && <div className="mission-login" role="status">
+                  <PingMessage label="✓ Identity verified">{`Welcome back, @${player.username}!`}</PingMessage>
+                </div>}
+                <MissionTimeline key={selected.id + player.username} progress={player} channel={selected.channel}
+                  tune={selected.setChannel} run={line => {
+                    run(line);
+                    requestAnimationFrame(() => input.current?.focus());
+                  }} />
+              </>
               ) : view === "stats" ? (
                 <HuntStats key={player.username} player={player} back={() => openHuntView("profile")} />
               ) : view === "rewards" && player.completedAt ? (
