@@ -1,4 +1,14 @@
 import { huntOrigin, huntPlayer, privateHeaders } from "@/lib/supabase/server";
+import { loadSeasonContent } from "@/lib/hunt-story";
+
+// Only the opening puzzle is available before sign-in.
+export async function GET(_request: Request, { params }: { params: Promise<{ action: string }> }) {
+  if ((await params).action !== "memory") return new Response(null, { status: 404, headers: privateHeaders });
+  const opening = await loadSeasonContent("opening");
+  if (!opening) return new Response(null, { status: 503, headers: privateHeaders });
+  const { ping, output, packets, instructions } = opening;
+  return Response.json({ ping, output, packets, instructions }, { headers: privateHeaders });
+}
 
 export async function POST(request: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;

@@ -1,11 +1,13 @@
 import "server-only";
 import { huntPlayer, privateHeaders } from "./supabase/server";
-import { chapters } from "./hunt-story";
+import { loadSeasonContent, loadStory } from "./hunt-story";
 import type { Progress } from "./hunt-terminal";
 
 export async function loadHuntProgress(start = false, readOnly = false): Promise<Progress | Response | null> {
   const player = await huntPlayer(readOnly);
   if (!player || player instanceof Response) return player;
+  const chapters = await loadStory();
+  if (!chapters) return new Response(null, { status: 503, headers: privateHeaders });
 
   const { supabase, user } = player;
   const [profile, challenges, clock] = await Promise.all([
@@ -33,11 +35,14 @@ export async function loadHuntProgress(start = false, readOnly = false): Promise
     if (solves.length) times.set(id, Date.parse(solves[0].solved_at));
   }
   const lastSolve = Math.max(...Object.keys(chapters).map(id => times.get(Number(id)) ?? NaN));
+  const briefing = current && chapters[current.id]?.briefing;
   return {
     username: profile.data.username,
     listed: profile.data.leaderboard_opt_in,
     golden: Number.isFinite(lastSolve) && profile.data.golden_ping === true,
-    briefing: current ? chapters[current.id]?.briefing : undefined,
+    briefing: briefing && {
+      text: briefing.text, action: briefing.action, data: briefing.data, traces: briefing.traces,
+    },
     missions,
     completed: solved.length,
     completedAt: Number.isFinite(lastSolve) ? new Date(lastSolve).toISOString() : undefined,
@@ -51,13 +56,17 @@ export async function loadVault(readOnly = false) {
   if (!progress?.completedAt) {
     return new Response(null, { status: progress ? 403 : 401, headers: privateHeaders });
   }
+  const [chapters, vault] = await Promise.all([loadStory(), loadSeasonContent("vault")]);
+  if (!chapters || !vault) return new Response(null, { status: 503, headers: privateHeaders });
 
   return {
     username: progress.username,
     golden: progress.golden,
     completedAt: progress.completedAt,
     xp: progress.xp,
+    greeting: vault.greeting,
+    letter: vault.letter,
     memories: progress.missions.filter(mission => mission.memory)
-      .map(({ id, title, memory, points }) => ({ id, title, memory, points })),
+      .map(({ id, title, memory, points }) => ({ id, title, memory, points, reply: chapters[id].reply })),
   };
 }

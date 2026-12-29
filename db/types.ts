@@ -1,4 +1,5 @@
 import type { Generated } from "kysely";
+import type { Campaigns } from "../lib/ctf/content";
 
 type PlayerSeason = { player_id: string; season_id: number };
 type MissionKey = { season_id: number; mission_no: number };
@@ -17,6 +18,14 @@ export interface Database {
     key: string;
     verifier: Buffer;
     updated_at: Generated<Date>;
+  };
+  season_content: {
+    season_id: number;
+    payload: Pick<Campaigns, "opening" | "vault"> | Pick<Campaigns, "receiver" | "recordings" | "finales">;
+  };
+  mission_content: {
+    content_key: string;
+    payload: Campaigns["content"][keyof Campaigns["content"]];
   };
   seasons: {
     id: number;

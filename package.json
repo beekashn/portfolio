@@ -11,7 +11,8 @@
     "db:status": "kysely migrate list",
     "db:up": "kysely migrate up",
     "db:latest": "kysely migrate latest",
-    "db:down": "kysely migrate down"
+    "db:down": "kysely migrate down",
+    "db:seed": "kysely seed run"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

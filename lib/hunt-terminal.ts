@@ -34,6 +34,12 @@ const signIn: HuntReply = {
 const usage = "Type submit BIKASH{your_answer} using lowercase letters or digits.";
 const complete = "All available missions solved.";
 
+async function readOpening() {
+  const response = await fetch("/api/hunt/memory");
+  if (!response.ok) throw new Error("Opening transmission unavailable");
+  return response.json() as Promise<Required<Pick<HuntReply, "ping" | "output" | "packets" | "instructions">>>;
+}
+
 export async function runHunt(
   command: string,
   flag: string,
@@ -48,16 +54,17 @@ export async function runHunt(
     };
     return {
       output: "",
-      ping: "I lost part of my memory on the way to Pokhara. Can you read the last transmission?",
+      ping: (await readOpening()).ping,
       actions: ["cat memory.log", "hunt"],
     };
   }
   if (command === "cat memory.log") {
     await getProgress(false, true).catch(() => null);
+    const { output, packets, instructions } = await readOpening();
     return {
-      output: "Six packets arrived out of order.",
-      packets: [["03", "G"], ["01", "S"], ["05", "A"], ["06", "L"], ["04", "N"], ["02", "I"]],
-      instructions: "Rebuild the word. " + usage,
+      output,
+      packets,
+      instructions: instructions + " " + usage,
       actions: ["submit", "hint", "hunt status"],
     };
   }

@@ -25,7 +25,7 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
   username: string;
   xp: number;
   completedAt: string;
-  memories: { id: number; title: string; memory?: string; points: number }[];
+  memories: { id: number; title: string; memory?: string; points: number; reply: string }[];
 }) {
   const [active, setActive] = useState(5);
   const [paused, setPaused] = useState(false);
@@ -80,8 +80,8 @@ export function VaultRewards({ username, xp, completedAt, memories }: {
               ))}
             </g>
           </svg>
-          {memories.map(({ id, title }, i) => {
-            const [track, angle, diameter, color, reply] = planets[i];
+          {memories.map(({ id, title, reply }, i) => {
+            const [track, angle, diameter, color] = planets[i];
             const { rx, ry, period } = tracks[track];
             return (
               <button key={id} className="vault-stop" data-ring={id === 6 || undefined}
