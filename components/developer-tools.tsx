@@ -3,11 +3,12 @@
 import { type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { MorseGuide } from "./morse-guide";
 import { HuntProgress } from "./hunt-trace";
-import { HuntPlayers, HuntStats } from "./hunt-players";
+import { HuntPlayers } from "./hunt-players";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select";
 import { bouncePing, dragPose, spinPing, traceLoop } from "./ping-motion";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { Award, ChevronDown, Columns3, CornerDownLeft, Crosshair, Maximize, Minimize, Terminal, Trophy, UserRound, X } from "lucide-react";
+import { Award, LogOut, Columns3, CornerDownLeft, Crosshair, Maximize, Minimize, Terminal, Trophy, UserRound, X } from "lucide-react";
 import { projects } from "@/lib/projects";
 import { tools } from "@/lib/skills";
 import { commandParts, fileCommand, helpText, listDirectory, manualPage, sections, shouldRun, themes, vaultPath, type Listing } from "@/lib/terminal-commands";
@@ -90,7 +91,7 @@ function signalCommand(name: string, channel: Channel, missingFile: boolean) {
 type LoginState = "idle" | "connecting" | "waiting" | "verifying" | "verified";
 const huntViews = ["missions", "leaderboard", "profile"] as const;
 const viewIcons = { missions: Crosshair, leaderboard: Trophy, profile: UserRound };
-type HuntView = typeof huntViews[number] | "rewards" | "stats";
+type HuntView = typeof huntViews[number] | "rewards" | "stats" | "badges" | "privacy";
 const minLogWidth = 264;
 
 function PingMessage({ children, label = "Ping" }: { children: string; label?: string }) {
@@ -301,7 +302,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   const theme = selectedTheme === "sunrise" && !player?.completedAt ? "classic" : selectedTheme;
   const split = !!player && showLog;
   const lastPlayer = useRef<string | null>(player?.username ?? null);
-  const account = useRef<HTMLDetailsElement>(null);
+  const [accountMenu, setAccountMenu] = useState<HTMLDialogElement | null>(null);
   const loginWindow = useRef<Window | null>(null);
   const [login, setLogin] = useState<LoginState>("idle");
   const [signingOut, setSigningOut] = useState(false);
@@ -320,6 +321,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       if (speech.current) window.speechSynthesis.cancel();
       resetFirst();
       resetSecond();
+      setAccountMenu(null);
       setTheme(value => value === "sunrise" ? "classic" : value);
       setView("missions");
       setMobileLog(false);
@@ -364,31 +366,33 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
   }, [getProgress]);
 
   function openHuntView(next: HuntView) {
-    if (account.current) account.current.open = false;
+    setAccountMenu(null);
     setView(next);
     setShowLog(true);
     setMobileLog(true);
     document.getElementById("mission-log")?.scrollTo(0, 0);
   }
 
-  async function changeVisibility() {
-    if (!progress || progress === "error" || savingVisibility) return;
+  async function changeVisibility(seasonId: number, listed: boolean) {
+    if (!progress || progress === "error" || savingVisibility || signingOut) return false;
     setSavingVisibility(true);
     setAuthError("");
     try {
       const response = await fetch("/api/hunt/leaderboard", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ listed: !progress.listed }),
+        body: JSON.stringify({ seasonId, listed }),
       });
       if (response.status === 401) {
         updatePlayer(null);
-        return;
+        return false;
       }
       if (!response.ok) throw new Error("Visibility update failed");
-      await getProgress(true);
+      if (seasonId === 1 && lastPlayer.current === progress.username) updatePlayer({ ...progress, listed });
+      return true;
     } catch {
-      setAuthError("Couldn’t confirm leaderboard visibility. Run hunt status to refresh.");
+      setAuthError("Couldn’t confirm visibility. Reopen Profile to check.");
+      return false;
     } finally {
       setSavingVisibility(false);
     }
@@ -468,7 +472,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     if (signingOut || savingVisibility) return;
     setSigningOut(true);
     setAuthError("");
-    if (account.current) account.current.open = false;
+    setAccountMenu(null);
     try {
       const response = await fetch("/auth/logout", { method: "POST", redirect: "error" });
       if (!response.ok) throw new Error("Sign-out failed");
@@ -605,10 +609,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (event.key === "Escape" && dialog.current?.open) {
-        if (account.current?.open) {
-          account.current.open = false;
-          account.current.querySelector("summary")?.focus();
-        } else dialog.current.close();
+        if (!dialog.current.querySelector('[data-slot="select-content"]')) dialog.current.close();
       } else if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && (event.code === "Backquote" || event.key === "`")) {
         event.preventDefault();
         if (dialog.current?.open) dialog.current.close();
@@ -742,7 +743,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
       }
       if (name === "leaderboard" || name === "profile" || name === "badges" || name === "stats") {
         const board = name === "leaderboard";
-        if (currentPlayer) openHuntView(name === "badges" ? "profile" : name);
+        if (currentPlayer) openHuntView(name);
         const entry: TerminalEntry = { line, cwd, hunt: true, output: board
           ? "Public leaderboard · Select a player to see their badges."
           : name === "stats" ? "Hunt statistics · Your time, attempts and mission solve rates."
@@ -1001,7 +1002,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
           setAuthError("");
           setMobileLog(false);
           setView("missions");
-          if (account.current) account.current.open = false;
+          setAccountMenu(null);
         }}>
         <TerminalPing drop={pingDrop} onDismiss={lift => {
           setPingDrop(lift);
@@ -1038,18 +1039,24 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
             }} />}
           <div className="terminal-tools">
             {username ? (
-              <details ref={account} className="terminal-account" onBlur={event => {
-                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-              }}>
-                <summary aria-label={`Account for @${username}`}>
-                  <span>@{username}</span><UserRound size={17} /><ChevronDown size={16} />
-                </summary>
-                <form onSubmit={event => { event.preventDefault(); void signOut(); }}>
-                  <span>@{username}</span>
-                  <button type="button" onClick={() => openHuntView("profile")}>My profile</button>
-                  <button type="submit" disabled={signingOut || savingVisibility}>Sign out</button>
-                </form>
-              </details>
+              <Select value="" open={!!accountMenu} onOpenChange={open => setAccountMenu(open ? dialog.current : null)}
+                onValueChange={action => {
+                  // Radix typeahead can change a closed select. Only run explicit menu actions.
+                  if (!accountMenu) return;
+                  if (action === "profile") openHuntView("profile");
+                  if (action === "logout") void signOut();
+                }}>
+                <SelectTrigger className="terminal-account" aria-label={`Account for @${username}`}>
+                  <span>@{username}</span><UserRound size={17} />
+                </SelectTrigger>
+                <SelectContent container={accountMenu} align="end" sideOffset={4} data-account-menu="">
+                  <div className="account-handle">@{username}</div>
+                  <SelectItem value="profile"><UserRound size={15} />My profile</SelectItem>
+                  <SelectItem value="logout" disabled={signingOut || savingVisibility} data-logout="">
+                    <LogOut size={15} />Sign out
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             ) : progress === "error" ? (
               <button type="button" onClick={() => run("hunt status")}>Retry</button>
             ) : progress === null && (
@@ -1114,7 +1121,7 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
               <nav className="hunt-views" aria-label="Hunt views">
                 {huntViews.map(tab => {
                   const Icon = viewIcons[tab];
-                  const pressed = view === tab || ((view === "rewards" || view === "stats") && tab === "profile");
+                  const pressed = view === tab || (tab === "profile" && view !== "missions" && view !== "leaderboard");
                   return <button type="button" key={tab} aria-pressed={pressed} onClick={() => openHuntView(tab)}>
                     <Icon size={15} aria-hidden="true" />{tab}
                   </button>;
@@ -1130,15 +1137,13 @@ export function DeveloperTools({ focusMode, onModeChange }: { focusMode: boolean
                     requestAnimationFrame(() => input.current?.focus());
                   }} />
               </>
-              ) : view === "stats" ? (
-                <HuntStats key={player.username} player={player} back={() => openHuntView("profile")} />
               ) : view === "rewards" && player.completedAt ? (
                 <HuntRewards key={player.username} player={player} completedAt={player.completedAt}
                   sunrise={theme === "sunrise"} toggleTheme={() => setTheme(theme === "sunrise" ? "classic" : "sunrise")}
                   back={() => openHuntView("profile")} />
               ) : (
-                <HuntPlayers key={`${view}-${username}-${player.listed}`}
-                  view={view === "rewards" ? "profile" : view} progress={player} openProfile={() => openHuntView("profile")}
+                <HuntPlayers key={`${view}-${username}-${selected.id}`} ghost={!!selected.channel}
+                  view={view === "rewards" ? "profile" : view} progress={player} openProfile={privacy => openHuntView(privacy ? "privacy" : "profile")}
                   openRewards={() => openHuntView("rewards")}
                   openStats={() => openHuntView("stats")}
                   changeVisibility={changeVisibility} saving={savingVisibility || signingOut} />

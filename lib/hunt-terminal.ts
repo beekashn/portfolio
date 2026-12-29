@@ -1,5 +1,3 @@
-import { badges } from "./hunt-badges";
-
 export type MissionBrief = {
   season: string;
   number: number;
@@ -122,7 +120,7 @@ export async function runHunt(
           reward: result.xp,
           finished: result.finished,
           nextTitle: player?.missions.find(m => !m.solved)?.title,
-          badge: badges.filter(badge => badge.at === solved?.id).map(badge => badge.name).join(" · "),
+          badge: result.badge,
           ping: solved?.memory ?? "Progress saved. Run hunt status to reconnect.",
           actions: player?.completedAt ? ["cat core.log", "vault", "rewards", "stats", "memories", "leaderboard"] : ["hunt", "missions"],
         };

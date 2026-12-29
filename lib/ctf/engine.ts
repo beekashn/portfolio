@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { db } from "../../db/client";
 import { isGameId, recordAttempt, type GameTransaction, type Submission } from "./attempt";
 import { runMissions, runProgress } from "./progress";
+import { achievements, badges, signalBadges } from "../hunt-badges";
 
 type Mission = { runId: string; mission: number };
 export type CampaignAction =
@@ -17,6 +18,15 @@ export type CampaignAction =
 async function unlock(tx: GameTransaction, playerId: string, key: string) {
   await tx.insertInto("player_unlocks").values({ player_id: playerId, unlock_key: key })
     .onConflict(oc => oc.columns(["player_id", "unlock_key"]).doNothing()).execute();
+}
+
+async function award(tx: GameTransaction, playerId: string, keys: string[]) {
+  if (!keys.length) return;
+  const added = await tx.insertInto("player_achievements")
+    .values(keys.map(achievement_key => ({ player_id: playerId, achievement_key })))
+    .onConflict(oc => oc.columns(["player_id", "achievement_key"]).doNothing())
+    .returning("achievement_key").execute();
+  return achievements.filter(a => added.some(row => row.achievement_key === a.key)).map(a => a.name).join(" · ");
 }
 
 // Pass only the verified user returned by Supabase auth.getUser().
@@ -70,7 +80,8 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
     if (action.type === "listen") {
       if (!entry || !unlocks.has(entry)) return { status: "locked" } as const;
       await unlock(tx, playerId, receiver);
-      return { status: "unlocked" } as const;
+      const badge = season.slug === "ghost-signal" ? await award(tx, playerId, ["whisperer"]) : undefined;
+      return { status: "unlocked", badge } as const;
     }
     if (entry && !unlocks.has(receiver)) return { status: "receiverRequired" } as const;
     if (action.type === "access" || action.type === "join") {
@@ -144,7 +155,13 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
       const result = await recordAttempt(tx, action, {
         playerId, runId: run.id, kind: "echo", key, active: !unlocks.has(key),
       });
-      if (result.status === "correct" && !result.duplicate) await unlock(tx, playerId, key);
+      if (result.status === "correct" && !result.duplicate) {
+        await unlock(tx, playerId, key);
+        unlocks.add(key);
+        if (season.slug === "ghost-signal" && rows.every(row => row.echo_answer_key && unlocks.has(row.echo_answer_key))) {
+          return { ...result, badge: await award(tx, playerId, ["echoes"]) };
+        }
+      }
       return result;
     }
     const result = await recordAttempt(tx, action, {
@@ -153,18 +170,29 @@ export async function playCampaign(user: User, seasonId: number, action: Campaig
     });
     if (result.status !== "correct") return result;
     const finished = mission === rows[rows.length - 1];
+    let badge: string | undefined;
     if (!result.duplicate) {
-      await tx.insertInto("solves").values({
+      const solve = await tx.insertInto("solves").values({
         ...target, request_id: action.requestId, solved_at: sql<Date>`clock_timestamp()`,
-      }).execute();
+      }).returning(sql<boolean>`extract(hour from solved_at at time zone 'Asia/Kathmandu') < 5`.as("night"))
+        .executeTakeFirstOrThrow();
+      const milestones = season.slug === "lost-ping" ? badges : season.slug === "ghost-signal" ? signalBadges : [];
+      const keys = milestones.filter(item => item.at === mission.mission_no).map(item => item.key);
+      if (solve.night) keys.push("night-owl");
       if (finished) {
-        await tx.updateTable("runs").set({ completed_at: sql<Date>`clock_timestamp()` })
-          .where("id", "=", run.id).execute();
+        const finish = await tx.updateTable("runs").set({ completed_at: sql<Date>`clock_timestamp()` })
+          .where("id", "=", run.id)
+          .returning(sql<boolean>`completed_at - started_at <= interval '30 minutes'`.as("fast"))
+          .executeTakeFirstOrThrow();
+        if (finish.fast) keys.push("speedrunner");
+        const hint = await tx.selectFrom("hints").select("run_id").where("run_id", "=", run.id).executeTakeFirst();
+        if (!hint) keys.push("big-brain");
         if (season.slug === "lost-ping") await unlock(tx, playerId, "skin.golden");
       }
+      badge = await award(tx, playerId, keys);
     }
     return {
-      status: "solved", duplicate: result.duplicate, title: mission.title,
+      status: "solved", duplicate: result.duplicate, title: mission.title, badge,
       xp: run.is_replay || result.duplicate ? 0 : mission.xp, memory: payload.memory,
       finished,
     } as const;

@@ -1,28 +1,37 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Award, Bot, ChartNoAxesColumn, ChevronLeft, ChevronRight, Compass, History, Lock, Radio, RefreshCw, Trophy, Waves } from "lucide-react";
-import { badges, type Leaderboard } from "@/lib/hunt-badges";
+import { Award, Bot, ChartNoAxesColumn, Check, ChevronLeft, ChevronRight, CircleCheck, Compass, Copy, History, Lock, Radio, RefreshCw, ScrollText, Shield, Trophy, UserPlus, Waves } from "lucide-react";
+import { achievements, badges, challenges, signalBadges, type Leaderboard, type PlayerProfile } from "@/lib/hunt-badges";
 import type { Progress } from "@/lib/hunt-terminal";
+import { pingSheet } from "@/lib/ping-sheets";
+import { siteUrl } from "@/lib/site-url";
+import { HuntSelect } from "./hunt-select";
+import { SelectItem } from "./ui/select";
 
 const icons = [Waves, Radio, Compass, History, Award, Trophy, Bot];
 
-export function Badges({ completed, earnedOnly = false }: { completed: number; earnedOnly?: boolean }) {
-  const count = badges.filter(badge => completed >= badge.at).length;
+export function Badges({ completed, earnedOnly = false, seasonId = 1, earned }: {
+  completed: number; earnedOnly?: boolean; seasonId?: number; earned?: string[];
+}) {
+  const milestones = seasonId === 2 ? signalBadges : badges;
+  const items = earned ? (seasonId === 2 ? achievements : [...badges, ...challenges]) : milestones;
+  const unlocked = earned ?? milestones.filter(b => completed >= b.at).map(b => b.key);
+  const count = items.filter(item => unlocked.includes(item.key)).length;
   if (earnedOnly && !count) return <p>No badges yet.</p>;
   return (
     <div className="hunt-badges">
-      <h3>Badges <span>{count}/{badges.length}</span></h3>
+      {!earned && <h3>Badges <span>{count}/{items.length}</span></h3>}
       <ul>
-        {badges.map(({ at, name, goal }, i) => {
-          const earned = completed >= at;
-          if (earnedOnly && !earned) return null;
-          const Icon = earned ? icons[i] : Lock;
+        {items.map(({ key, name, goal }, i) => {
+          const done = unlocked.includes(key);
+          if (earnedOnly && !done) return null;
+          const Icon = done ? icons[i] ?? Award : Lock;
           return (
-            <li key={name} data-earned={earned}>
+            <li key={key} data-earned={done}>
               <Icon size={18} aria-hidden="true" />
               <div>
-                <strong><span className="sr-only">{earned ? "Earned" : "Locked"} · </span>{name}</strong>
+                <strong><span className="sr-only">{done ? "Earned" : "Locked"} · </span>{name}</strong>
                 <small>{goal}</small>
               </div>
             </li>
@@ -53,13 +62,13 @@ function elapsed(start: string, end: string) {
   return [hours && hours + "h", (hours || minutes) && minutes + "m", seconds % 60 + "s"].filter(Boolean).join(" ");
 }
 
-export function useHuntStats(completed: number) {
+export function useHuntStats(completed: number, seasonId = 1) {
   const [stats, setStats] = useState<Statistics | "error">();
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/hunt/stats", { cache: "no-store", signal: controller.signal })
+    fetch("/api/hunt/stats?seasonId=" + seasonId, { cache: "no-store", signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Statistics unavailable");
         return response.json();
@@ -67,7 +76,7 @@ export function useHuntStats(completed: number) {
       .then(data => { if (!controller.signal.aborted) setStats(data); })
       .catch(() => { if (!controller.signal.aborted) setStats("error"); });
     return () => controller.abort();
-  }, [reload, completed]);
+  }, [reload, completed, seasonId]);
 
   function refresh() {
     setStats(undefined);
@@ -93,16 +102,6 @@ export function HuntMetrics({ stats, completedAt }: { stats: Statistics; complet
   );
 }
 
-export function HuntStats({ player, back }: { player: Progress; back: () => void }) {
-  const report = useHuntStats(player.completed);
-  return (
-    <div className="hunt-players hunt-stats">
-      <button type="button" onClick={back}><ChevronLeft size={15} /> Profile</button>
-      <HuntStatsDetails {...report} completedAt={player.completedAt} />
-    </div>
-  );
-}
-
 export function HuntStatsDetails({ completedAt, stats, refresh, title = "Hunt statistics" }: ReturnType<typeof useHuntStats> & {
   completedAt?: string;
   title?: string;
@@ -121,7 +120,7 @@ export function HuntStatsDetails({ completedAt, stats, refresh, title = "Hunt st
           <small>{stats.estimated
             ? "Your start time wasn’t recorded. This estimate begins at your first saved hint, attempt or solve."
             : stats.startedAt ? "Time includes breaks between visits."
-              : completedAt ? "Your start time wasn’t recorded." : "Run hunt to start your timer."}</small>
+              : completedAt ? "Your start time wasn’t recorded." : "Start a mission to begin your timer."}</small>
           <h3>Mission solve rates</h3>
           <p>Players who solved each mission out of everyone who tried it. Each player counts once.</p>
           {stats.missions.length ? (
@@ -144,24 +143,118 @@ export function HuntStatsDetails({ completedAt, stats, refresh, title = "Hunt st
   );
 }
 
-export function HuntPlayers({ view, progress: player, openProfile, openRewards, openStats, changeVisibility, saving }: {
-  view: "profile" | "leaderboard";
-  progress: Progress | null;
-  openProfile: () => void;
-  openRewards?: () => void;
-  openStats?: () => void;
-  changeVisibility?: () => void;
-  saving?: boolean;
+function InviteChallenger() {
+  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+  const link = siteUrl + "/#hunt";
+
+  useEffect(() => {
+    if (status !== "copied") return;
+    const timer = window.setTimeout(() => setStatus("idle"), 2500);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setStatus("copied");
+    } catch {
+      setStatus("manual");
+    }
+  }
+
+  return <div className="rank-invite">
+    <button type="button" onClick={copyLink} aria-label="Invite a challenger, copy game link">
+      <UserPlus size={17} />Invite a challenger
+      {status === "copied" ? <Check size={16} /> : <Copy size={16} />}
+    </button>
+    <small role="status">{status === "copied" ? "Game link copied." : status === "manual"
+      ? "Select and copy the game link below." : "Copy the game link to share with a friend."}</small>
+    {status === "manual" && <input readOnly aria-label="Game link" value={link}
+      onFocus={event => event.currentTarget.select()} />}
+  </div>;
+}
+
+type Standing = Leaderboard["entries"][number];
+
+function Standings({ entries, firstPage, seasonId }: {
+  entries: Standing[]; firstPage: boolean; seasonId: number;
+}) {
+  const [selected, select] = useState<string | null>(null);
+  const leaders = firstPage ? entries.slice(0, 3) : [];
+  const solo = leaders.length === 1;
+  const showMedals = firstPage && (entries.length === 2 || entries.length === 3);
+  const active = leaders.find(entry => entry.username === selected);
+
+  function player(entry: Standing, podium: boolean) {
+    const { rank, username, xp, mine, completed } = entry;
+    const handle = <strong data-mine={mine}>@{username}{mine && <span className="sr-only"> (you)</span>}</strong>;
+    const solved = solo ? completed : null;
+    const content = <>
+      {podium && <span className="rank-ping" data-rank={rank} aria-hidden="true" />}
+      <span className={podium || showMedals ? "sr-only" : "rank-number"}><span className="sr-only">Rank </span>{String(rank).padStart(2, "0")}</span>
+      {!podium && showMedals && <svg className="rank-medal" data-rank={rank} aria-hidden="true" width="22" height="26" viewBox="0 0 22 26">
+        <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+          <path d="M5 16v9l6-3 6 3v-9" />
+          <circle cx="11" cy="10" r="8.5" />
+        </g>
+        <text x="11" y="14" textAnchor="middle" fill="currentColor" fontSize="11" fontWeight="600">{rank}</text>
+      </svg>}
+      {solved !== null ? <span className="rank-identity">
+        {handle}
+        <span>{solved === 8 && <CircleCheck size={14} />}{solved}/8 solved</span>
+      </span> : handle}
+      <span className="rank-score">{xp.toLocaleString("en-US")} XP</span>
+    </>;
+    const title = "#" + rank + " @" + username;
+    if (podium || showMedals) return (
+      <button type="button" className="rank-player" key={username + rank} title={title}
+        aria-expanded={selected === username} onClick={() => select(selected === username ? null : username)}>
+        {content}
+      </button>
+    );
+    return (
+      <details className="rank-entry" key={username + rank}>
+        <summary className="rank-player" title={title}>{content}</summary>
+        <small>{completed} solved</small>
+        <Badges seasonId={seasonId} completed={completed} earnedOnly />
+      </details>
+    );
+  }
+
+  return <>
+    {leaders.length > 0 && <div className={solo ? "rank-podium rank-solo" : "rank-podium"}>
+      {leaders.map(entry => player(entry, true))}
+    </div>}
+    {active && <div className="rank-entry">
+      {!solo && <small>#{active.rank} @{active.username} · {active.completed} solved</small>}
+      <Badges seasonId={seasonId} completed={active.completed} earnedOnly />
+    </div>}
+    {solo && <InviteChallenger />}
+    {(showMedals ? entries : entries.slice(leaders.length)).map(entry => player(entry, false))}
+  </>;
+}
+
+type Season = PlayerProfile["seasons"][number];
+type PlayerView = "leaderboard" | "profile" | "stats" | "badges" | "privacy";
+
+function SeasonStats({ season }: { season: Season }) {
+  const report = useHuntStats(season.completed, season.id);
+  return <HuntStatsDetails {...report} completedAt={season.completedAt ?? undefined} title="Statistics" />;
+}
+
+function Rankings({ season, selector, join, guest }: {
+  season: Pick<Season, "id" | "name">;
+  selector: React.ReactNode;
+  join: () => void;
+  guest: boolean;
 }) {
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [board, setBoard] = useState<Leaderboard | "error">();
-  const needsRanks = view === "leaderboard" || player?.listed;
 
   useEffect(() => {
-    if (!needsRanks) return;
     const controller = new AbortController();
-    fetch(`/api/hunt/leaderboard?page=${page}`, { cache: "no-store", signal: controller.signal })
+    fetch(`/api/hunt/leaderboard?seasonId=${season.id}&page=${page}`, { cache: "no-store", signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Rankings unavailable");
         return response.json();
@@ -169,7 +262,7 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
       .then(data => { if (!controller.signal.aborted) setBoard(data); })
       .catch(() => { if (!controller.signal.aborted) setBoard("error"); });
     return () => controller.abort();
-  }, [needsRanks, page, reload]);
+  }, [season.id, page, reload]);
 
   function load(target: number) {
     setBoard(undefined);
@@ -177,83 +270,125 @@ export function HuntPlayers({ view, progress: player, openProfile, openRewards, 
     setReload(value => value + 1);
   }
 
-  const error = board === "error" && (
-    <p role="alert">Couldn’t load rankings. <button type="button" onClick={() => load(page)}>Retry</button></p>
-  );
-
-  if (view === "profile" && player) {
-    return (
-      <div className="hunt-players">
-        <h2>Player profile</h2>
-        <div className="player-handle">
-          <strong>@{player.username}</strong>
-          <span>{player.listed ? "Public" : "Private"}</span>
-        </div>
-        <div className="player-stats">
-          <strong>{player.xp} XP</strong>
-          <span>{player.completed}/{player.missions.length} solved</span>
-          {player.listed && board && board !== "error" && board.myRank && <span>Rank #{board.myRank}</span>}
-        </div>
-        {error}
-        <button type="button" className="player-stat-link" onClick={openStats}>
-          <ChartNoAxesColumn size={16} /> Hunt statistics <ChevronRight size={15} />
-        </button>
-        {player.completedAt ? (
-          <button type="button" className="player-rewards" onClick={openRewards}>
-            <Trophy size={16} /> View completion rewards <ChevronRight size={15} />
-          </button>
-        ) : <p>Finish all eight missions to unlock Golden Ping, your certificate and the Sunrise theme.</p>}
-        <div className="player-privacy">
-          <p id="hunt-visibility">{player.listed
-            ? "Anyone can see your GitHub username, rank, XP, solve count and badges. Leaving keeps your progress."
-            : "Joining shares your GitHub username, rank, XP, solve count and badges publicly. You can leave anytime."}</p>
-          <button type="button" aria-describedby="hunt-visibility" disabled={saving} onClick={changeVisibility}>
-            {saving ? "Saving…" : player.listed ? "Leave leaderboard" : "Join leaderboard"}
-          </button>
-        </div>
-        <Badges completed={player.completed} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="hunt-players">
-      <div className="rank-heading">
-        <h2>Leaderboard</h2>
-        <button type="button" aria-label="Refresh leaderboard" onClick={() => load(page)}><RefreshCw size={15} /></button>
-      </div>
-      <p>Ranked by XP. Equal scores share a rank.</p>
-      {error || (!board ? <p role="status">Loading rankings…</p> : board !== "error" && (
-        <>
-          <div className="rank-summary">
-            <span>{board.total} {board.total === 1 ? "player" : "players"}</span>
-            {board.myRank ? <strong>Your rank #{board.myRank}</strong>
-              : <button type="button" onClick={openProfile}>{player ? "Manage visibility" : "Sign in to join"} <ChevronRight size={15} /></button>}
-          </div>
-          {board.total === 0 && <p>No one has joined yet. Be the first to share your progress.</p>}
-          {board.entries.map((entry, index) => (
-            <details className="rank-entry" key={index} data-mine={entry.mine}>
-              <summary>
-                <span>#{entry.rank}</span>
-                <span>
-                  <strong>@{entry.username}</strong>{entry.mine && " (you)"}
-                  <small>{entry.completed} solved</small>
-                </span>
-                <b>{entry.xp} XP</b>
-                <ChevronRight size={14} aria-hidden="true" />
-              </summary>
-              <Badges completed={entry.completed} earnedOnly />
-            </details>
-          ))}
-          {board.pages > 1 && (
-            <div className="rank-pages">
-              <button type="button" disabled={board.page === 1} onClick={() => load(board.page - 1)}><ChevronLeft size={15} /> Prev</button>
-              <span>{board.page} / {board.pages}</span>
-              <button type="button" disabled={board.page === board.pages} onClick={() => load(board.page + 1)}>Next <ChevronRight size={15} /></button>
-            </div>
-          )}
-        </>
-      ))}
+  return <div className="hunt-players">
+    <div className="rank-heading board-identity">
+      {selector}
+      <button type="button" className="board-count" title="Refresh leaderboard" disabled={!board} onClick={() => load(page)}>
+        {board && board !== "error" ? board.total.toLocaleString("en-US") + (board.total === 1 ? " player" : " players")
+          : <RefreshCw size={15} />}<span className="sr-only"> Refresh leaderboard</span>
+      </button>
     </div>
-  );
+    {!board ? <p role="status">Loading rankings…</p> : board === "error" ? (
+      <p role="alert">Couldn’t load rankings. <button type="button" onClick={() => load(page)}>Retry</button></p>
+    ) : <>
+      {board.total === 0 && <p>Be the first to join the {season.name} leaderboard.</p>}
+      <Standings entries={board.entries} firstPage={board.page === 1} seasonId={season.id} />
+      {!board.myRank ? <button type="button" onClick={join}>
+        {guest ? "Sign in to join" : "Leaderboard privacy"} <ChevronRight size={15} />
+      </button> : !board.entries.some(entry => entry.mine) && <p>Your rank #{board.myRank}</p>}
+      {board.pages > 1 && <div className="rank-pages">
+        <button type="button" disabled={board.page === 1} onClick={() => load(board.page - 1)}><ChevronLeft size={15} /> Prev</button>
+        <span>{board.page} / {board.pages}</span>
+        <button type="button" disabled={board.page === board.pages} onClick={() => load(board.page + 1)}>Next <ChevronRight size={15} /></button>
+      </div>}
+    </>}
+  </div>;
+}
+
+const titles = ["Listener", "Navigator", "Radio Operator", "Rescuer", "Investigator", "Signal Architect"];
+
+export function HuntPlayers({ view, progress: player, openProfile, openRewards, openStats, changeVisibility, saving, ghost }: {
+  view: PlayerView;
+  progress: Progress | null;
+  openProfile: (privacy?: boolean) => void;
+  openRewards?: () => void;
+  openStats?: () => void;
+  changeVisibility?: (seasonId: number, listed: boolean) => Promise<boolean>;
+  saving?: boolean;
+  ghost?: boolean;
+}) {
+  const [snapshot, setSnapshot] = useState<PlayerProfile | "error">();
+  const [reload, setReload] = useState(0);
+  const [selected, select] = useState(ghost ? 2 : 1);
+  const username = player?.username;
+
+  useEffect(() => {
+    if (!username) return;
+    const controller = new AbortController();
+    fetch("/api/hunt/profile", { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Profile unavailable");
+        const profile: PlayerProfile = await response.json();
+        if (profile.username !== username) throw new Error("Account changed");
+        if (!controller.signal.aborted) setSnapshot(profile);
+      })
+      .catch(() => { if (!controller.signal.aborted) setSnapshot("error"); });
+    return () => controller.abort();
+  }, [username, reload]);
+
+  if (!player) return <Rankings season={{ id: 1, name: "Lost Ping" }} selector={<h2>Lost Ping</h2>} guest join={() => openProfile()} />;
+  if (!snapshot || snapshot === "error") return <div className="hunt-players">
+    {!snapshot ? <p role="status">Loading profile…</p> : <p role="alert">Couldn’t load profile. <button type="button"
+      onClick={() => { setSnapshot(undefined); setReload(value => value + 1); }}>Retry</button></p>}
+  </div>;
+
+  const { seasons, earned } = snapshot;
+  const season = seasons.find(s => s.id === selected) ?? seasons[0];
+  const selector = seasons.length === 1 ? <h2>{season.name}</h2> :
+    <HuntSelect label={view === "stats" ? "Statistics season" : "Leaderboard season"} value={String(season.id)}
+      onChange={value => select(Number(value))}>
+      {seasons.map(s => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
+    </HuntSelect>;
+  if (view === "leaderboard") return <Rankings key={season.id} season={season} selector={selector}
+    guest={false} join={() => openProfile(true)} />;
+  if (view === "stats") return <div className="hunt-players hunt-stats">
+    <div className="rank-heading board-identity">
+      <button type="button" onClick={() => openProfile()}><ChevronLeft size={15} /> Profile</button>
+      {selector}
+    </div>
+    <SeasonStats key={season.id} season={season} />
+  </div>;
+
+  const lost = seasons.find(s => s.id === 1);
+  const signal = seasons.find(s => s.id === 2);
+  const level = signal?.completedAt ? 6 : signal?.completed ? 5 : lost?.completedAt ? 4 :
+    (lost?.completed ?? 0) >= 6 ? 3 : (lost?.completed ?? 0) >= 3 ? 2 : 1;
+  const available = signal ? achievements : [...badges, ...challenges];
+  const total = seasons.reduce((sum, s) => sum + s.total, 0);
+  const solved = seasons.reduce((sum, s) => sum + s.completed, 0);
+  const xp = seasons.reduce((sum, s) => sum + s.xp, 0);
+
+  return <div className="hunt-players profile-menu">
+    <div className="profile-identity">
+      <i aria-hidden="true" style={{ backgroundImage: "url(" + pingSheet("wave", player.golden) + ")" }} />
+      <div><h2>@{username}</h2><small>Level {level} · {titles[level - 1]} · {xp.toLocaleString("en-US")} XP</small></div>
+    </div>
+    <button type="button" className="profile-link" onClick={openStats}>
+      <ChartNoAxesColumn size={16} />Statistics<span>{solved}/{total}</span><ChevronRight size={15} />
+    </button>
+    <details className="profile-fold" open={view === "badges"}>
+      <summary><Award size={16} />Achievements<span>{available.filter(a => earned.includes(a.key)).length}/{available.length}</span><ChevronRight size={15} /></summary>
+      <Badges completed={solved} earned={earned} seasonId={signal ? 2 : 1} />
+    </details>
+    {lost?.completedAt && <button type="button" className="profile-link" onClick={openRewards}>
+      <ScrollText size={16} />Certificate &amp; rewards<ChevronRight size={15} />
+    </button>}
+    <details className="profile-fold privacy-settings" open={view === "privacy"}>
+      <summary><Shield size={16} />Leaderboard privacy<ChevronRight size={15} /></summary>
+      {seasons.map(s => <div key={s.id} className="player-privacy">
+        <span>{s.name}</span>
+        <HuntSelect label={s.name + " leaderboard visibility"} value={s.listed ? "public" : "private"} disabled={saving}
+          onChange={async value => {
+            const listed = value === "public";
+            if (await changeVisibility?.(s.id, listed)) {
+              setSnapshot({ ...snapshot, seasons: seasons.map(item => item.id === s.id ? { ...item, listed } : item) });
+            }
+          }}>
+          <SelectItem value="private">Private</SelectItem>
+          <SelectItem value="public">Public</SelectItem>
+        </HuntSelect>
+      </div>)}
+      <small>Public shows your GitHub handle, rank, XP, solves and mission badges. Switching to private keeps your progress.</small>
+    </details>
+  </div>;
 }

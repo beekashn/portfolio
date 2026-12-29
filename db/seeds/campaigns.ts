@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Kysely } from "kysely";
 import { missions, seasons } from "../../lib/ctf/catalogue";
 import { parseContent } from "../../lib/ctf/content";
+import { achievements } from "../../lib/hunt-badges";
 import type { Database } from "../types";
 
 function readAnswers() {
@@ -41,6 +42,9 @@ export async function seed(db: Kysely<Database>) {
   const answers = readAnswers();
   const ids = seasons.map(s => s.id);
   await db.withSchema("ctf").transaction().execute(async tx => {
+    await tx.insertInto("achievements").values(achievements.map(({ key, name, goal }) => ({
+      key, title: name, description: goal, icon_key: key,
+    }))).onConflict(oc => oc.column("key").doNothing()).execute();
     // Re-running the seed must never rotate answers or change an existing run's scoring.
     await tx.insertInto("answers").values(answers)
       .onConflict(oc => oc.column("key").doNothing()).execute();

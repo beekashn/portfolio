@@ -2,12 +2,27 @@ import { huntOrigin, huntPlayer, privateHeaders } from "@/lib/supabase/server";
 import { loadSeasonContent } from "@/lib/hunt-story";
 import { isGameId } from "@/lib/ctf/attempt";
 import { playCampaign, type CampaignAction } from "@/lib/ctf/engine";
+import { playerProfile } from "@/lib/ctf/reports";
 
 type Context = { params: Promise<{ action: string }> };
 
 // Only the opening puzzle is available before sign-in.
 export async function GET(_request: Request, { params }: Context) {
-  if ((await params).action !== "memory") return new Response(null, { status: 404, headers: privateHeaders });
+  const { action } = await params;
+  if (action === "profile") {
+    const player = await huntPlayer();
+    if (player instanceof Response) return player;
+    if (!player) return new Response(null, { status: 401, headers: privateHeaders });
+    try {
+      const access = await playCampaign(player.user, 2, { type: "access" });
+      const profile = await playerProfile(player.user.id, access.status === "eligible");
+      if (!profile?.seasons?.length) return new Response(null, { status: 403, headers: privateHeaders });
+      return Response.json(profile, { headers: privateHeaders });
+    } catch {
+      return new Response(null, { status: 503, headers: privateHeaders });
+    }
+  }
+  if (action !== "memory") return new Response(null, { status: 404, headers: privateHeaders });
   const opening = await loadSeasonContent("opening");
   if (!opening) return new Response(null, { status: 503, headers: privateHeaders });
   const { ping, output, packets, instructions } = opening;

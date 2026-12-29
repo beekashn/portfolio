@@ -22,9 +22,11 @@ function SelectTrigger({ children, ...props }: ComponentProps<typeof SelectPrimi
   );
 }
 
-function SelectContent({ children, ...props }: ComponentProps<typeof SelectPrimitive.Content>) {
+function SelectContent({ children, container, ...props }: ComponentProps<typeof SelectPrimitive.Content> & {
+  container?: ComponentProps<typeof SelectPrimitive.Portal>["container"];
+}) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Content
         data-slot="select-content"
         data-lenis-prevent

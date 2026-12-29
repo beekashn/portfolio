@@ -216,7 +216,8 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
       if (result.recovered) return recovered;
       return { channel: "receiver", output: [result.task, result.log, "Type submit BIKASH{eight_digits}."].join("\n\n"), actions: ["submit", "hint", "hunt"] };
     case "ready":
-    case "unlocked": return { channel: "ready", output: "Receiver online. Run ghost_protocol to start or resume the timed investigation. The clock includes breaks.", actions: [start, "hunt"] };
+    case "unlocked": return { channel: "ready", badge: result.status === "unlocked" ? result.badge : undefined,
+      output: "Receiver online. Run ghost_protocol to start or resume the timed investigation. The clock includes breaks.", actions: [start, "hunt"] };
     case "hint": {
       const actions = ["submit"];
       const depth = "depth" in result ? result.depth : undefined;
@@ -232,6 +233,7 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
       return {
         channel: { ...run, missions: run.missions.map(m => m.number === Number(arg) ? { ...m, recovered: true } : m) },
         output: "Echo " + arg + " recovered.", actions: ["memories", "missions"],
+        badge: "badge" in result && typeof result.badge === "string" ? result.badge : undefined,
       };
     case "solved": {
       // A failed refresh must never turn a saved solve into a failed submission.
@@ -240,7 +242,7 @@ export async function runSignal(line: string, channel: Channel): Promise<SignalR
         channel: next?.status === "progress" ? next : "ready",
         output: result.title, finished: result.finished,
         nextTitle: next?.status === "progress" ? next.missions.find(m => "task" in m)?.title : undefined,
-        reward: result.xp, ping: result.memory,
+        reward: result.xp, ping: result.memory, badge: result.badge,
         actions: [result.finished ? "memories" : "missions", "echo " + current?.number, result.finished ? "replay" : "hunt"],
       };
     }
