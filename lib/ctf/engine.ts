@@ -1,0 +1,158 @@
+import "server-only";
+import { sql } from "kysely";
+import type { User } from "@supabase/supabase-js";
+import { db } from "../../db/client";
+import { isGameId, recordAttempt, type GameTransaction, type Submission } from "./attempt";
+import { runProgress } from "./progress";
+
+type Mission = { runId: string; mission: number };
+export type CampaignAction =
+  | { type: "status" | "start" | "replay" | "listen" | "receiver" | "receiverHint" }
+  | { type: "archive"; runId: string }
+  | ({ type: "hint"; depth?: 1 | 2 | 3 } & Mission)
+  | ({ type: "entry" } & Submission)
+  | ({ type: "submit" | "echo" } & Mission & Submission);
+
+async function unlock(tx: GameTransaction, playerId: string, key: string) {
+  await tx.insertInto("player_unlocks").values({ player_id: playerId, unlock_key: key })
+    .onConflict(oc => oc.columns(["player_id", "unlock_key"]).doNothing()).execute();
+}
+
+// Pass only the verified user returned by Supabase auth.getUser().
+export async function playCampaign(user: User, seasonId: number, action: CampaignAction) {
+  const identity = user.identities?.find(i => i.provider === "github")?.identity_data;
+  const username = identity?.user_name ?? identity?.preferred_username;
+  if (user.app_metadata.provider !== "github" || typeof username !== "string" || !username) {
+    return { status: "unauthorized" } as const;
+  }
+  if (!Number.isInteger(seasonId) || seasonId < 1 || seasonId > 32767 ||
+      ("runId" in action && !isGameId(action.runId))) return { status: "invalid" } as const;
+  const playerId = user.id;
+  return db.transaction().execute(async tx => {
+    // The upsert serializes commands for this player without resetting their preferences.
+    const profile = { username, avatar_url: typeof identity?.avatar_url === "string" ? identity.avatar_url : null };
+    await tx.insertInto("players").values({ id: playerId, ...profile })
+      .onConflict(oc => oc.column("id").doUpdateSet(profile)).execute();
+
+    const season = await tx.selectFrom("seasons").selectAll().where("id", "=", seasonId)
+      .where("published_at", "<=", sql<Date>`now()`).executeTakeFirst();
+    if (!season) return { status: "locked" } as const;
+    if (season.requires_season_id !== null) {
+      const completed = await tx.selectFrom("runs").select("id").where("player_id", "=", playerId)
+        .where("season_id", "=", season.requires_season_id).where("is_replay", "=", false)
+        .where("completed_at", "is not", null).executeTakeFirst();
+      if (!completed) return { status: "locked" } as const;
+    }
+
+    const entry = season.entry_answer_key;
+    const receiver = season.slug + ".receiver";
+    const unlocks = new Set((await tx.selectFrom("player_unlocks").select("unlock_key")
+      .where("player_id", "=", playerId).execute()).map(row => row.unlock_key));
+    if (action.type === "entry") {
+      if (!entry) return { status: "invalid" } as const;
+      const result = await recordAttempt(tx, action, {
+        kind: "entry", key: entry, playerId, runId: null, active: !unlocks.has(entry),
+      });
+      if (result.status === "correct" && !result.duplicate) await unlock(tx, playerId, entry);
+      return result;
+    }
+    if (action.type === "receiver" || action.type === "receiverHint") {
+      if (!entry) return { status: "invalid" } as const;
+      const { payload } = await tx.selectFrom("season_content").select("payload")
+        .where("season_id", "=", seasonId).executeTakeFirstOrThrow();
+      if (!("receiver" in payload)) return { status: "invalid" } as const;
+      const { task, log, hint } = payload.receiver;
+      return action.type === "receiverHint" ? { status: "hint", hint } as const
+        : { status: "receiver", task, log, recovered: unlocks.has(entry) } as const;
+    }
+    if (action.type === "listen") {
+      if (!entry || !unlocks.has(entry)) return { status: "locked" } as const;
+      await unlock(tx, playerId, receiver);
+      return { status: "unlocked" } as const;
+    }
+    if (entry && !unlocks.has(receiver)) return { status: "receiverRequired" } as const;
+
+    const runs = await tx.selectFrom("runs").selectAll().where("player_id", "=", playerId)
+      .where("season_id", "=", seasonId)
+      .where(eb => eb.or([eb("is_replay", "=", false), eb.and([
+        eb("completed_at", "is", null), eb("archived_at", "is", null),
+      ]), ...("runId" in action ? [eb("id", "=", action.runId)] : [])]))
+      .forUpdate().execute();
+    const original = runs.find(r => !r.is_replay);
+    const open = runs.find(r => !r.completed_at && !r.archived_at);
+    let run = "runId" in action ? runs.find(r => r.id === action.runId) : open ?? original;
+    if (action.type === "archive") {
+      if (!run?.is_replay || run !== open) return { status: "stale" } as const;
+      await tx.updateTable("runs").set({ archived_at: sql<Date>`clock_timestamp()` })
+        .where("id", "=", run.id).execute();
+      return { status: "archived" } as const;
+    }
+    if (action.type === "replay" && !original?.completed_at) return { status: "locked" } as const;
+    if ((action.type === "start" && !original) || (action.type === "replay" && !open)) {
+      run = await tx.insertInto("runs").values({
+        player_id: playerId, season_id: seasonId, is_replay: action.type === "replay",
+        started_at: sql<Date>`clock_timestamp()`,
+      }).returningAll().executeTakeFirstOrThrow();
+    }
+    if (!run) return { status: action.type === "status" ? "ready" : "stale" } as const;
+
+    const rows = await tx.selectFrom("missions as m")
+      .leftJoin("solves as s", join => join.onRef("s.season_id", "=", "m.season_id")
+        .onRef("s.mission_no", "=", "m.mission_no").on("s.run_id", "=", run.id))
+      .selectAll("m").select("s.solved_at").where("m.season_id", "=", seasonId)
+      .orderBy("m.mission_no").execute();
+    if (!rows.length) throw new Error("Published season has no missions");
+    const current = rows.find(m => !m.solved_at);
+    if (!("mission" in action)) {
+      return runProgress(tx, run, rows, unlocks);
+    }
+    const mission = rows.find(m => m.mission_no === action.mission);
+    if (!mission) return { status: "stale" } as const;
+    const target = { run_id: run.id, season_id: seasonId, mission_no: mission.mission_no };
+    const active = run.id === open?.id && mission === current;
+    if (!active && !mission.solved_at) return { status: "stale" } as const;
+    const { payload } = await tx.selectFrom("mission_content").select("payload")
+      .where("content_key", "=", mission.content_key).executeTakeFirstOrThrow();
+    if (action.type === "hint") {
+      if (!active) return { status: "stale" } as const;
+      const depth = action.depth ?? 1;
+      if (![1, 2, 3].includes(depth) || depth > payload.hints.length) return { status: "invalid" } as const;
+      const saved = await tx.insertInto("hints").values({ ...target, depth })
+        .onConflict(oc => oc.columns(["run_id", "mission_no"]).doUpdateSet({
+          depth: sql<1 | 2 | 3>`greatest(hints.depth, excluded.depth)`,
+          last_requested_at: sql<Date>`clock_timestamp()`,
+        })).returning("depth").executeTakeFirstOrThrow();
+      return { status: "hint", depth: saved.depth, hint: payload.hints[saved.depth - 1] } as const;
+    }
+    if (action.type === "echo") {
+      const key = mission.echo_answer_key;
+      if (!key || !mission.solved_at) return { status: "locked" } as const;
+      const result = await recordAttempt(tx, action, {
+        playerId, runId: run.id, kind: "echo", key, active: !unlocks.has(key),
+      });
+      if (result.status === "correct" && !result.duplicate) await unlock(tx, playerId, key);
+      return result;
+    }
+    const result = await recordAttempt(tx, action, {
+      playerId, runId: run.id, kind: "mission", key: mission.answer_key, active,
+      format: "format" in payload ? payload.format : undefined,
+    });
+    if (result.status !== "correct") return result;
+    const finished = mission === rows[rows.length - 1];
+    if (!result.duplicate) {
+      await tx.insertInto("solves").values({
+        ...target, request_id: action.requestId, solved_at: sql<Date>`clock_timestamp()`,
+      }).execute();
+      if (finished) {
+        await tx.updateTable("runs").set({ completed_at: sql<Date>`clock_timestamp()` })
+          .where("id", "=", run.id).execute();
+        if (season.slug === "lost-ping") await unlock(tx, playerId, "skin.golden");
+      }
+    }
+    return {
+      status: "solved", duplicate: result.duplicate, title: mission.title,
+      xp: run.is_replay || result.duplicate ? 0 : mission.xp, memory: payload.memory,
+      finished,
+    } as const;
+  });
+}
